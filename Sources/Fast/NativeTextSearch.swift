@@ -51,9 +51,9 @@ final class NativeTextSearch: NSObject, NSMenuItemValidation {
             guard item.action == Self.systemAction || item.identifier?.rawValue == Self.systemIdentifier else { continue }
             let resolved = source(for: item, fallbackWindow: fallbackWindow)
             guard let window = resolved.window,
-                  let browser = BrowserWindows.shared.browser(for: window) else { continue }
+                  let owner = Self.owner(for: window) else { continue }
             let words = Self.selectedText(from: resolved.object)
-            item.title = "Search with \(browser.searchEngine.name)"
+            item.title = "Search with \(owner.browser.searchEngine.name)"
             item.target = self
             item.action = #selector(searchSelection(_:))
             item.representedObject = Pending(words: words, source: resolved.object, window: window)
@@ -78,11 +78,24 @@ final class NativeTextSearch: NSObject, NSMenuItemValidation {
     }
 
     func openSearch(_ words: String, from window: NSWindow?) {
-        guard let browser = BrowserWindows.shared.browser(for: window),
-              let url = browser.searchEngine.url(for: words) else { return }
-        let source = browser.active
-        if browser.fieldShowing { browser.close() }
-        _ = browser.open(url, foreground: true, from: source)
+        guard let owner = Self.owner(for: window),
+              let url = owner.browser.searchEngine.url(for: words) else { return }
+        if owner.browser.fieldShowing { owner.browser.close() }
+        _ = owner.browser.open(url, foreground: true, from: owner.source)
+        if !owner.ownWindow {
+            BrowserWindows.shared.window(for: owner.browser)?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private static func owner(for window: NSWindow?) -> (browser: Browser, source: Tab?, ownWindow: Bool)? {
+        guard let window else { return nil }
+        if let browser = BrowserWindows.shared.browser(for: window) {
+            return (browser, browser.active, true)
+        }
+        if let link = LinkWindow.owning(window), let browser = link.browser {
+            return (browser, link.tab, false)
+        }
+        return nil
     }
 
     private func source(for item: NSMenuItem, fallbackWindow: NSWindow?) -> (object: AnyObject?, window: NSWindow?) {
