@@ -275,6 +275,49 @@ struct NativeTextSearchTests {
         #expect(browser.active?.address == URL(string: "https://kagi.com/search?q=small%20window%20answer"))
     }
 
+    @Test func smallLinkWindowWithoutRegisteredBrowserWindowSummonsBrowser() throws {
+        let browser = Browser(windowID: UUID())
+        let tab = browser.blankTab()
+        browser.prepare(tab)
+        browser.outside.append(tab)
+        let page = tab.page
+        LinkWindow.present(tab, for: browser)
+        let link = try #require(LinkWindow.owning(page: page))
+        link.window.setFrameOrigin(NSPoint(x: -30_000, y: -30_000))
+
+        var summoned: [Browser] = []
+        NativeTextSearch.shared.onShowBrowser = { summoned.append($0) }
+        defer {
+            NativeTextSearch.shared.onShowBrowser = nil
+            link.window.close()
+            link.window.contentView = nil
+            browser.letGo()
+        }
+
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        textView.string = "headless link answer"
+        link.window.contentView?.addSubview(textView)
+        try #require(link.window.makeFirstResponder(textView))
+        textView.setSelectedRange(NSRange(location: 0, length: 20))
+
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Search With Google", action: NativeTextSearch.systemAction, keyEquivalent: "")
+        item.identifier = NSUserInterfaceItemIdentifier(NativeTextSearch.systemIdentifier)
+        menu.addItem(item)
+
+        NativeTextSearch.shared.rewrite(menu, fallbackWindow: link.window)
+        #expect(item.target === NativeTextSearch.shared)
+
+        let initialCount = browser.tabs.count
+        NativeTextSearch.shared.searchSelection(item)
+
+        #expect(BrowserWindows.shared.window(for: browser) == nil)
+        #expect(summoned.count == 1)
+        #expect(summoned.first === browser)
+        #expect(browser.tabs.count == initialCount + 1)
+        #expect(browser.active?.address == browser.searchEngine.url(for: "headless link answer"))
+    }
+
     private func makeWindow() -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: -30_000, y: -30_000, width: 400, height: 200),

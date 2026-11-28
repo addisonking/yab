@@ -26,6 +26,7 @@ final class NativeTextSearch: NSObject, NSMenuItemValidation {
 
     private var observer: NSObjectProtocol?
     var onSearch: ((String, NSWindow?) -> Void)?
+    var onShowBrowser: ((Browser) -> Void)?
 
     override private init() {
         super.init()
@@ -83,7 +84,11 @@ final class NativeTextSearch: NSObject, NSMenuItemValidation {
         if owner.browser.fieldShowing { owner.browser.close() }
         _ = owner.browser.open(url, foreground: true, from: owner.source)
         if !owner.ownWindow {
-            BrowserWindows.shared.window(for: owner.browser)?.makeKeyAndOrderFront(nil)
+            if let onShowBrowser {
+                onShowBrowser(owner.browser)
+            } else {
+                Links.showBrowser(owner.browser)
+            }
         }
     }
 
