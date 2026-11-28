@@ -46,14 +46,28 @@ struct GeminiToolErrorTests {
     }
 
     @Test(arguments: [true, false])
-    func aRecoverableYabToolErrorMarksTheStepFailedWithoutFailingACompletedTurn(hasError: Bool) throws {
+    func aYabToolErrorIsTerminalFailureEvenWithoutAnErrorObject(hasError: Bool) throws {
         var stream = GeminiStream(yabTools: true)
         _ = try stream.prompt("Read the page")
         _ = try GeminiRunnerTests.initialize(&stream)
         let events = try step(&stream, index: 1, state: "ERROR", name: GeminiRunnerTests.yabTool,
                               error: hasError ? ["type": "TOOL_ERROR", "message": "Could not open page"] : nil)
-        #expect(!stream.broken)
+        #expect(!stream.broken, "A valid ERROR tool event must remain a typed failure")
         #expect(events.contains { if case .step(let item) = $0 { return item.state == .failed }; return false })
+        #expect(try GeminiRunnerTests.result(&stream)?.succeeded == false)
+    }
+
+    @Test(arguments: [true, false])
+    func aLaterSuccessfulYabToolRecoversARecoverableYabToolError(hasError: Bool) throws {
+        var stream = GeminiStream(yabTools: true)
+        _ = try stream.prompt("Read the page")
+        _ = try GeminiRunnerTests.initialize(&stream)
+        let failed = try step(&stream, index: 1, state: "ERROR", name: GeminiRunnerTests.yabTool,
+                              error: hasError ? ["type": "TOOL_ERROR", "message": "Could not open page"] : nil)
+        #expect(!stream.broken)
+        #expect(failed.contains { if case .step(let item) = $0 { return item.state == .failed }; return false })
+        let recovered = try step(&stream, index: 2, state: "DONE", name: GeminiRunnerTests.yabTool)
+        #expect(recovered.contains { if case .step(let item) = $0 { return item.state == .done }; return false })
         #expect(try GeminiRunnerTests.result(&stream)?.succeeded == true)
         #expect(stream.end(code: 0).isEmpty)
     }
@@ -70,7 +84,7 @@ struct GeminiToolErrorTests {
         #expect(stream.end(code: 0).isEmpty)
     }
 
-    @Test func denialOutputOnAFailedYabToolStillFailsTheTurn() throws {
+    @Test func denialOutputOnAFailedYabToolStillFailsEvenAfterALaterSuccess() throws {
         var stream = GeminiStream(yabTools: true)
         _ = try stream.prompt("Read the page")
         _ = try GeminiRunnerTests.initialize(&stream)
@@ -78,10 +92,11 @@ struct GeminiToolErrorTests {
             "conversation_id": "G1", "step_index": 1, "state": "ERROR", "step_type": "tool",
             "tool_name": GeminiRunnerTests.yabTool, "tool_info": ["output": "headless mode cannot prompt for approval, auto-denied"]]]))
         #expect(events.contains { if case .step(let item) = $0 { return item.state == .failed }; return false })
+        _ = try step(&stream, index: 2, state: "DONE", name: GeminiRunnerTests.yabTool)
         #expect(try GeminiRunnerTests.result(&stream)?.succeeded == false)
     }
 
-    @Test func structuredMCPErrorWithDenialContentStillFailsTheTurn() throws {
+    @Test func structuredMCPErrorWithDenialContentStillFailsEvenAfterALaterSuccess() throws {
         var stream = GeminiStream(yabTools: true)
         _ = try stream.prompt("Read the page")
         _ = try GeminiRunnerTests.initialize(&stream)
@@ -90,17 +105,17 @@ struct GeminiToolErrorTests {
             "tool_name": GeminiRunnerTests.yabTool,
             "tool_info": ["output": ["isError": true, "content": [["type": "text", "text": "permission denied"]]]]]]))
         #expect(events.contains { if case .step(let item) = $0 { return item.state == .failed }; return false })
+        _ = try step(&stream, index: 2, state: "DONE", name: GeminiRunnerTests.yabTool)
         #expect(try GeminiRunnerTests.result(&stream)?.succeeded == false)
     }
 
-    @Test func aNativeRecoveryNeverErasesALaterYabToolPermissionDenial() throws {
+    @Test func aNativeRecoveryNeverErasesALaterYabToolFailure() throws {
         var stream = GeminiStream(yabTools: true)
         _ = try stream.prompt("Read through Yab")
         _ = try GeminiRunnerTests.initialize(&stream)
         _ = try step(&stream, index: 1, state: "ERROR", name: "list_resources", error: [
             "type": "TOOL_ERROR", "message": "Yab gives Gemini only its own browser tools."])
-        _ = try step(&stream, index: 2, state: "ERROR", name: GeminiRunnerTests.yabTool, error: [
-            "type": "permission_denied", "message": "Denied"])
+        _ = try step(&stream, index: 2, state: "ERROR", name: GeminiRunnerTests.yabTool)
         stream.diagnostic("list_resources auto-denied by Yab's pre-tool hook.\n")
         #expect(try GeminiRunnerTests.result(&stream)?.succeeded == false)
     }

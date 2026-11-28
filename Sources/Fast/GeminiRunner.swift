@@ -244,7 +244,8 @@ enum GeminiSupport {
 }
 
 /// Incremental NDJSON decoding. A result's counters cover the entire process,
-/// while permission denials remain failures even when the provider says SUCCESS.
+/// while unrecovered tool failures and permission denials remain failures even
+/// when the provider says SUCCESS.
 struct GeminiStream {
     struct Usage: Equatable {
         var input = 0, output = 0, thinking = 0, cached = 0, total = 0
@@ -293,6 +294,7 @@ struct GeminiStream {
     private(set) var authenticationRequired = false
     private var cumulative = Usage()
     private var failure: String?
+    private var unrecoveredToolFailure = false
     private var diagnosticTail = ""
     /// Only unconsumed diagnostics participate in denial detection. Keep the
     /// full tail separately so a later nonzero exit still explains itself.
@@ -323,7 +325,7 @@ struct GeminiStream {
         guard !broken, !active else { throw Failure("Wait for Gemini's result before sending another turn.") }
         guard attachments == 0 else { throw Failure("Gemini attachments are not supported by this text transport.") }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure("A text prompt is required.") }
-        active = true; failure = nil; diagnosticTail = ""; diagnosticScan = ""; steps = [:]; dispatched = [:]; completedSteps = []; deniedNativeSteps = []; turn += 1
+        active = true; failure = nil; unrecoveredToolFailure = false; diagnosticTail = ""; diagnosticScan = ""; steps = [:]; dispatched = [:]; completedSteps = []; deniedNativeSteps = []; turn += 1
         var line = try JSONSerialization.data(withJSONObject: ["event": "user", "message": ["content": text]])
         line.append(0x0A)
         return line
@@ -487,8 +489,13 @@ struct GeminiStream {
                 let stepFailed = state == "ERROR" || error != nil || structured?["isError"] as? Bool == true
                 let errorDetail = [error?["type"] as? String, error?["message"] as? String].compactMap { $0 }.joined(separator: " ")
                 let denied = Self.denial(errorDetail) || (stepFailed && Self.denial(outputText))
-                if stepFailed { item.state = .failed }
-                if denied { failure = "Gemini could not complete a tool." }
+                if stepFailed {
+                    item.state = .failed
+                    if denied { failure = "Gemini could not complete a tool." }
+                    else { unrecoveredToolFailure = true }
+                } else if state == "DONE" {
+                    unrecoveredToolFailure = false
+                }
                 if !outputText.isEmpty { item.text = String(outputText.suffix(ChatItem.outputKept)) }
                 if let message = error?["message"] as? String { item.text = message }
             }
@@ -508,15 +515,18 @@ struct GeminiStream {
             let reportedUsage = baselineKnown ? delta : nil
             baselineKnown = true
             cumulative = used; active = false
-            // A denied native call may be retried through Yab. A permission-denied
-            // Yab tool or the CLI's own error remains a failed result.
+            // A denied native call or recoverable Yab tool error may be retried
+            // through Yab. An unrecovered Yab tool error, a permission-denied Yab
+            // tool, or the CLI's own error remains a failed result.
             let recovered = failure == Self.permissionFailure && recoveredNativeDenial(diagnosticScan)
-            let error = info["error"] as? String ?? (recovered ? nil : failure)
+            let toolFailure = unrecoveredToolFailure ? "Gemini could not complete a tool." : nil
+            let error = info["error"] as? String ?? (recovered ? nil : failure) ?? toolFailure
             let response = info["response"] as? String ?? ""
             // This result consumed the diagnostics seen so far, including
             // a confirmed native denial recovered through Yab. New stderr
             // after it must still be able to fail the final process outcome.
             failure = nil
+            unrecoveredToolFailure = false
             diagnosticScan = ""
             let unfinished = steps.values.contains { $0.state == .running }
             return [.result(Result(conversation: id, status: status, response: response,
