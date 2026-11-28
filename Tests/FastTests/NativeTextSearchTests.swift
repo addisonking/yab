@@ -16,7 +16,9 @@ struct NativeTextSearchTests {
         search.onSearch = { words, window in captured = (words, window) }
         defer { search.onSearch = nil }
 
+        let browser = Browser(windowID: UUID())
         let window = makeWindow()
+        BrowserWindows.shared.register(window, for: browser)
         defer { window.close() }
         let host = NSHostingView(rootView: Text("hello world from answer").textSelection(.enabled))
         window.contentView = host
@@ -44,7 +46,7 @@ struct NativeTextSearchTests {
 
         #expect(original.target === search)
         #expect(original.action == #selector(NativeTextSearch.searchSelection(_:)))
-        #expect(original.title == "Search with \(Engine.name)")
+        #expect(original.title == "Search with \(browser.searchEngine.name)")
         #expect(search.validateMenuItem(original))
 
         search.searchSelection(original)
@@ -58,7 +60,9 @@ struct NativeTextSearchTests {
         search.onSearch = { words, _ in captured.append(words) }
         defer { search.onSearch = nil }
 
+        let browser = Browser(windowID: UUID())
         let window = makeWindow()
+        BrowserWindows.shared.register(window, for: browser)
         defer { window.close() }
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
         textView.string = "alpha beta gamma"
@@ -119,22 +123,65 @@ struct NativeTextSearchTests {
         #expect(opened.address == URL(string: "https://kagi.com/search?q=swift%20macros"))
     }
 
-    @Test func openSearchPreservesPrivateTab() throws {
-        let browser = Browser(windowID: UUID())
-        let window = makeWindow()
-        BrowserWindows.shared.register(window, for: browser)
-        defer { window.close() }
+    @Test func searchStaysInOriginatingPrivateOrRegularWindow() throws {
+        let privateBrowser = Browser(windowID: UUID(), purpose: .privateOnly)
+        let privateWindow = makeWindow()
+        BrowserWindows.shared.register(privateWindow, for: privateBrowser)
+        defer { privateWindow.close() }
 
-        let privateTab = browser.open(URL(string: "https://example.com")!, foreground: true, shy: true)
-        #expect(privateTab.shy)
-        browser.editing = true
+        let regularBrowser = Browser(windowID: UUID(), purpose: .normal)
+        let regularWindow = makeWindow()
+        BrowserWindows.shared.register(regularWindow, for: regularBrowser)
+        defer { regularWindow.close() }
 
-        NativeTextSearch.shared.openSearch("private query", from: window)
+        let workSpace = Space(id: UUID(), name: "Work", icon: "💼", ownSignIns: false, search: "kagi")
+        regularBrowser.spaces.append(workSpace)
+        regularBrowser.spaceID = workSpace.id
 
-        let opened = try #require(browser.active)
-        #expect(opened !== privateTab)
-        #expect(opened.shy)
-        #expect(opened.address == browser.searchEngine.url(for: "private query"))
+        let privateText = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        privateText.string = "private lookup"
+        privateWindow.contentView = privateText
+        try #require(privateWindow.makeFirstResponder(privateText))
+        privateText.setSelectedRange(NSRange(location: 0, length: 14))
+
+        let regularText = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        regularText.string = "regular lookup"
+        regularWindow.contentView = regularText
+        try #require(regularWindow.makeFirstResponder(regularText))
+        regularText.setSelectedRange(NSRange(location: 0, length: 14))
+
+        let privateInitial = privateBrowser.tabs.count
+        let regularInitial = regularBrowser.tabs.count
+
+        let privateMenu = NSMenu()
+        let privateItem = NSMenuItem(title: "Search With Google", action: NativeTextSearch.systemAction, keyEquivalent: "")
+        privateItem.identifier = NSUserInterfaceItemIdentifier(NativeTextSearch.systemIdentifier)
+        privateMenu.addItem(privateItem)
+
+        NativeTextSearch.shared.rewrite(privateMenu, fallbackWindow: privateWindow)
+        #expect(privateItem.title == "Search with \(privateBrowser.searchEngine.name)")
+        NativeTextSearch.shared.searchSelection(privateItem)
+
+        #expect(privateBrowser.tabs.count == privateInitial + 1)
+        #expect(regularBrowser.tabs.count == regularInitial)
+        let privateOpened = try #require(privateBrowser.active)
+        #expect(privateOpened.shy)
+        #expect(privateOpened.address == privateBrowser.searchEngine.url(for: "private lookup"))
+
+        let regularMenu = NSMenu()
+        let regularItem = NSMenuItem(title: "Search With Google", action: NativeTextSearch.systemAction, keyEquivalent: "")
+        regularItem.identifier = NSUserInterfaceItemIdentifier(NativeTextSearch.systemIdentifier)
+        regularMenu.addItem(regularItem)
+
+        NativeTextSearch.shared.rewrite(regularMenu, fallbackWindow: regularWindow)
+        #expect(regularItem.title == "Search with Kagi")
+        NativeTextSearch.shared.searchSelection(regularItem)
+
+        #expect(regularBrowser.tabs.count == regularInitial + 1)
+        #expect(privateBrowser.tabs.count == privateInitial + 1)
+        let regularOpened = try #require(regularBrowser.active)
+        #expect(!regularOpened.shy)
+        #expect(regularOpened.address == URL(string: "https://kagi.com/search?q=regular%20lookup"))
     }
 
     @Test func leavesWebKitAndOtherMenuItemsUntouched() {
@@ -154,7 +201,7 @@ struct NativeTextSearchTests {
         #expect(copy.action == #selector(NSText.copy(_:)))
     }
 
-    @Test func fallsBackToBrowserWindowFromAuxiliaryWindow() throws {
+    @Test func ignoresUnownedAuxiliaryWindow() throws {
         let browser = Browser(windowID: UUID())
         let browserWindow = makeWindow()
         let auxiliaryWindow = makeWindow()
@@ -164,11 +211,25 @@ struct NativeTextSearchTests {
             browserWindow.close()
         }
 
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
+        textView.string = "settings query"
+        auxiliaryWindow.contentView = textView
+        try #require(auxiliaryWindow.makeFirstResponder(textView))
+        textView.setSelectedRange(NSRange(location: 0, length: 14))
+
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Search With Google", action: NativeTextSearch.systemAction, keyEquivalent: "")
+        item.identifier = NSUserInterfaceItemIdentifier(NativeTextSearch.systemIdentifier)
+        menu.addItem(item)
+
+        NativeTextSearch.shared.rewrite(menu, fallbackWindow: auxiliaryWindow)
+        #expect(item.target == nil)
+        #expect(item.action == NativeTextSearch.systemAction)
+        #expect(item.title == "Search With Google")
+
         let initialCount = browser.tabs.count
         NativeTextSearch.shared.openSearch("settings query", from: auxiliaryWindow)
-
-        #expect(browser.tabs.count == initialCount + 1)
-        #expect(browser.active?.address == browser.searchEngine.url(for: "settings query"))
+        #expect(browser.tabs.count == initialCount)
     }
 
     private func makeWindow() -> NSWindow {

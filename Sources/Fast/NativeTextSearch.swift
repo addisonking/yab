@@ -50,12 +50,10 @@ final class NativeTextSearch: NSObject, NSMenuItemValidation {
             if let sub = item.submenu { rewrite(sub, fallbackWindow: fallbackWindow) }
             guard item.action == Self.systemAction || item.identifier?.rawValue == Self.systemIdentifier else { continue }
             let resolved = source(for: item, fallbackWindow: fallbackWindow)
+            guard let window = resolved.window,
+                  let browser = BrowserWindows.shared.browser(for: window) else { continue }
             let words = Self.selectedText(from: resolved.object)
-            let window = resolved.window ?? fallbackWindow ?? NSApp.keyWindow
-            let browser = BrowserWindows.shared.browser(for: window)
-                ?? BrowserWindows.shared.activeBrowser
-                ?? BrowserWindows.shared.browsers.last
-            item.title = "Search with \(browser?.searchEngine.name ?? Engine.name)"
+            item.title = "Search with \(browser.searchEngine.name)"
             item.target = self
             item.action = #selector(searchSelection(_:))
             item.representedObject = Pending(words: words, source: resolved.object, window: window)
@@ -80,15 +78,11 @@ final class NativeTextSearch: NSObject, NSMenuItemValidation {
     }
 
     func openSearch(_ words: String, from window: NSWindow?) {
-        let ownBrowser = BrowserWindows.shared.browser(for: window)
-        guard let browser = ownBrowser ?? BrowserWindows.shared.activeBrowser ?? BrowserWindows.shared.browsers.last,
+        guard let browser = BrowserWindows.shared.browser(for: window),
               let url = browser.searchEngine.url(for: words) else { return }
-        let source = ownBrowser === browser ? browser.active : nil
+        let source = browser.active
         if browser.fieldShowing { browser.close() }
         _ = browser.open(url, foreground: true, from: source)
-        if ownBrowser !== browser {
-            BrowserWindows.shared.window(for: browser)?.makeKeyAndOrderFront(nil)
-        }
     }
 
     private func source(for item: NSMenuItem, fallbackWindow: NSWindow?) -> (object: AnyObject?, window: NSWindow?) {
