@@ -2350,6 +2350,10 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         input(kind, fields)
     }
     override func keyDown(with event: NSEvent) {
+        // A ⌘ key the page already had and left unused (`receiveKeyUnhandled`):
+        // nothing in the app took it either, so it ends here, not at the page
+        // again. WhatsApp's ⌘K opened its search and shut it at once (#1252).
+        if event === resentKey { return }
         // Escape gives a page's full screen back, as in a Chromium browser and Safari.
         if event.keyCode == 53, media.fullscreen { exitPageFullscreen(); return }
         if !composeKey(event) && !takeEditingKey(event) { key("keyDown", event) }
