@@ -28,13 +28,13 @@ struct DayThreadsTests {
         return await diary.threads(from: from, to: from.addingTimeInterval(86_400))
     }
 
-    /// The morning the prototype draws: Lumen, then pricing, then flights.
+    /// The morning the prototype draws: Acme, then pricing, then flights.
     static let morning: [Diary.Planted] = [
-        page("https://lumen.example/changelog", "Context Awareness · changelog · Lumen", at(9, 10),
+        page("https://aside.com/changelog", "Context Awareness · changelog · Acme", at(9, 10),
              text: "Context Awareness records what you do so agents can recall it. Context Awareness needs the Max plan."),
         page("https://x.com/someone/status/1", "dont know why this button doesn't work / X", at(9, 18),
-             text: "Lumen Context Awareness button does nothing. The Context Awareness switch is gray."),
-        page("https://github.com/lumen/issues/12", "Context Awareness switch stays off · Issue #12", at(9, 35)),
+             text: "Acme Context Awareness button does nothing. The Context Awareness switch is gray."),
+        page("https://github.com/aside/issues/12", "Context Awareness switch stays off · Issue #12", at(9, 35)),
         page("https://dia.com/pricing", "Dia Pro · Plans and pricing", at(10, 20)),
         page("https://arc.net/max", "Arc Max pricing", at(10, 31)),
         page("https://reddit.com/r/browsers/1", "Is Dia worth $20? : r/browsers", at(10, 50)),
@@ -291,6 +291,12 @@ struct DayThreadsTests {
         #expect(!DayThreads.picksUp("what did Dia cost"))
     }
 
+    @Test func soFarTodayIsCutWhole() throws {
+        let span = try #require(DayThreads.span("what did I read so far today"))
+        #expect(span.label == "From today")
+        #expect(span.rest == "what did i read")
+    }
+
     @Test func aModelsLinesAreRead() {
         let said = DayThreads.naming("Topic: Arc and Dia pricing\nDoing: Comparing Arc and Dia pricing.\nDone: Compared Arc and Dia pricing\nLine: Dia Pro is $20 a month billed yearly, Arc Max $25")
         #expect(said == DayThreads.Naming(topic: "Arc and Dia pricing", doing: "Comparing Arc and Dia pricing",
@@ -311,7 +317,7 @@ struct DayThreadsTests {
     // MARK: the day's note
 
     @Test func theDaysNoteSaysWhatYouDidAndKeepsYourCorrection() throws {
-        let lines = ["- 9:10 to 10:05 AM · Read about Lumen's Context Awareness (4 pages)",
+        let lines = ["- 9:10 to 10:05 AM · Read about Acme's Context Awareness (4 pages)",
                      "- 10:20 to 11:40 AM · Compared Arc and Dia pricing. Dia Pro is $20 a month billed yearly."]
         let fresh = try #require(DayNotes.written("", day: "2026-10-20", lines: lines, last: nil))
         #expect(fresh == "# 2026-10-20\n\n## What you did\n" + lines.joined(separator: "\n") + "\n")
@@ -332,9 +338,9 @@ struct DayThreadsTests {
         // Corrected by hand: left as you wrote it.
         let corrected = again.replacingOccurrences(of: "Chose UA 1123", with: "Chose UA 1130")
         #expect(DayNotes.written(corrected, day: "2026-10-20", lines: lines, last: DayNotes.section(more)) == nil)
-        #expect(DayNotes.line(DayThread(id: 1, day: "2026-10-20", space: "", start: Self.at(9, 10), end: Self.at(10, 5), topic: "Lumen",
-                                        name: "Reading about Lumen", done: "Read about Lumen", summary: "", named: 1, order: 0,
-                                        pages: [], acts: [], open: false)) == "- 9:10 to 10:05 AM · Read about Lumen (0 pages)")
+        #expect(DayNotes.line(DayThread(id: 1, day: "2026-10-20", space: "", start: Self.at(9, 10), end: Self.at(10, 5), topic: "Acme",
+                                        name: "Reading about Acme", done: "Read about Acme", summary: "", named: 1, order: 0,
+                                        pages: [], acts: [], open: false)) == "- 9:10 to 10:05 AM · Read about Acme (0 pages)")
     }
 
     @Test func aNameFromTitlesDropsTheSite() {
@@ -343,5 +349,21 @@ struct DayThreadsTests {
         #expect(DayThreads.span(from: Self.at(10, 20), to: Self.at(11, 40), open: false) == "10:20 to 11:40 AM")
         #expect(DayThreads.span(from: Self.at(11, 40), to: Self.at(12, 30), open: false) == "11:40 AM to 12:30 PM")
         #expect(DayThreads.span(from: Self.at(14, 0), to: Self.at(15, 0), open: true) == "2:00 PM to now")
+    }
+
+    @Test func aMorningEndsAtNoonOnTheDaysTheClocksChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        // March 8 and November 1, 2026 are 23 and 25 hours long there.
+        for (month, day) in [(3, 8), (11, 1)] {
+            let changed = calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 18))!
+            let morning = try #require(DayThreads.span("this morning", now: changed, calendar: calendar))
+            #expect(calendar.component(.hour, from: morning.to) == 12)
+            let afternoon = try #require(DayThreads.span("this afternoon", now: changed, calendar: calendar))
+            #expect(calendar.component(.hour, from: afternoon.from) == 12)
+            let next = calendar.date(byAdding: .day, value: 1, to: changed)!
+            let evening = try #require(DayThreads.span("yesterday evening", now: next, calendar: calendar))
+            #expect(evening.to == calendar.startOfDay(for: next))
+        }
     }
 }

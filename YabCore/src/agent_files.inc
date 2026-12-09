@@ -1,5 +1,5 @@
 // Included by core.mm before scripts.inc, which gives a frame's field the same way.
-// An agent's files go to a page the way Chromium's own automation gives them
+// An agent's files go to a page the way a Chromium browser's own automation gives them
 // (Puppeteer's uploadFile, Playwright's setInputFiles), never through the
 // person's chooser. Chrome opens no chooser for a hidden or inactive tab
 // (WebContentsImpl::RunFileChooser) and Yab's native one needs the page shown

@@ -10,7 +10,7 @@ final class ChromiumRemoteAccessibility {
     private var asked = false
     private var helper: pid_t = 0
     /// An assistive client has read a page. From then on every page has its
-    /// tree, those open then and those attached later, as Chromium's accessibility, once a client
+    /// tree, those open then and those attached later, as a Chromium browser's accessibility, once a client
     /// reaches web content, is on for the whole process
     /// (BrowserAccessibilityState::CreateScopedModeForProcess): a tab opened
     /// or first shown later is there for a hint key's first press, not its
@@ -66,7 +66,7 @@ final class ChromiumRemoteAccessibility {
             }
             if !Self.engaged {
                 // Pages already open (a tab made ahead for the next one,
-                // tabs behind) are read from now on too, as Chromium's mode
+                // tabs behind) are read from now on too, as a Chromium browser's mode
                 // covers the web contents it already has.
                 Self.engaged = true
                 for other in ChromiumProcess.shared.livePages where other !== page { other.accessibilityAttached() }
@@ -112,7 +112,7 @@ extension ChromiumPage {
     /// element is in YabCore: AppKit carries the question on to that
     /// process's application, which answers with the focused web field, as
     /// Chromium's app shims and WebKit's web process do. Before the tree is
-    /// built this view answers for itself, as Chromium answers nil until its
+    /// built this view answers for itself, as a Chromium browser answers nil until its
     /// tree is on; the tree is asked for, and the change posted when it comes.
     override var accessibilityFocusedUIElement: Any? {
         if Store.testing, ProcessInfo.processInfo.environment["YAB_PROBE"] != nil {

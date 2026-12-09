@@ -45,7 +45,9 @@ enum SpaceRecovery {
             guard let id, !excluding.contains(id), !known.contains(id),
                   let bytes = try? Data(contentsOf: row),
                   let shape = try? JSONDecoder().decode(Session.Shape.self, from: bytes),
-                  shape.tabs.contains(where: { URL(string: $0.url).map(Session.writes) == true }) else { continue }
+                  shape.tabs.contains(where: { entry in
+                      URL(string: entry.url).map { Session.writes($0, pinned: entry.pin != nil) } == true
+                  }) else { continue }
             known.insert(id)
             recovered.append(Space(id: id, name: id == Space.firstID ? "Personal" : "Recovered Space " + String(id.uuidString.suffix(6)),
                                    icon: id == Space.firstID ? "🏠" : "📁", ownSignIns: id != Space.firstID))

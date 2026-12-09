@@ -246,7 +246,7 @@ extension Browser {
 }
 
 extension Browser {
-    /// ⌘F in Network, as Chromium's: Search at the side, its field taking
+    /// ⌘F in Network, as a Chromium browser's: Search at the side, its field taking
     /// the keyboard, every request it finds the words in lit in the list.
     func netSearch() {
         netPanel.searchOpen = true
@@ -254,7 +254,7 @@ extension Browser {
     }
 }
 
-/// Network's own keys while its table has the keyboard, as Chromium's:
+/// Network's own keys while its table has the keyboard, as a Chromium browser's:
 /// ⌘K and ⌃L clear, ⌘E records, ⌘F searches, Escape closes what is open.
 /// Asked before the app's own keys, so ⌘K here isn't Actions.
 enum NetKeys {

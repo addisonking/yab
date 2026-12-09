@@ -14,6 +14,8 @@ struct FavoriteHoverTransferTests {
         _ = NSApplication.shared
         let id = UUID(), browser = Browser(windowID: id)
         let prefs = browser.prefs
+        let savedHover = Store.settings.object(forKey: PinList.recentHoverKey)
+        prefs.pinRecentHover = true
         let old = (prefs.sidebar, prefs.sideShut)
         prefs.sidebar = true
         prefs.sideShut = false
@@ -45,6 +47,8 @@ struct FavoriteHoverTransferTests {
             tabs.forEach { $0.close() }
             prefs.sidebar = old.0
             prefs.sideShut = old.1
+            prefs.pinRecentHover = savedHover as? Bool ?? false
+            Store.settings.set(savedHover, forKey: PinList.recentHoverKey)
             try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             Store.settings.removeObject(forKey: "window.\(id.uuidString).space")
         }

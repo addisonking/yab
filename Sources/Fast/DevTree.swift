@@ -126,7 +126,7 @@ enum DevTreeKeys {
         return (0..<at).last { lines[$0].depth == depth - 1 && lines[$0].kind == .open }
     }
 
-    /// The node to select once one is deleted, as Chromium finds it
+    /// The node to select once one is deleted, as a Chromium browser finds it
     /// (findVisibleSibling): the next shown sibling, else the one before,
     /// else the parent.
     static func afterRemoval(_ id: Int, in index: DevTreeIndex) -> Int? {
@@ -151,7 +151,7 @@ enum DevTreeKeys {
 }
 
 extension Browser {
-    /// The node drawn on the page (0: none), as Chromium's highlightInOverlay;
+    /// The node drawn on the page (0: none), as a Chromium browser's highlightInOverlay;
     /// kept, so a row pointed at again draws it once (DevElementsPane.hover).
     func elementsHighlight(_ id: Int) {
         workbench?.hoverSent = id
@@ -178,7 +178,7 @@ extension Browser {
     }
 
     /// A node opened; `deep`, everything under it loaded and opened too
-    /// (⌥ on the triangle or →, Expand Recursively), as Chromium's.
+    /// (⌥ on the triangle or →, Expand Recursively), as a Chromium browser's.
     func elementsExpand(_ id: Int, deep: Bool = false) {
         guard let model = workbench else { return }
         model.expanded.insert(id)
@@ -266,8 +266,8 @@ extension Browser {
     }
 
     /// Delete on a node: gone from the page (undoable), the next sibling
-    /// selected, else the one before, else the parent, as Chromium's. The
-    /// document's own element stays, as Chromium won't remove it.
+    /// selected, else the one before, else the parent, as a Chromium browser's. The
+    /// document's own element stays, as a Chromium browser won't remove it.
     func elementsRemove(_ id: Int) {
         guard let model = workbench, let parent = model.treeIndex.parent[id], model.node(parent)?.type != 9 else { return }
         let next = DevTreeKeys.afterRemoval(id, in: model.treeIndex)
@@ -304,7 +304,7 @@ extension Browser {
     }
 
     /// The node the picker picked: selected, and the tree takes the keyboard,
-    /// as Chromium brings DevTools to the front with the tree focused.
+    /// as a Chromium browser brings DevTools to the front with the tree focused.
     func elementsPicked(_ id: Int) {
         guard let model = workbench else { return }
         elementsSelect(id)

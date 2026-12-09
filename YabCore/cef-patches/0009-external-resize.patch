@@ -17,7 +17,7 @@
 +  /// Called on the UI thread when the primary page's CSS background color
 +  /// changes. |has_color| is false when the page has no background color.
 +  /// An embedder that hosts the compositor remotely can fill area the page
-+  /// has not yet drawn while resizing with this color, as Chromium does.
++  /// has not yet drawn while resizing with this color, as Chrome does.
 +  ///
 +  /*--cef(added=experimental)--*/
 +  virtual void OnBackgroundColorChange(CefRefPtr<CefBrowser> browser,

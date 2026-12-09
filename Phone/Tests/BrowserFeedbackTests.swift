@@ -242,7 +242,7 @@ final class BrowserFeedbackTests: XCTestCase {
         XCTAssertNil(pages.state(for: current.id).failure, "away: \(away); now: \(diag(pages, current.id, view))")
     }
 
-    /// Only the page in front loads as Yab comes back; a tab
+    /// As in the system browser, only the page in front loads as Yab comes back; a tab
     /// behind it whose process stopped too loads once it is shown.
     func testRealProcessEndedAwayBehindLoadsWhenShown() async throws {
         let pages = pool(), behind = tab("killed.behind", "/second"), current = tab("killed.current")

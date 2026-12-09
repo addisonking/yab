@@ -1,6 +1,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index d9f92fb..4fbcbcc 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -1122,6 +1122,8 @@ source_set("libcef_static") {
+@@ -1160,6 +1160,8 @@ source_set("libcef_static") {
        "libcef/browser/views/ns_window.h",
        "libcef/browser/views/ns_window.mm",
        "libcef/browser/views/view_util_mac.mm",
@@ -9,6 +11,8 @@
        "libcef/browser/views/external_action_watch.cc",
        "libcef/browser/views/external_action_watch.h",
        "libcef/browser/views/external_consent.cc",
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 321dcbb..a9cb0c2 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -67,6 +67,7 @@
@@ -19,7 +23,7 @@
  
  class CefBrowserHost;
  class CefClient;
-@@ -1398,6 +1399,23 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+@@ -1430,6 +1431,23 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual CefRefPtr<CefDictionaryValue> GetExtensionActionState(
        const CefString& extension_id) = 0;
@@ -41,8 +45,10 @@
 +  virtual bool RunExtensionCommand(const CefString& extension_id,
 +                                   const CefString& command_name) = 0;
  #endif
- };
  
+ #if CEF_API_ADDED(15800)
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 30d0b71..170480a 100644
 --- a/cef/libcef/browser/browser_host_base.cc
 +++ b/cef/libcef/browser/browser_host_base.cc
 @@ -37,6 +37,7 @@
@@ -53,7 +59,7 @@
  #include "cef/libcef/browser/views/external_host_mac.h"
  #endif
  #include "base/functional/callback_helpers.h"
-@@ -1283,6 +1284,17 @@ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetExtensionActionState(
+@@ -1293,6 +1294,17 @@ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetExtensionActionState(
  #endif
  }
  
@@ -71,9 +77,11 @@
  void CefBrowserHostBase::ReplaceMisspelling(const CefString& word) {
    if (!CEF_CURRENTLY_ON_UIT()) {
      CEF_POST_TASK(
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 99a3773..a685aaf 100644
 --- a/cef/libcef/browser/browser_host_base.h
 +++ b/cef/libcef/browser/browser_host_base.h
-@@ -319,6 +319,8 @@ class CefBrowserHostBase : public CefBrowserHost,
+@@ -324,6 +324,8 @@ class CefBrowserHostBase : public CefBrowserHost,
                               bool focused, bool close) override;
    CefRefPtr<CefDictionaryValue> GetExtensionActionState(
        const CefString& extension_id) override;
@@ -82,6 +90,9 @@
  
    // CefBrowser methods:
    bool IsValid() override;
+diff --git a/cef/libcef/browser/views/external_command.cc b/cef/libcef/browser/views/external_command.cc
+new file mode 100644
+index 0000000..2ce5fd9
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_command.cc
 @@ -0,0 +1,107 @@
@@ -184,7 +195,7 @@
 +
 +  auto event = std::make_unique<extensions::Event>(
 +      extensions::events::COMMANDS_ON_COMMAND, "commands.onCommand",
-+      std::move(args), context);
++      base::MakeRefCounted<extensions::EventArgs>(std::move(args)), context);
 +  event->user_gesture = extensions::EventRouter::UserGestureState::kEnabled;
 +  extensions::EventRouter::Get(context)->DispatchEventToExtension(
 +      extension_id, std::move(event));
@@ -192,6 +203,9 @@
 +}
 +
 +}  // namespace cef::external_host
+diff --git a/cef/libcef/browser/views/external_command.h b/cef/libcef/browser/views/external_command.h
+new file mode 100644
+index 0000000..5f6f112
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_command.h
 @@ -0,0 +1,26 @@

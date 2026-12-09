@@ -542,7 +542,7 @@ struct HoardStackView: View {
     /// made the row, and so the stack, wider than the column, and the
     /// stack, centered on it, slid off it. With the column on the right,
     /// the button at its far end, the cards stood half over the page and
-    /// the tip over the spaces, cut off at the panel's edge (a tester's
+    /// the tip over the spaces, cut off at the panel's edge (Torsten's
     /// picture, 2026-10-12). The tip goes on the side of the button with
     /// the room, toward the column's middle.
     private var button: some View {

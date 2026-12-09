@@ -40,7 +40,7 @@ import Testing
     }
 
     /// A content script's port in the worker: both listeners get the port
-    /// they were added to, as the extension API specifies.
+    /// they were added to, as in a Chromium browser.
     @Test func contentPortListenersGetTheirEndpoint() throws {
         let script = ExtensionShims.script
         let numbered = try #require(script.range(of: "    const numbered = new WeakSet();"))

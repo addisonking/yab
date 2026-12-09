@@ -244,7 +244,7 @@ extension SearchSuggestions {
     static func merge(_ suggested: [Suggestion], into list: [Suggestion], lead: Int?) -> (list: [Suggestion], lead: Int?) {
         // A site the engine names that a row already goes to (the same
         // address: a page you have been to, have open or keep) is listed
-        // once, there, as Chromium's AutocompleteResult keeps one match for
+        // once, there, as a Chromium browser's AutocompleteResult keeps one match for
         // a destination (its stripped URL).
         let listed = Set(list.compactMap { $0.url.map(stripped) })
         let suggested = suggested.filter { !$0.engine || !($0.url.map { listed.contains(stripped($0)) } ?? false) }
@@ -279,7 +279,7 @@ extension SearchSuggestions {
         return (list, leading.flatMap { id in list.firstIndex { $0.id == id } })
     }
 
-    /// One destination however it is written, as Chromium's
+    /// One destination however it is written, as a Chromium browser's
     /// AutocompleteMatch::GURLToStrippedGURL has it: no scheme, no www., no
     /// fragment; "/" for no path; the query kept.
     nonisolated static func stripped(_ url: URL) -> String {

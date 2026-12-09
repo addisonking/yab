@@ -6,7 +6,7 @@ import WebKit
 @testable import Fast
 
 /// What reaches an extension's worker while it imports a script is heard
-/// once the import is over, as extensions expect of a one-thread worker
+/// once the import is over, as in a Chromium browser, where the worker is one thread
 /// (extension-shims.js, `afterImport`). WebKit hands the worker the events that
 /// arrive while it fetches the script, and Rabby Wallet, which imports its
 /// background at its first event and notes it has only once importScripts
@@ -69,7 +69,7 @@ struct ExtensionImportHoldTests {
                 wrapped: !String(importScripts).includes('[native code]'), own: Object.prototype.hasOwnProperty.call(self, 'importScripts'), shim: !!self.__yabShim}); return true; }
               return false;
             });
-            // WebKit imports only while the worker installs, which extensions expect
+            // WebKit imports only while the worker installs, as a Chromium browser does
             // for a script it hasn't seen.
             self.addEventListener('install', () => importAll('install'));
             """.write(to: folder.appendingPathComponent("sw.js"), atomically: true, encoding: .utf8)

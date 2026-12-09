@@ -25,7 +25,7 @@ final class BrowserFeedbackUITests: XCTestCase {
     func testNativeWebsiteDialogsAndRealRetryPreserveThePublicPageAndBack() throws { try journey(privateMode:false,largest:false) }
     func testPrivateLargestDialogsRetryAndPageTouchNeverPersistPrivateURLs() throws { try journey(privateMode:true,largest:true) }
 
-    /// A tester's report (2026-10-12): offline, the error pane left the page the
+    /// Chandra's report (2026-10-12): offline, the error pane left the page the
     /// failed navigation started from showing under the toolbar and status bar.
     /// A refused connection fails provisionally, as no internet does: the old
     /// page stays. (A dropped one, `/drop`, is retried by the network stack and
@@ -57,7 +57,7 @@ final class BrowserFeedbackUITests: XCTestCase {
                       "the tab is \(currentTab()?["url"] ?? "none") under the error for \(FeedbackSite.unreachable)")
     }
 
-    /// A tester's report (2026-10-12): offline, an address typed over a page
+    /// Chandra's report (2026-10-12): offline, an address typed over a page
     /// failed, and the field and tab stack went back to the page it started
     /// from while the error named the typed one. They say the failed address.
     func testFailedAddressFromTheFieldIsTheOneTheFieldShows() throws {
@@ -87,7 +87,7 @@ final class BrowserFeedbackUITests: XCTestCase {
         RunLoop.current.run(until:Date().addingTimeInterval(1.5))
         record(app,"Failed typed address in the field, dark")
         // The status bar stands on the pane, not on the page the navigation
-        // left (a tester's second picture: dark marks on the pane's dark).
+        // left (Chandra's second picture: dark marks on the pane's dark).
         let dark = try ScreenPixels(app.screenshot().image)
         var brightest = 0
         for x in stride(from:0.10, to:0.26, by:0.004) { for y in stride(from:0.020, to:0.046, by:0.002) {
@@ -103,9 +103,9 @@ final class BrowserFeedbackUITests: XCTestCase {
         XCTAssertTrue(wait { (plate.label as String).hasPrefix("127.0.0.1") }, "after Back the field says \(plate.label)")
     }
 
-    /// #350 (2026-10-22): back to Yab after a while away, the page
+    /// #350 (Josh, 2026-10-22): back to Yab after a while away, the page
     /// iOS had stopped showed the error pane, its Retry dimmed and Refresh
-    /// doing nothing. Now the page loads again when it is shown.
+    /// doing nothing. As in the system browser, the page loads again when it is shown.
     /// The app ends its pages' processes itself as it goes to the background
     /// (-YabTestEndPagesAway), with WebKit's own kill, as iOS does.
     func testPageWhoseProcessEndedAwayLoadsAgainWhenBack() throws {

@@ -158,7 +158,15 @@ struct ChatEmptyWindowTests {
     @Test(arguments: [Flank.left, .right])
     func showChatDrawsTheColumnBesideTheEmptyState(flank: Flank) async throws {
         let fixture = try Fixture()
-        defer { fixture.close() }
+        // Preferences writes the flank to the shared test defaults. Put
+        // back the exact value so later windows cannot inherit this case.
+        let flankKey = "sidebar.flank"
+        let oldFlank = Store.settings.object(forKey: flankKey)
+        defer {
+            fixture.close()
+            if let oldFlank { Store.settings.set(oldFlank, forKey: flankKey) }
+            else { Store.settings.removeObject(forKey: flankKey) }
+        }
         let browser = fixture.browser
         browser.prefs.sideFlank = flank
         fixture.layout()

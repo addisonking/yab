@@ -194,7 +194,7 @@ static NSDictionary* ScriptFrame(const Tab& tab, const ScriptContext& context) {
 // only. Nothing in Yab reads them, so each session's group is released as the
 // messages come: one release per burst, since one in flight takes everything
 // wrapped before it, and one more after it if more came meanwhile. V8's own
-// message store (1,000 messages, the same as Chromium's) is left alone.
+// message store (1,000 messages, the same as a Chromium browser's) is left alone.
 static void ConsoleReleaseSend(std::string id, std::string session) {
   auto found = tabs.find(id);
   if (found == tabs.end()) return;
@@ -371,7 +371,7 @@ static NSArray* ScriptsShared(NSArray* scripts) {
 static NSMutableDictionary<NSString*, NSArray*>* scriptBundles = [NSMutableDictionary new];
 static void ClearScriptBundles() { [scriptBundles removeAllObjects]; }
 // No count of scripts: Yab's own and every userscript and boost a person
-// added, as Chromium takes any number of content and user scripts. The wire
+// added, as a Chromium browser takes any number of content and user scripts. The wire
 // bounds a message's bytes.
 static NSString* ScriptsInvalid(id scripts) {
   if (![scripts isKindOfClass:NSArray.class]) return @"Invalid scripts or relays";

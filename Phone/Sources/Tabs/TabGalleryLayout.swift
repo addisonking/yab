@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Where All Tabs' cards stand (Metrics.TabGallery):
+/// Where All Tabs' cards stand, as Arc Search's do (Metrics.TabGallery):
 /// oldest on the left, newest on the right. The focus, a little left of the
 /// middle, holds the tab used before the one in front; the tab in front
 /// stands to its right, mostly past the screen's edge and over it; older
@@ -69,11 +69,11 @@ struct TabGalleryLayout: Equatable {
     }
 
     /// A card at a depth.
-    /// A card at a depth: the page under the status bar, scaled whole (the
-    /// cards are the page's own shape, 262 x 531 of 375 x 758, not the content
-    /// area's), its height the measured one for that depth. `last` (0 to 1) is how far
+    /// A card at a depth: the page under the status bar, scaled whole (Arc's
+    /// cards are its page's own shape, 262 x 531 of 375 x 758, not the content
+    /// area's), its height Arc's for that depth. `last` (0 to 1) is how far
     /// the newest card is coming to the focus: there, with nothing on its
-    /// right, it stands in the middle of the screen.
+    /// right, it stands in the middle of the screen, as Arc's does.
     func rect(depth d: CGFloat, last: CGFloat = 0) -> CGRect {
         if across {
             let w = acrossWidth, h = w * (screen.height - Metrics.statusBar) / max(1, screen.width)
@@ -130,7 +130,7 @@ struct TabGalleryLayout: Equatable {
     /// card's way to the newer card's place.
     var step: CGFloat { across ? acrossWidth + G.acrossGap : max(1, (Self.stop(-1).left - Self.stop(0).left) * screen.width) }
 
-    /// Where a let-go scroll comes to rest: a throw, or a
+    /// Where a let-go scroll comes to rest, as Arc's does: a throw, or a
     /// third of a card's way, pages on to the next card that way (the tab in
     /// front comes to the focus with a short swipe instead of falling back
     /// to the right), a longer throw further; a slight move goes back.
@@ -159,10 +159,10 @@ struct TabGalleryLayout: Equatable {
         return CGRect(x: (screen.width - w) / 2, y: screen.height - Metrics.Chrome.bottom - h, width: w, height: h)
     }
 
-    /// Settings' gear: the bar's right button, as the chrome has it.
+    /// Settings' gear, where Arc's is: the bar's right button, as the chrome has it.
     var gear: CGRect { circle ?? chrome.space }
 
-    /// Chats: the bar's left button, as ‹ is on a page.
+    /// Chats, where Arc keeps its desktop button: the bar's left one, as ‹ is on a page.
     var chats: CGRect { chrome.back }
 
     private var chrome: ChromeGeometry {
@@ -222,7 +222,7 @@ struct TabCardPose: Equatable {
     var titleWidth: CGFloat = 0
     /// The stack card's white rim and shadow: 1 in the circle, 0 in All Tabs.
     var rim: CGFloat = 0
-    /// Newer cards over older ones, at rest and while moving.
+    /// Newer cards over older ones, at rest and while moving (Arc's order).
     var z: Double = 0
 }
 

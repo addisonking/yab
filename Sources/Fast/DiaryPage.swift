@@ -108,8 +108,8 @@ extension Browser {
     }
 
     /// A page come in and still loading a moment later, a heavy one whose
-    /// pictures and ads keep coming: a visit all the same, counted
-    /// when the page comes in. It was only counted once the load
+    /// pictures and ads keep coming: a visit all the same, as a Chromium browser counts
+    /// one when the page comes in. It was only counted once the load
     /// finished, so a page read while it loaded and left before then was in
     /// neither History nor the field. Its load finishing later gives History
     /// its title only.

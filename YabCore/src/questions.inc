@@ -41,10 +41,10 @@ static void RefusePrompt(const std::string& tab, NSString* origin, uint32_t mask
   ForgetGrant(tab, origin, PromptTypes(mask));
 }
 // A page's second file: Chromium's DownloadRequestLimiter asks about the
-// site's automatic downloads, and keeps the answer as Chromium keeps the
+// site's automatic downloads, and keeps the answer as a Chromium browser keeps the
 // person's, for good: an Allow as the origin's AUTOMATIC_DOWNLOADS = ALLOW
 // (TabDownloadState::Accept), a Deny as BLOCK (Cancel). Only a dismissal
-// refuses the files once and keeps nothing (CancelOnce), as Chromium's bubble
+// refuses the files once and keeps nothing (CancelOnce), as a Chromium browser's bubble
 // left unanswered. Nobody answers here: a tab Yab shows lets every file on
 // to Yab's own card (OnBeforeDownload, SiteDownloads), and Chromium's copy
 // of that Allow is forgotten; a tab nobody can be asked for (not adopted

@@ -19,7 +19,7 @@ enum ChromiumDesktopMedia {
         guard event.name == "extension.desktopMedia" || event.name == "extension.desktopMedia.withdrawn" else { return false }
         guard let client, let token = event.params["request"]?.string, !token.isEmpty, token.count <= 256 else { return true }
         if event.name == "extension.desktopMedia.withdrawn" {
-            // cancelChooseDesktopMedia: the box goes, as Chromium's picker does.
+            // cancelChooseDesktopMedia: the box goes, as a Chromium browser's picker does.
             if let old = pending.removeValue(forKey: token), old.client === client { old.browser.answer(old.tab, .no) }
             return true
         }
@@ -42,7 +42,7 @@ enum ChromiumDesktopMedia {
             }
         }
         // A worker's or an offscreen document's ask has no page: the box goes
-        // over the tab in front, as Chromium's goes over its last active window.
+        // over the tab in front, as a Chromium browser's goes over its last active window.
         guard let browser, !kinds.isEmpty, let anchor = page?.navigationTab ?? browser.active else { refuse(); return true }
         let name = p["extensionName"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? "An extension"
         let sound = p["audio"] == .bool(true)
@@ -52,7 +52,7 @@ enum ChromiumDesktopMedia {
             var answer: [String: JSONValue] = ["request": .string(token), "extension": .string(id), "profile": .string(profile)]
             if let params {
                 answer.merge(params) { _, new in new }
-                // Only a tab's sound can come with it, as in Chromium.
+                // Only a tab's sound can come with it, as in a Chromium browser.
                 answer["audio"] = .bool(sound && params["source"] == .string("tab"))
             } else {
                 answer["source"] = .string("")

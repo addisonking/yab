@@ -1,7 +1,8 @@
 import AppKit
 
-/// What shows of a video tucked behind a side of the screen (read off a
-/// 2x capture, 2026-10-06): a tab 24 points out of the window's side and 96 tall in its
+/// What shows of a video tucked behind a side of the screen, as the system browser's
+/// picture in picture leaves it (read off a 2x capture of its window,
+/// 2026-10-06): a tab 24 points out of the window's side and 96 tall in its
 /// middle, its outer corners round (10), of which 20 show past the screen's
 /// edge, and a chevron pointing back in, light grey, round-ended. The
 /// window goes all the way behind the side.
@@ -27,7 +28,8 @@ final class FloatEdgeTab: NSView {
     nonisolated static let radius: CGFloat = 10
     nonisolated static let fillet: CGFloat = 2
 
-    /// The chevron, measured on a 2x capture by the middle of its line: the point 9.4 in from the tab's outer side,
+    /// The chevron, as the system browser's, measured on a 2x capture of its window by
+    /// the middle of its line: the point 9.4 in from the tab's outer side,
     /// the ends 14 in and 11.3 above and below the middle, a 4 point
     /// round-ended line, white at 0.55.
     nonisolated static let chevronLine: CGFloat = 4
@@ -381,8 +383,9 @@ final class FloatEdgeTab: NSView {
 }
 
 /// The picture on its way behind a side of the screen: blurred, then grey,
-/// as it turns into its tab. No rim of its own: the light line round the
-/// window is the system's. Over the page and under the buttons, nothing at all
+/// as the system browser's picture in picture turns into its tab. No rim of its own:
+/// Safari's window has none, the light line round it is the system's, as
+/// round this window. Over the page and under the buttons, nothing at all
 /// while the window is out.
 final class Frost: NSView {
     /// The blur a window comes up and goes away through (`fade`).
@@ -427,7 +430,7 @@ final class Frost: NSView {
 
     /// How blurred, nought to one, and how grey, the grey's opacity. The
     /// blur of a picture behind a side is the picture's own (`Floater`'s
-    /// `blurPicture`), a plain Gaussian: the system's materials
+    /// `blurPicture`), a plain Gaussian as the system browser's: the system's materials
     /// tint as they blur and took the blue out of it.
     func show(blur amount: CGFloat, dark: CGFloat) {
         isHidden = amount <= 0 && dark <= 0
@@ -458,7 +461,7 @@ final class Frost: NSView {
     var shown: (blur: CGFloat, dark: CGFloat) { (isHidden ? 0 : max(blur.alphaValue, blurred), isHidden ? 0 : CGFloat(dim.opacity)) }
 }
 
-/// What a tucked call's tab grows into from the edge, a tray
+/// What a tucked call's tab grows into from the edge, a wallet app's tray
 /// (docs/call-window.md, "At the edge"). It is the tab itself, the same
 /// picture under the same blur and grey (Frost), grown out by the tray's
 /// width while the rest of the window stays behind the side. The chevron

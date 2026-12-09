@@ -30,6 +30,15 @@ struct HistoryCompletionTests {
         #expect(history.completion(for: "x", among: offers) == ".com")
     }
 
+    @Test func hostPrefixPrefersHomeToAnUnchosenVideo() {
+        let pages = (0..<6).map { visit("youtube.com/video-\($0)", count: 100) }
+        let history = History(pages + [visit("youtube.com/watch", count: 200), visit("youtube.com", count: 4)])
+        let offers = history.fieldSuggestions(for: "yout", now: now)
+        #expect(offers.first?.key == "youtube.com" && offers.count == 5)
+        #expect(history.completion(for: "yout", among: offers) == "ube.com")
+        #expect(history.completion(for: "youtube.com/w", among: offers) == "atch")
+    }
+
     @Test func linksAloneDoNotCompleteADeepPageFromOneLetter() {
         let history = History([visit("zebra.example.com/article", count: 1000, typed: 1)])
         let offers = history.suggestions(for: "z", now: now)

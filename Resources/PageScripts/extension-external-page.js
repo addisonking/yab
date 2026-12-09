@@ -87,7 +87,7 @@
   }
   if (typeof runtime.sendMessage === 'function' && typeof runtime.connect === 'function') return;
 
-  // runtime.lastError holds only while the callback runs, as in Chromium.
+  // runtime.lastError holds only while the callback runs, as in Chrome.
   var lastError;
   try {
     Object.defineProperty(runtime, 'lastError', { get: function () { return lastError; }, configurable: true, enumerable: true });
@@ -186,7 +186,7 @@
   }
   define('sendMessage', sendMessage);
   define('connect', connect);
-  // A port open when the page goes: the extension hears it close, as in Chromium.
+  // A port open when the page goes: the extension hears it close, as in Chrome.
   window.addEventListener('pagehide', function (event) {
     if (event.persisted) return;
     Object.keys(ports).forEach(function (key) { try { ports[key].disconnect(); } catch (e) {} });

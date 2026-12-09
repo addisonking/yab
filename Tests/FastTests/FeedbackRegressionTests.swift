@@ -24,7 +24,7 @@ struct FeedbackRegressionTests {
     }
 
     /// #164: Copy Email Address on a mailto: link copies the address
-    /// alone.
+    /// alone, as a Chromium browser does.
     @Test func copyEmailAddressIsTheBareAddress() throws {
         let address = { (link: String) in PageView.emailAddress(try #require(URL(string: link))) }
         #expect(try address("mailto:ines@northwind.studio") == "ines@northwind.studio")

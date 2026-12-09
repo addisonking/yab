@@ -1,4 +1,7 @@
 import Foundation
+import AppKit
+import Darwin
+import WebKit
 import CryptoKit
 import Testing
 @testable import Fast
@@ -228,6 +231,129 @@ struct ApplePasswordsTests {
         }
         let reply = try await pipe.readOne(until: SuspendingClock.now.advanced(by: .seconds(5)), otherwise: ApplePasswords.Failure.timedOut) as? [String: Any]
         #expect(reply?["cmd"] as? Int == 4)
+    }
+
+    @Test func aCancelledQueuedPasswordDoesNotAskAndAFreshRequestStillWorks() async throws {
+        let peer = try SavePeer()
+        defer { peer.server?.cancel() }
+        let trace = peer.folder.appendingPathComponent("commands")
+        let program = try helper(ending: "pass", beforeProof: peer.keeping, logins: """
+        from pathlib import Path
+                with Path('\(trace.path)').open('a') as observed: observed.write(str(cmd) + '\\n')
+                if cmd == 4: time.sleep(0.4)
+                \(peer.relay)
+        """)
+        defer { try? FileManager.default.removeItem(at: program.deletingLastPathComponent()) }
+        peer.serve { cmd, _ in
+            ["STATUS": 0, "Entries": [["USR": "fixture-user", "sites": ["fixture.invalid"],
+                                      "PWD": cmd == 5 ? "synthetic-only-password" : "Not Included"]]]
+        }
+        let passwords = ApplePasswords(program: program, patience: 0.02)
+        try await passwords.beginPairing()
+        try await passwords.finishPairing(code: "123456")
+        let originalPID = await passwords.processIdentifier
+        let first = Task { try await passwords.logins(for: "fixture.invalid") }
+        try await eventually { (try? String(contentsOf: trace, encoding: .utf8)) == "4\n" }
+        // The real actor's queued exchange, behind the helper's delayed list.
+        // Cancel is not a request to kill the paired helper or its session key.
+        let obsolete = Task { try await passwords.password(host: "fixture.invalid", user: "fixture-user") }
+        obsolete.cancel()
+        _ = await first.result
+        await #expect(throws: CancellationError.self) { _ = try await obsolete.value }
+        #expect(try String(contentsOf: trace, encoding: .utf8) == "4\n")
+        let fresh = try await passwords.password(host: "fixture.invalid", user: "fixture-user")
+        #expect(fresh == "synthetic-only-password")
+        #expect(try String(contentsOf: trace, encoding: .utf8) == "4\n5\n")
+        #expect(await passwords.isPaired)
+        #expect(await passwords.processIdentifier == originalPID)
+    }
+
+    private actor SecretIntent {
+        var current = true
+        func withdraw() { current = false }
+    }
+
+    @Test func aCancelledWrittenPasswordIsDrainedBeforeTheNextPasswordsReply() async throws {
+        let peer = try SavePeer()
+        defer { peer.server?.cancel() }
+        let trace = peer.folder.appendingPathComponent("commands")
+        let release = peer.folder.appendingPathComponent("release-first-password")
+        let program = try helper(ending: "pass", beforeProof: peer.keeping, logins: """
+        from pathlib import Path
+                with Path('\(trace.path)').open('a') as observed: observed.write(str(cmd) + '\\n')
+                if cmd == 5:
+                    secrets = globals().get('secrets', 0) + 1
+                    if secrets == 1:
+                        while not Path('\(release.path)').exists(): time.sleep(0.01)
+                \(peer.relay)
+        """)
+        defer { try? FileManager.default.removeItem(at: program.deletingLastPathComponent()) }
+        peer.serve { _, turn in
+            let user = turn == 0 ? "first-fixture-user" : "second-fixture-user"
+            let password = turn == 0 ? "first-synthetic-secret" : "second-synthetic-secret"
+            return ["STATUS": 0, "Entries": [["USR": user, "sites": ["fixture.invalid"], "PWD": password]]]
+        }
+        let passwords = ApplePasswords(program: program)
+        try await passwords.beginPairing()
+        try await passwords.finishPairing(code: "123456")
+        let originalPID = await passwords.processIdentifier
+        let first = Task { try await passwords.password(host: "fixture.invalid", user: "first-fixture-user") }
+        // This is after actual wire dispatch: the separate helper received
+        // cmd 5 and is holding its reply before the caller is cancelled.
+        try await eventually { (try? String(contentsOf: trace, encoding: .utf8)) == "5\n" }
+        first.cancel()
+        let second = Task { try await passwords.password(host: "fixture.invalid", user: "second-fixture-user") }
+        for _ in 0..<10 { await Task.yield() }
+        #expect(try String(contentsOf: trace, encoding: .utf8) == "5\n")
+        try Data().write(to: release)
+        await #expect(throws: CancellationError.self) { _ = try await first.value }
+        #expect(try await second.value == "second-synthetic-secret")
+        #expect(try String(contentsOf: trace, encoding: .utf8) == "5\n5\n")
+        #expect(peer.count(5) == 2)
+        #expect(peer.body(5, 0)["USR"] == "first-fixture-user")
+        #expect(peer.body(5, 1)["USR"] == "second-fixture-user")
+        #expect(await passwords.isPaired)
+        #expect(await passwords.processIdentifier == originalPID)
+    }
+
+    @Test func aStaleSecretIsRejectedAtQueuedDispatchWithoutLosingThePairing() async throws {
+        let peer = try SavePeer()
+        defer { peer.server?.cancel() }
+        let trace = peer.folder.appendingPathComponent("commands")
+        let release = peer.folder.appendingPathComponent("release-list")
+        let program = try helper(ending: "pass", beforeProof: peer.keeping, logins: """
+        from pathlib import Path
+                with Path('\(trace.path)').open('a') as observed: observed.write(str(cmd) + '\\n')
+                if cmd == 4:
+                    while not Path('\(release.path)').exists(): time.sleep(0.01)
+                \(peer.relay)
+        """)
+        defer { try? FileManager.default.removeItem(at: program.deletingLastPathComponent()) }
+        peer.serve { cmd, _ in
+            ["STATUS": 0, "Entries": [["USR": "fixture-user", "sites": ["fixture.invalid"],
+                                      "PWD": cmd == 5 ? "synthetic-only-password" : "Not Included"]]]
+        }
+        let passwords = ApplePasswords(program: program)
+        try await passwords.beginPairing()
+        try await passwords.finishPairing(code: "123456")
+        let originalPID = await passwords.processIdentifier, intent = SecretIntent()
+        let first = Task { try await passwords.logins(for: "fixture.invalid") }
+        try await eventually { (try? String(contentsOf: trace, encoding: .utf8)) == "4\n" }
+        let obsolete = Task {
+            try await passwords.password(host: "fixture.invalid", user: "fixture-user", mayRead: { await intent.current })
+        }
+        // The real helper holds the preceding exchange, not a mocked queue.
+        // Give the queued call its actor turn, then invalidate its page/pick.
+        for _ in 0..<10 { await Task.yield() }
+        await intent.withdraw()
+        try Data().write(to: release)
+        _ = try await first.value
+        await #expect(throws: CancellationError.self) { _ = try await obsolete.value }
+        #expect(try String(contentsOf: trace, encoding: .utf8) == "4\n")
+        #expect(try await passwords.password(host: "fixture.invalid", user: "fixture-user") == "synthetic-only-password")
+        #expect(try String(contentsOf: trace, encoding: .utf8) == "4\n5\n")
+        #expect(await passwords.isPaired)
+        #expect(await passwords.processIdentifier == originalPID)
     }
 
     /// A separate process using the helper's framing and SRP server math.
@@ -485,8 +611,8 @@ struct ApplePasswordsTests {
         #expect(peer.count(4) == 2)
     }
 
-    /// A pick asks Touch ID once (2026-11-08, the way the iCloud Passwords
-    /// extension does in Chromium): when the helper said it asks before
+    /// A pick asks Touch ID once (owner, 2026-11-08, as a Chromium browser with the
+    /// iCloud Passwords extension): when the helper said it asks before
     /// filling from the site, its password comes proven and Yab's own
     /// question isn't put again (Vault.proveToFill). A helper that doesn't
     /// ask, or never said, leaves Yab's question in place.
@@ -630,5 +756,197 @@ extension ApplePasswordsTests {
         // Exact filled/saved credentials can suppress a duplicate; a username
         // alone must never suppress an Update.
         #expect(peer.count(5) == 2)
+    }
+}
+
+
+extension ApplePasswordsTests {
+    private struct OwnedFillHelper: Equatable {
+        let pid: Int32
+        let seconds: UInt64
+        let microseconds: UInt64
+        let arguments: [String]
+    }
+
+    /// Kernel birth + parent + argv of this unique temporary helper only.
+    /// No Foundation Process.waitUntilExit; environment values are not parsed or logged.
+    private func fillHelper(_ pid: Int32, program: URL) -> OwnedFillHelper? {
+        var first = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &first, size) == size,
+              first.pbi_pid == UInt32(pid), first.pbi_ppid == UInt32(getpid()),
+              first.pbi_uid == getuid(), first.pbi_status != 5,
+              first.pbi_start_tvsec > 0 else { return nil }
+        var maximum: Int32 = 0, maximumSize = MemoryLayout<Int32>.size
+        var limit: [Int32] = [CTL_KERN, KERN_ARGMAX]
+        guard sysctl(&limit, 2, &maximum, &maximumSize, nil, 0) == 0,
+              maximum > Int32(MemoryLayout<Int32>.size), maximum <= 1024 * 1024 else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var count = Int(maximum)
+        var bytes = [UInt8](repeating: 0, count: count)
+        guard sysctl(&mib, 3, &bytes, &count, nil, 0) == 0,
+              count > MemoryLayout<Int32>.size, count <= bytes.count else { return nil }
+        bytes = Array(bytes.prefix(count))
+        let argc = bytes.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }
+        guard argc > 0, argc < 16384 else { return nil }
+        var at = MemoryLayout<Int32>.size
+        func word() -> String? {
+            guard at < bytes.count, let end = bytes[at...].firstIndex(of: 0),
+                  let text = String(bytes: bytes[at..<end], encoding: .utf8) else { return nil }
+            at = end + 1
+            return text
+        }
+        guard word() != nil else { return nil } // kernel executable path
+        while at < bytes.count, bytes[at] == 0 { at += 1 }
+        var arguments: [String] = []
+        for _ in 0..<argc {
+            guard let value = word() else { return nil }
+            arguments.append(value)
+        }
+        guard arguments.contains(program.path) else { return nil }
+        var last = proc_bsdinfo()
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &last, size) == size,
+              last.pbi_pid == first.pbi_pid, last.pbi_ppid == first.pbi_ppid,
+              last.pbi_uid == first.pbi_uid, last.pbi_status != 5,
+              last.pbi_start_tvsec == first.pbi_start_tvsec,
+              last.pbi_start_tvusec == first.pbi_start_tvusec else { return nil }
+        return OwnedFillHelper(pid: pid, seconds: last.pbi_start_tvsec,
+                               microseconds: last.pbi_start_tvusec, arguments: arguments)
+    }
+
+    /// Existing test-only helper hook and encrypted peer, real production
+    /// ManagerVaults.fill, and real WebKit DOM. Never Apple's real helper.
+    @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["YAB_NATIVE_TEST_HOST"] == "1"),
+                     arguments: [false, true])
+    func aListedAppleLoginFillsOnlyItsAdmittedSite(shared: Bool) async throws {
+        try #require(NSApp.isRunning)
+        try #require(Store.testing)
+        let passwords = ApplePasswords.shared
+        // This fixture must own the session from its start. It may not
+        // replace or stop an existing peer, synthetic or otherwise.
+        try #require(await passwords.processIdentifier == nil)
+        let asked = "login.requested.test"
+        let stored = shared ? "account.shared.invalid" : "www.requested.test"
+        let peer = try SavePeer()
+        let program = try helper(ending: "raise SystemExit(0)", beforeProof: peer.keeping, logins: peer.relay)
+        let previous = ProcessInfo.processInfo.environment["YAB_APPLE_HELPER"]
+        setenv("YAB_APPLE_HELPER", program.path, 1)
+        defer {
+            if let previous { setenv("YAB_APPLE_HELPER", previous, 1) }
+            else { unsetenv("YAB_APPLE_HELPER") }
+            peer.server?.cancel()
+        }
+        peer.serve { cmd, _ in
+            ["STATUS": 0, "RequiresUserAuthenticationToFill": true,
+             "Entries": [["USR": "fixture-user", "PWD": cmd == 5 ? "fixture-only-password" : "Not Included",
+                          "sites": [stored]]]]
+        }
+        var owned: OwnedFillHelper?
+        var ownedTabs: [Tab] = []
+        defer { for tab in ownedTabs where !tab.gone { tab.close() } }
+        func captureOwnedPeer() async throws {
+            guard owned == nil, let pid = await passwords.processIdentifier else { return }
+            owned = try #require(fillHelper(pid, program: program))
+        }
+        func closePeer() async {
+            for tab in ownedTabs where !tab.gone { tab.close() }
+            // Recheck actor PID, process birth and this fixture's unique argv
+            // immediately before signaling. A changed peer is never stopped.
+            if let current = await passwords.processIdentifier {
+                guard let owned, current == owned.pid,
+                      fillHelper(current, program: program) == owned else {
+                    Issue.record("The synthetic Apple helper identity changed before cleanup")
+                    return
+                }
+                // This fictional peer exits on its ordinary Cancel message,
+                // independent of any signal mask inherited by the test host.
+                await passwords.cancelPairing()
+                for _ in 0..<20 {
+                    if await passwords.processIdentifier == nil { return }
+                    try? await Task.sleep(for: .milliseconds(10))
+                }
+                guard await passwords.processIdentifier == owned.pid,
+                      fillHelper(owned.pid, program: program) == owned else {
+                    Issue.record("The synthetic Apple helper identity changed after Cancel")
+                    return
+                }
+                _ = Darwin.kill(owned.pid, SIGTERM)
+            }
+            for _ in 0..<100 {
+                if await passwords.processIdentifier == nil { return }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(await passwords.processIdentifier == nil)
+        }
+        do {
+            try #require(ApplePasswords.helper == program)
+            try await passwords.beginPairing()
+            try await captureOwnedPeer()
+            try #require(owned != nil)
+            try await passwords.finishPairing(code: "123456")
+            let adapter = AppleVault()
+            let rows = try await adapter.logins(for: asked)
+            let row = try #require(rows.first)
+            #expect(rows.count == 1)
+            #expect(row.urls.contains(stored))
+            #expect(peer.count(4) == 1)
+            #expect(peer.body(4)["URL"] == asked)
+            #expect(peer.count(5) == 0)
+
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = .nonPersistent()
+            let tab = Tab(bench: true, configuration: config, factory: .webKitOnly)
+            ownedTabs.append(tab)
+            let address = URL(string: "https://" + asked + "/login")!
+            tab.setAddressOptimistically(address)
+            let web = tab.page
+            web.frame = NSRect(x: 0, y: 0, width: 640, height: 480)
+            web.navigate(html: "<!doctype html><form><input id=user autocomplete=username><input id=pass type=password autocomplete=current-password></form>", base: address)
+            var ready = false
+            for _ in 0..<200 {
+                ready = (try? await web.fixtureExpression("!!(window.__yabForms && document.getElementById('pass'))", world: .yab)) as? Bool == true
+                if ready, !web.isLoading { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(ready && !web.isLoading)
+            // Form plumbing belongs to Yab's isolated world, never the site.
+            let pageSeesPrivateForms = try await web.fixtureExpression("typeof window.__yabForms !== 'undefined'", world: .page)
+            #expect(pageSeesPrivateForms as? Bool == false)
+            try #require(tab.address?.host() == asked)
+            var result: Tab.Filled?
+            ManagerVaults.fill(row, into: tab, caret: true) { result = $0 }
+            for _ in 0..<500 {
+                if result != nil { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let filled = try #require(result)
+            #expect(filled == .filled)
+            #expect(peer.count(5) == 1)
+            #expect(peer.body(5)["URL"] == asked)
+            #expect(peer.body(5)["USR"] == "fixture-user")
+            #expect((try? await web.fixtureExpression("document.getElementById('user').value === 'fixture-user' && document.getElementById('pass').value === 'fixture-only-password'")) as? Bool == true)
+
+            // A listed row cannot be replayed at an unrelated third host.
+            let other = Tab(bench: true, configuration: config, factory: .webKitOnly)
+            ownedTabs.append(other)
+            other.setAddressOptimistically(URL(string: "https://unrelated.other.invalid/login")!)
+            _ = other.page
+            var denied: Tab.Filled?
+            ManagerVaults.fill(row, into: other, caret: true) { denied = $0 }
+            for _ in 0..<500 {
+                if denied != nil { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let rejected = try #require(denied)
+            #expect(rejected == .gone)
+            #expect(peer.count(5) == 1)
+            await closePeer()
+        } catch {
+            // Capture only if kernel birth/parent/unique argv establish
+            // ownership; never adopt an arbitrary current actor PID.
+            try? await captureOwnedPeer()
+            await closePeer()
+            throw error
+        }
     }
 }

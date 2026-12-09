@@ -296,7 +296,7 @@ struct ChromeGeometry {
     /// The Mac hint's chip hugs its words; any other line is the full width.
     var chipWidth: CGFloat? = nil
     /// The plate's words, measured at the folded size (wordsWidth): folded
-    /// alone, the capsule hugs them. nil, the widest capsule.
+    /// alone, the capsule hugs them as the system browser's does. nil, the widest capsule.
     var words: CGFloat? = nil
     var verticalControls: Bool? = nil
     var leadingRail = false

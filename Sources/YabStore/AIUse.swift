@@ -47,6 +47,41 @@ public enum AIUse {
     /// without touching the switch (⌘T's command, ⌘K on an Ask row).
     public static let rowsKey = "ai.field.rows.hidden"
     public static let changed = Notification.Name("YabAIUseChanged")
+    private static let backgroundEpochKey = "ai.background.epoch"
+    private static let lock = NSRecursiveLock()
+
+    private static func atomic<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock(); defer { lock.unlock() }
+        return try body()
+    }
+
+    /// Background work belongs to the choice that admitted it. Turning
+    /// Off and back On cannot revive an earlier request or its answer.
+    public struct BackgroundPermit: @unchecked Sendable {
+        private let settings: UserDefaults
+        private let epoch: String?
+        fileprivate init(settings: UserDefaults) {
+            self.settings = settings
+            epoch = settings.string(forKey: backgroundEpochKey)
+        }
+        public func applies(to defaults: UserDefaults) -> Bool { settings === defaults }
+        public var valid: Bool {
+            atomic { allows(.background, in: settings) && settings.string(forKey: backgroundEpochKey) == epoch }
+        }
+        /// Check at the actual launch or pipe write, serialized with a
+        /// setting change rather than before an asynchronous lookup.
+        public func perform(_ body: () throws -> Void) rethrows -> Bool {
+            try atomic {
+                guard valid else { return false }
+                try body()
+                return true
+            }
+        }
+    }
+
+    public static func backgroundPermit(in defaults: UserDefaults = Store.settings) -> BackgroundPermit? {
+        atomic { allows(.background, in: defaults) ? BackgroundPermit(settings: defaults) : nil }
+    }
 
     /// The one rule every surface asks.
     public static func allows(_ use: Use, level: Level, rowsHidden: Bool = false) -> Bool {
@@ -72,9 +107,14 @@ public enum AIUse {
     /// Kept, and told: AppleModelAccess's listeners too, since the Mac's
     /// model goes with the switch (Writing Tools, the selection's hint).
     public static func set(_ level: Level, in defaults: UserDefaults = Store.settings) {
-        let before = self.level(in: defaults)
-        defaults.set(level.rawValue, forKey: key)
-        guard before != level else { return }
+        let didChange = atomic {
+            let before = self.level(in: defaults)
+            defaults.set(level.rawValue, forKey: key)
+            guard before != level else { return false }
+            defaults.set(UUID().uuidString, forKey: backgroundEpochKey)
+            return true
+        }
+        guard didChange else { return }
         NotificationCenter.default.post(name: changed, object: nil)
         NotificationCenter.default.post(name: AppleModelAccess.changed, object: nil)
     }

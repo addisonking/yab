@@ -125,7 +125,8 @@ final class SnippetEditing: ObservableObject {
     }
 }
 
-/// The editor over Settings' pane: the page dimmed under it, a click there or esc going back.
+/// The editor over Settings' pane, as a launcher puts Create Snippet over its
+/// window: the page dimmed under it, a click there or esc going back.
 struct SnippetCardLayer: View {
     @ObservedObject private var editing = SnippetEditing.shared
 
@@ -291,7 +292,7 @@ private struct MailSnippetEditor: View {
     @State private var draft: MailSnippet
     /// Files chosen to add, copied in on Save.
     @State private var adding: [URL] = []
-    /// The words take the keyboard as it opens.
+    /// The words take the keyboard as it opens, as a launcher's do.
     @FocusState private var writing: Bool
     /// The bench starts the recorder as a click would (`listen`).
     @ObservedObject private var editing = SnippetEditing.shared

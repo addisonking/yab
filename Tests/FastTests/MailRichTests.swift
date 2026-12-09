@@ -115,19 +115,19 @@ struct MailRichTests {
 
     @Test func aGmailSignatureAsWords() {
         let html = """
-        <div dir="ltr"><div><b>Sam Rivera</b></div><div>Founder, <a href="https://acme.example">acme.example</a> &amp; <a href="https://yetanotherbrowser.com/manual">Yab</a></div>\
+        <div dir="ltr"><div><b>Serena Kirkwood</b></div><div>Founder, <a href="https://2labs.dev">2labs.dev</a> &amp; <a href="https://yetanotherbrowser.com/manual">Yab</a></div>\
         <div><img src="https://ci3.googleusercontent.com/logo.png" width="96" alt="logo"></div>\
         <table><tr><td>Tel</td><td>+1&nbsp;555&nbsp;0100</td></tr></table><style>.x{color:red}</style></div>
         """
         let signature = MailSignature(html: html)
-        #expect(signature.text == "Sam Rivera\nFounder, acme.example & Yab <https://yetanotherbrowser.com/manual>\nTel +1 555 0100")
-        #expect(signature.shown == "Sam Rivera\nFounder, acme.example & Yab\nTel +1 555 0100")
+        #expect(signature.text == "Serena Kirkwood\nFounder, 2labs.dev & Yab <https://yetanotherbrowser.com/manual>\nTel +1 555 0100")
+        #expect(signature.shown == "Serena Kirkwood\nFounder, 2labs.dev & Yab\nTel +1 555 0100")
         // Bold and a picture: it needs the HTML part to go as it is.
         #expect(signature.marked)
-        #expect(!MailSignature(html: "<div>Sam</div><div>acme.example</div>").marked)
+        #expect(!MailSignature(html: "<div>Serena</div><div>2labs.dev</div>").marked)
         #expect(MailSignature(html: "<div><br></div>").isEmpty)
         // As a draft shows it: its words and its picture in their order, the picture at its tag's width.
-        #expect(signature.pieces == [.words("Sam Rivera\nFounder, acme.example & Yab"),
+        #expect(signature.pieces == [.words("Serena Kirkwood\nFounder, 2labs.dev & Yab"),
                                      .picture(URL(string: "https://ci3.googleusercontent.com/logo.png")!, width: 96, height: nil),
                                      .words("Tel +1 555 0100")])
     }
@@ -136,9 +136,9 @@ struct MailRichTests {
     /// shown, one by cid: (no bytes to fetch) said instead, a tracking
     /// pixel left out as mail leaves it out.
     @Test func aSignaturesPicturesAsADraftShowsThem() {
-        let signature = MailSignature(html: #"<div>Sam</div><img src='cid:mark@fold.studio'><img src="https://t.example/o.gif" width="1" height="1">"#
+        let signature = MailSignature(html: #"<div>Serena</div><img src='cid:mark@fold.studio'><img src="https://t.example/o.gif" width="1" height="1">"#
                                       + #"<img src="data:image/png;base64,iVBORw0KGgo=" height="20"><div>Fold</div>"#)
-        #expect(signature.pieces == [.words("Sam"), .unshown, .picture(URL(string: "data:image/png;base64,iVBORw0KGgo=")!, width: nil, height: 20),
+        #expect(signature.pieces == [.words("Serena"), .unshown, .picture(URL(string: "data:image/png;base64,iVBORw0KGgo=")!, width: nil, height: 20),
                                      .words("Fold")])
         #expect(MailSignature.picture(#"<img alt="x" src="https://a.example/l.png?w=1&amp;h=2">"#)
                 == .picture(URL(string: "https://a.example/l.png?w=1&h=2")!, width: nil, height: nil))
@@ -236,8 +236,8 @@ struct MailRichTests {
     /// alias as the default with a name, a Reply-To and a signature, and an
     /// address not verified yet.
     static let sendAsJSON: [String: Any] = ["sendAs": [
-        ["sendAsEmail": "Sam@Fold.Studio", "displayName": "Sam Rivera", "replyToAddress": "replies@fold.studio",
-         "signature": "<div dir=\"ltr\"><b>Sam Rivera</b><div>Fold Studio</div></div>", "isPrimary": false, "isDefault": true,
+        ["sendAsEmail": "Sam@Fold.test", "displayName": "Serena Kirkwood", "replyToAddress": "replies@fold.studio",
+         "signature": "<div dir=\"ltr\"><b>Serena Kirkwood</b><div>Fold Studio</div></div>", "isPrimary": false, "isDefault": true,
          "treatAsAlias": true, "verificationStatus": "accepted"],
         ["sendAsEmail": "me@example.com", "displayName": "", "replyToAddress": "", "signature": "", "isPrimary": true, "isDefault": false],
         ["sendAsEmail": "pending@else.org", "displayName": "Pending", "isPrimary": false, "verificationStatus": "pending"],
@@ -245,11 +245,11 @@ struct MailRichTests {
 
     @Test func sendAsIsReadAccountsOwnFirstAndOnlyWhatGmailSendsFrom() {
         let all = MailSendAs.list(Self.sendAsJSON)
-        #expect(all.map(\.address) == ["me@example.com", "sam@fold.studio"])
+        #expect(all.map(\.address) == ["me@example.com", "sam@fold.test"])
         #expect(all[0].primary && !all[0].isDefault && all[0].name.isEmpty)
-        #expect(all[1].name == "Sam Rivera" && all[1].isDefault && all[1].replyTo == "replies@fold.studio")
-        #expect(all[1].signature.contains("<b>Sam Rivera</b>"))
-        #expect(MailSendAs.defaultAddress(all, me: "me@example.com") == "sam@fold.studio")
+        #expect(all[1].name == "Serena Kirkwood" && all[1].isDefault && all[1].replyTo == "replies@fold.studio")
+        #expect(all[1].signature.contains("<b>Serena Kirkwood</b>"))
+        #expect(MailSendAs.defaultAddress(all, me: "me@example.com") == "sam@fold.test")
         #expect(MailSendAs.defaultAddress([], me: "me@example.com") == "me@example.com")
         #expect(MailSendAs.list(["nothing": true]).isEmpty)
     }
@@ -260,19 +260,19 @@ struct MailRichTests {
             MailMessage(id: "m", thread: "t", from: from, to: to, cc: cc, subject: "Hi", date: Date())
         }
         // To the alias, the account's own in Cc: the alias, To before Cc.
-        #expect(MailSendAs.address(answering: mail([MailPerson(name: "Sam", address: "sam@fold.studio")], [me], anna), all, me: me.address)
-                == "sam@fold.studio")
+        #expect(MailSendAs.address(answering: mail([MailPerson(name: "Serena", address: "sam@fold.test")], [me], anna), all, me: me.address)
+                == "sam@fold.test")
         // To the account's own: from it, though the alias is the default.
         #expect(MailSendAs.address(answering: mail([me], [], anna), all, me: me.address) == "me@example.com")
         // Bcc'd, none of yours on it: the default.
         #expect(MailSendAs.address(answering: mail([MailPerson(name: "", address: "team@fold.studio")], [], anna), all, me: me.address)
-                == "sam@fold.studio")
+                == "sam@fold.test")
         // Your own mail, answered again: from where it went.
-        #expect(MailSendAs.address(answering: mail([anna], [], MailPerson(name: "", address: "SAM@fold.studio")), all, me: me.address)
-                == "sam@fold.studio")
+        #expect(MailSendAs.address(answering: mail([anna], [], MailPerson(name: "", address: "SAM@fold.test")), all, me: me.address)
+                == "sam@fold.test")
         // The name a From says: the alias's, or none for the account's own here.
-        #expect(MailSendAs.person("sam@fold.studio", all, me: me.address) == MailPerson(name: "Sam Rivera", address: "sam@fold.studio"))
-        #expect(MailSendAs.person("", all, me: me.address).address == "sam@fold.studio")
+        #expect(MailSendAs.person("sam@fold.test", all, me: me.address) == MailPerson(name: "Serena Kirkwood", address: "sam@fold.test"))
+        #expect(MailSendAs.person("", all, me: me.address).address == "sam@fold.test")
         #expect(MailSendAs.person("me@example.com", all, me: me.address).name == "")
     }
 
@@ -280,26 +280,26 @@ struct MailRichTests {
         let store = MailStore(file: MailStore.memory)
         store.set("me", "me@example.com")
         store.keep(sendAs: MailSendAs.list(Self.sendAsJSON))
-        #expect(store.aliases == ["sam@fold.studio"])
+        #expect(store.aliases == ["sam@fold.test"])
         var draft = MailDraft(to: [anna], subject: "Q3", body: "Numbers attached.", messageID: "<q3@fold.studio>")
-        draft.from = "sam@fold.studio"
+        draft.from = "sam@fold.test"
         draft.signed = true
         let (from, extras) = MailCompose.going(draft, store: store)
-        #expect(from == MailPerson(name: "Sam Rivera", address: "sam@fold.studio"))
+        #expect(from == MailPerson(name: "Serena Kirkwood", address: "sam@fold.test"))
         let raw = MailCompose.raw(draft, from: from, extras: extras)
         let tree = try #require(MIMETree(raw))
-        #expect(tree.head["from"] == "\"Sam Rivera\" <sam@fold.studio>")
+        #expect(tree.head["from"] == "\"Serena Kirkwood\" <sam@fold.test>")
         #expect(tree.head["reply-to"] == "replies@fold.studio")
         // A bold signature: the words go as text and HTML, the text with no mark.
         #expect(tree.type == "multipart/alternative")
         #expect(tree.parts.map(\.type) == ["text/plain", "text/html"])
-        #expect(tree.parts[0].text == "Numbers attached.\r\n\r\n-- \r\nSam Rivera\r\nFold Studio")
-        #expect(tree.parts[1].text.contains("<div class=\"gmail_signature\">-- <br><div dir=\"ltr\"><b>Sam Rivera</b>"))
+        #expect(tree.parts[0].text == "Numbers attached.\r\n\r\n-- \r\nSerena Kirkwood\r\nFold Studio")
+        #expect(tree.parts[1].text.contains("<div class=\"gmail_signature\">-- <br><div dir=\"ltr\"><b>Serena Kirkwood</b>"))
         // A signature of your own for it, written in Settings › Mail, plain: a plain mail again.
-        store.setSignature("Sam<br>Fold", for: "sam@fold.studio")
+        store.setSignature("Serena<br>Fold", for: "sam@fold.test")
         let plain = try #require(MIMETree(MailCompose.raw(draft, from: from, extras: MailCompose.going(draft, store: store).extras)))
         #expect(plain.type == "text/plain")
-        #expect(plain.text == "Numbers attached.\r\n\r\n-- \r\nSam\r\nFold")
+        #expect(plain.text == "Numbers attached.\r\n\r\n-- \r\nSerena\r\nFold")
         // Not signed (a reply, as Settings says; an agent's draft; a nudge): no signature at all.
         draft.signed = false
         let bare = try #require(MIMETree(MailCompose.raw(draft, from: from, extras: MailCompose.going(draft, store: store).extras)))
@@ -366,13 +366,13 @@ struct MailRichTests {
     }
 
     @Test func aSignatureTheWordsHoldAlreadyIsntAddedAgain() {
-        var draft = MailDraft(to: [anna], body: "Sounds good.\n\nSam Rivera\nFold Studio")
+        var draft = MailDraft(to: [anna], body: "Sounds good.\n\nSerena Kirkwood\nFold Studio")
         draft.signed = true
-        let signature = MailSignature(html: "<div>Sam Rivera</div><div>Fold Studio</div>")
+        let signature = MailSignature(html: "<div>Serena Kirkwood</div><div>Fold Studio</div>")
         #expect(MailCompose.signing(draft, signature) == nil)
         draft.body = "Sounds good."
         #expect(MailCompose.signing(draft, signature) == signature)
-        #expect(MailCompose.text(draft, signature: signature.text) == "Sounds good.\n\n-- \nSam Rivera\nFold Studio")
+        #expect(MailCompose.text(draft, signature: signature.text) == "Sounds good.\n\n-- \nSerena Kirkwood\nFold Studio")
     }
 
     @MainActor @Test func quickQuoteIsAQuoteAndThePlainWordsSayItAsBefore() {
@@ -397,20 +397,20 @@ struct MailRichTests {
         let store = MailStore(file: file)
         var draft = MailDraft(id: "new:1", to: [anna], subject: "Plan", body: "- one\n- two")
         draft.html = "<ul><li>one</li><li><b>two</b></li></ul>"
-        draft.from = "sam@fold.studio"
+        draft.from = "sam@fold.test"
         draft.signed = true
         store.save(draft)
         store.keep(sendAs: MailSendAs.list(Self.sendAsJSON))
-        store.setSignature("<i>Sam</i>", for: "Sam@Fold.Studio")
+        store.setSignature("<i>Serena</i>", for: "Sam@Fold.test")
         let again = MailStore(file: file)
         let back = try #require(again.draft("new:1"))
         #expect(back.html == draft.html && back.from == draft.from && back.signed && back.body == draft.body)
-        #expect(again.sendAs().map(\.address) == ["me@example.com", "sam@fold.studio"])
-        #expect(again.signature(for: "sam@fold.studio") == "<i>Sam</i>")
+        #expect(again.sendAs().map(\.address) == ["me@example.com", "sam@fold.test"])
+        #expect(again.signature(for: "sam@fold.test") == "<i>Serena</i>")
         #expect(again.ownSignature(for: "me@example.com") == nil)
-        again.setSignature(nil, for: "sam@fold.studio")
-        #expect(again.signature(for: "sam@fold.studio").contains("Fold Studio"))
-        #expect(again.value("aliases") == "sam@fold.studio")
+        again.setSignature(nil, for: "sam@fold.test")
+        #expect(again.signature(for: "sam@fold.test").contains("Fold Studio"))
+        #expect(again.value("aliases") == "sam@fold.test")
     }
 
     @Test func migrationEighteenKeepsADraftOfBefore() throws {
@@ -739,8 +739,8 @@ extension MailSyncAppTests {
         fake.sendAs = MailRichTests.sendAsJSON["sendAs"] as? [[String: Any]]
         let sync = MailSync(store: store, gmail: gmail)
         try await sync.sync()
-        #expect(store.sendAs().map(\.address) == ["me@example.com", "sam@fold.studio"])
-        #expect(store.aliases == ["sam@fold.studio"])
+        #expect(store.sendAs().map(\.address) == ["me@example.com", "sam@fold.test"])
+        #expect(store.aliases == ["sam@fold.test"])
         #expect(fake.calls.filter { $0 == "GET settings/sendAs" }.count == 1)
         // Within the day: nothing asked.
         try await sync.sync()
@@ -771,7 +771,7 @@ extension MailSyncAppTests {
         defer { MailAttachSendTests.clean(store.file) }
         seed(fake)
         fake.sendAs = MailRichTests.sendAsJSON["sendAs"] as? [[String: Any]]
-        fake.add(.init(id: "f1", thread: "tf", from: "Lena Hoffmann <lena@hoffmann.design>", to: "Sam Rivera <sam@fold.studio>",
+        fake.add(.init(id: "f1", thread: "tf", from: "Lena Hoffmann <lena@hoffmann.design>", to: "Serena Kirkwood <sam@fold.test>",
                        subject: "Footage", body: "Could you send the raw cut?", at: now.addingTimeInterval(-600), labels: ["INBOX", "UNREAD"]))
         try await MailSync(store: store, gmail: gmail).sync()
         let thread = store.messages(thread: "tf")
@@ -782,16 +782,16 @@ extension MailSyncAppTests {
         reply.body = "Sending it tonight."
         reply.html = "Sending it <b>tonight</b>."
         reply.messageID = MailCompose.messageID(from: store.me)
-        #expect(reply.from == "sam@fold.studio")
+        #expect(reply.from == "sam@fold.test")
         store.save(reply)
         MailOps.act(.send, thread: reply.id, in: store)
         try await MailOps.flush(store, gmail: gmail)
         let raw = try #require(fake.sent.last)
         let tree = try #require(MIMETree(raw))
-        #expect(tree.head["from"] == "\"Sam Rivera\" <sam@fold.studio>")
+        #expect(tree.head["from"] == "\"Serena Kirkwood\" <sam@fold.test>")
         #expect(tree.head["reply-to"] == "replies@fold.studio")
         #expect(tree.type == "multipart/alternative")
-        #expect(tree.parts[0].text.hasPrefix("Sending it tonight.\r\n\r\n-- \r\nSam Rivera\r\nFold Studio"))
+        #expect(tree.parts[0].text.hasPrefix("Sending it tonight.\r\n\r\n-- \r\nSerena Kirkwood\r\nFold Studio"))
         #expect(!tree.parts[0].text.contains("<b>"))
         #expect(tree.parts[1].text.contains("Sending it <b>tonight</b>."))
         #expect(fake.messages["s1"]?.thread == "tf")

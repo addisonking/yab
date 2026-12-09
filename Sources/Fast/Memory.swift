@@ -2,8 +2,8 @@ import Foundation
 
 // What agents know about you, kept between tasks.
 //
-// Plain Markdown in the browser's own folder, laid out so an agent can
-// read it as plain files:
+// Plain Markdown in the browser's own folder, laid out the way an agent browser lays
+// its memory out, so an agent that knows one knows the other:
 //
 //     memory/USER.md          who you are, in a few lines: in every brief
 //     memory/MEMORY.md        how to work for you, in a few lines: in every brief
@@ -314,6 +314,18 @@ enum Memory {
         }
     }
 
+    /// Whether a page is only what an empty memory starts with: a brief
+    /// that says nothing past its seed, or the taxonomy as it ships. Sync
+    /// never sends one, so a fresh Mac's seeds can't win over the briefs
+    /// another Mac wrote (register 3060).
+    static func seedOnly(_ path: String, _ text: String) -> Bool {
+        switch path {
+        case "USER.md", "MEMORY.md": return !meaningful(text)
+        case "TAXONOMY.md": return text.trimmingCharacters(in: .whitespacesAndNewlines) == Seeds.taxonomy.trimmingCharacters(in: .whitespacesAndNewlines)
+        default: return false
+        }
+    }
+
     /// How many pages say something, the day's diary and the seeds aside.
     static var notes: Int {
         files().filter { path in
@@ -426,24 +438,27 @@ enum Memory {
                   let body = seen(path, read, mail: mail) else { continue }
             var start = 1
             var current: [String] = []
-            func flush(_ at: Int) {
+            func flush() {
                 let text = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
                 if !text.isEmpty {
                     let stems = words(text).map(stem)
                     chunks.append((path, start, text, Dictionary(stems.map { ($0, 1) }, uniquingKeysWith: +), stems.count))
                 }
                 current = []
-                start = at
             }
             for (n, line) in body.components(separatedBy: "\n").enumerated() {
                 // A heading or a blank line ends a paragraph; so does a list
                 // item, each of which is a note of its own.
                 if line.trimmingCharacters(in: .whitespaces).isEmpty || line.hasPrefix("#") || line.hasPrefix("- ") {
-                    flush(n + 1)
+                    flush()
                 }
-                if !line.trimmingCharacters(in: .whitespaces).isEmpty, !line.hasPrefix("<!--") { current.append(line) }
+                if !line.trimmingCharacters(in: .whitespaces).isEmpty, !line.hasPrefix("<!--") {
+                    // Where it starts is its first line, not the blank one before it.
+                    if current.isEmpty { start = n + 1 }
+                    current.append(line)
+                }
             }
-            flush(0)
+            flush()
         }
         guard !chunks.isEmpty else { return [] }
         let count = Double(chunks.count)

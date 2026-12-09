@@ -299,7 +299,7 @@ struct MailSenseTests {
         // thanks, not an invoice, and nothing open.
         let mine = message("Me <me@example.com>", "Re: Bitwarden in Yab",
                            "Stripe invoice download is fixed in 0.0.23. Yab stays on WebKit.", ago: 2 * 3600)
-        let thanks = message("Casey <casey@example.com>", "Re: Bitwarden in Yab",
+        let thanks = message("Chandra <chandra@example.com>", "Re: Bitwarden in Yab",
                              "Thanks man\n\nOn Wed, 14 Oct 2026 at 6:35 AM <me@example.com> wrote:\n> Stripe invoice download is fixed in 0.0.23.")
         let closed = MailSense.rules(thread([mine, thanks]), messages: [mine, thanks], me: me, now: Self.now)!
         #expect(closed.kind == .person)
@@ -334,7 +334,7 @@ struct MailSenseTests {
         let data = [message("Hugo <hugo@vouch.example>", "You + Hugo", "Worth a 15-minute conversation? Let me know if not of interest and I will not follow up further.")]
         #expect(pitch(data).kind == .promotion)
         // A seller's "would you want to hear more?", in one mail.
-        let leads = [message("Sophie <sophie@leads.example>", "Sam?", "If we could introduce you to software developers at tech companies, would you want to hear more?")]
+        let leads = [message("Sophie <sophie@leads.example>", "Serena?", "If we could introduce you to software developers at tech companies, would you want to hear more?")]
         #expect(pitch(leads).kind == .promotion)
         let films = [message("Will <will@films.example>", "Films × you",
                              "We’re the creative team behind many of the product launch films at the top of your feed. We’d love to chat, share some work, or brainstorm ideas.")]
@@ -355,7 +355,7 @@ struct MailSenseTests {
 
     @Test func theLineOfAMailThatAsksIsItsQuestion() {
         let clinic = message("Clinic <tc@clinic.example>", "Re: retainer cost",
-                             "Hi good morning, Sam. I apologize for our delayed response. Dr. Chen would like to meet you for a free consultation. Would you like to schedule a consultation?\n\nBest,\nMeghan")
+                             "Hi good morning, Serena. I apologize for our delayed response. Dr. Chen would like to meet you for a free consultation. Would you like to schedule a consultation?\n\nBest,\nMeghan")
         let sensed = MailSense.rules(thread([clinic]), messages: [clinic], me: "me@example.com", now: Self.now)!
         #expect(sensed.needs)
         #expect(sensed.gist == "Would you like to schedule a consultation?")

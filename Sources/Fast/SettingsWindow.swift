@@ -11,7 +11,7 @@ import SwiftUI
 /// The pages down the sidebar, and the words each one answers to when the
 /// search at the top of it is typed into.
 ///
-/// Two kinds. The basics, how yab looks and
+/// Two kinds, the way a launcher keeps them. The basics, how yab looks and
 /// behaves, wear a gray glyph and are plain rows. A feature, a thing with a
 /// life of its own, wears its color on a tile and opens with its name and
 /// what it is for; a feature with more to it than fits on one page keeps
@@ -213,8 +213,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 
     /// The one switch a feature's page is about, set across from the back
-    /// and forward in the toolbar, where a feature is turned on and off:
-    /// what it says to VoiceOver, and the setting it flips.
+    /// and forward in the toolbar, the way a launcher turns a feature on and
+    /// off: what it says to VoiceOver, and the setting it flips.
     @MainActor
     var master: (title: String, key: ReferenceWritableKeyPath<Preferences, Bool>)? {
         switch self {
@@ -755,7 +755,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate, NSToolbarDelegate {
     /// it closed doesn't try to close it a second time.
     private var closing = false
 
-    /// One column wide by design: the widest thing in it
+    /// One column wide by design, like the earlier app's: the widest thing in it
     /// is a title beside a track of answers, and below this the rows stop
     /// lining up. So the width is fixed, and only the height is the reader's.
     /// Tall enough for the whole sidebar, every page, About and Send
@@ -1453,7 +1453,7 @@ struct SettingsSidebar: View {
         let rows = SettingsResult.search(model.search).rows.filter { mailExperiment || $0.page != .mail }
         GeometryReader { geometry in
             // The pages run the whole height, under the titlebar and the
-            // search: they start below the search and go
+            // search, as in a launcher: they start below the search and go
             // under it as they scroll, dimmed and blurred there as the
             // browser's column rows go under its pins (ColumnEnds), so
             // they are still seen going. Drawn here rather than left to
@@ -1764,7 +1764,7 @@ private struct PageList: NSViewRepresentable {
                 return fill(cell, well: PenTile(symbol: page.icon, tint: tint), icon: nil, tint: .labelColor, title: page.title, row: row)
             }
             let well: NSView = IconWell()
-            // 14 across in the 20-point well.
+            // 14 across in the 20-point well, as the earlier app draws its own.
             // The system's symbol stands in for any page without one of ours.
             let icon = Glyphs.image(page.icon, side: page.tint == nil ? 14 : 13)
                 ?? NSImage(systemSymbolName: page.icon, accessibilityDescription: nil)?
@@ -2189,7 +2189,7 @@ private final class PageRowView: NSTableRowView {
 
 // MARK: - the pieces a page is made of
 
-// The same few shapes every settings page is made of. A row says what it
+// The same few shapes the earlier app's settings are made of. A row says what it
 // is in a word or two and has its control across from it; what the row means
 // in plain words goes under it, in its own line at the foot of the group,
 // never squeezed in beside the switch.
@@ -2627,7 +2627,7 @@ extension View {
 }
 
 /// One capsule of glass with the choice sliding inside it: every answer the
-/// same width, so the longest word decides what fits.
+/// same width, so the longest word decides what fits. The earlier app's track.
 /// Given a `button` size, it stands beside that button as its twin: the
 /// glass is the button's box, height and corner, and the choice is the
 /// plate its keys sit on, at the same inset (KeyPlate).
@@ -3189,7 +3189,7 @@ private struct SettingsWayIn<Rows: View>: View {
     var body: some View {
         Group {
             // Adding an extension is an arrival, not a form: a column in the
-            // middle of the pane.
+            // middle of the pane, the way the earlier app connects Spotify.
             if model.page == .extensions {
                 ExtensionsPane(browser: browser, model: model) { rows }
             } else if model.page == .boosts {

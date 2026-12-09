@@ -585,9 +585,25 @@ private struct DropGround: ViewModifier {
 /// transparency not reduced. Everything that draws glass asks this.
 public enum LiquidGlass {
     public static var wanted: Bool {
-        guard #available(macOS 26.0, *) else { return false }
-        return !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        native && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
+
+    /// The system's glass views exist and answer what Yab sets on them. An
+    /// early macOS 26.0 seed (25A5316i) has `NSGlassEffectView` without
+    /// `setStyle:`, and Yab died 1.5 s after launch there (issue 864). Every
+    /// place that makes an `NSGlassEffectView` or its container asks this,
+    /// not the version, and takes its pre-26 look when it says no.
+    public static let native: Bool = {
+        guard #available(macOS 26.0, *) else { return false }
+        let glass = NSGlassEffectView.self
+        let container = NSGlassEffectContainerView.self
+        return glass.instancesRespond(to: #selector(setter: NSGlassEffectView.style))
+            && glass.instancesRespond(to: #selector(setter: NSGlassEffectView.cornerRadius))
+            && glass.instancesRespond(to: #selector(setter: NSGlassEffectView.tintColor))
+            && glass.instancesRespond(to: #selector(setter: NSGlassEffectView.contentView))
+            && container.instancesRespond(to: #selector(setter: NSGlassEffectContainerView.spacing))
+            && container.instancesRespond(to: #selector(setter: NSGlassEffectContainerView.contentView))
+    }()
 }
 
 /// The shadows, for the layers that draw a card or a picture themselves

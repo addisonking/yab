@@ -149,6 +149,14 @@ final class UpdateNews: ObservableObject {
         }
     }
 
+    /// No quit was requested when the restart helper could not start.
+    /// Keep the prepared update available and the button usable.
+    func restartFailed() {
+        Store.settings.removeObject(forKey: Key.restarting)
+        guard case .restarting(let version) = phase else { return }
+        phase = .ready(version: version)
+    }
+
     // MARK: what a hand does
 
     func press(in browser: Browser) {

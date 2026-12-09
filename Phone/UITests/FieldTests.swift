@@ -251,7 +251,7 @@ final class FieldTests: XCTestCase {
         element(app, "chrome.plate").press(forDuration: 0.7)
         let menu = element(app, "plate.menu")
         XCTAssertTrue(menu.waitForExistence(timeout: 3), "no menu; haptics: \(haptics())")
-        // The menu's layout: the address row, four tiles, the list, Site Settings.
+        // Arc's layout: the address row, four tiles, the list, Site Settings.
         for item in ["back", "forward", "copy", "reload", "ask", "find", "keep", "share",
                      "reader", "zoom", "desktop", "onMac", "task", "siteSettings"] {
             XCTAssertTrue(element(app, "plate.menu.\(item)").waitForExistence(timeout: 2), "no \(item)")

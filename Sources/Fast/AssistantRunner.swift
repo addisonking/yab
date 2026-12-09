@@ -111,11 +111,17 @@ final class AssistantRunner {
     }
 
     private func spawn(_ assistant: String) -> Child? {
+        // Under `swift test` this process is swiftpm-testing-helper, not
+        // Yab: run with `mcp` arguments it is no MCP server at all.
+        guard !Store.unitTests else { return nil }
         guard let session = session(for: assistant), let binary = Bundle.main.executablePath else { return nil }
         let process = Process()
         process.executableURL = ProcessLaunch.executableURL(binary)
         process.arguments = ["mcp", "--assistant", assistant, "--session", session, "--socket", Store.file("bench.sock").path]
         let input = Pipe(), output = Pipe()
+        // A child that has exited must fail the write (`write` ends it),
+        // not raise SIGPIPE, which ends Yab.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice

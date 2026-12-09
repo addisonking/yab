@@ -1,17 +1,8 @@
---- a/cef/libcef/browser/browser_host_base.h
-+++ b/cef/libcef/browser/browser_host_base.h
-@@ -288,6 +288,8 @@
-   bool FinishNativePrint(const CefString& request) override;
-   CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
-   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
-+  CefRefPtr<CefDictionaryValue> GetNativeCaptureState() override;
-+  bool StopNativeCapture(const CefString& token, const CefString& kind) override;
-   bool SendNativeMediaSessionAction(const CefString& token,
-       const CefString& action, double seconds) override;
-   bool SetExternalPageSize(const CefSize& size) override;
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index e59fb98..e24c15d 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -616,6 +616,9 @@
+@@ -649,6 +649,9 @@ source_set("libcef_static") {
      "libcef/browser/download_manager_delegate.h",
      "libcef/browser/download_manager_delegate_impl.cc",
      "libcef/browser/download_manager_delegate_impl.h",
@@ -21,6 +12,8 @@
      "libcef/browser/external_media_session.cc",
      "libcef/browser/external_media_session.h",
      "libcef/browser/external_file_dialog.cc",
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 609f680..41a731e 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -56,6 +56,7 @@
@@ -31,10 +24,11 @@
  
  class CefBrowserHost;
  class CefClient;
-@@ -1174,6 +1175,24 @@
+@@ -1205,6 +1206,24 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+   /*--cef(added=experimental)--*/
    virtual CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() = 0;
  
-   ///
++  ///
 +  /// Returns authoritative native capture/PiP activity for this browser's
 +  /// WebContents subtree. The scope is browser, not a guessed requesting
 +  /// frame. Unknown capture mute state is explicit. UI thread only.
@@ -52,137 +46,32 @@
 +  virtual bool StopNativeCapture(const CefString& token,
 +                                const CefString& kind) = 0;
 +
-+  ///
+   ///
    /// Dispatches a supported action to that exact live native session token.
    /// Actions: play, pause, toggle, seek, seekForward, seekBackward, next,
-   /// previous. Seconds is used by seek actions. Stale tokens, unsupported
---- a/cef/libcef/browser/browser_contents_delegate.h
-+++ b/cef/libcef/browser/browser_contents_delegate.h
-@@ -51,6 +51,7 @@
- // Includes functionality that is shared by Alloy and Chrome styles. Only
- // accessed on the UI thread.
- class CefExternalMediaSession;
-+class CefExternalCapture;
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index 06b9bc7..36dcd24 100644
+--- a/cef/include/cef_display_handler.h
++++ b/cef/include/cef_display_handler.h
+@@ -212,6 +212,16 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
+   virtual void OnNativeMediaSessionState(CefRefPtr<CefBrowser> browser,
+       CefRefPtr<CefDictionaryValue> state) {}
  
- class CefBrowserContentsDelegate : public content::WebContentsDelegate,
-                                    public content::WebContentsObserver {
-@@ -82,6 +83,8 @@
- 
-   void ObserveWebContents(content::WebContents* new_contents);
-   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
-+  CefRefPtr<CefDictionaryValue> GetNativeCaptureState();
-+  bool StopNativeCapture(const CefString& token, const CefString& kind);
-   bool SendNativeMediaSessionAction(const CefString& token,
-       const CefString& action, double seconds);
- 
-@@ -209,6 +212,8 @@
-   void OnStateChanged(State state_changed);
-   void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
-   std::unique_ptr<CefExternalMediaSession> external_media_session_;
-+  std::unique_ptr<CefExternalCapture> external_capture_;
-+  void OnNativeCaptureState(CefRefPtr<CefDictionaryValue> state);
- 
-   scoped_refptr<CefBrowserInfo> browser_info_;
- 
---- a/cef/libcef/browser/media_access_query.cc
-+++ b/cef/libcef/browser/media_access_query.cc
-@@ -9,6 +9,8 @@
- #include "cef/include/cef_permission_handler.h"
- #include "cef/libcef/browser/browser_host_base.h"
- #include "cef/libcef/browser/media_stream_registrar.h"
-+#include "cef/libcef/browser/external_media_stream_ui.h"
-+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
- #include "cef/libcef/browser/thread_util.h"
- #include "cef/libcef/common/cef_switches.h"
- #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
-@@ -145,6 +147,11 @@
-         browser_->GetMediaStreamRegistrar()->MaybeCreateMediaStreamUI(
-             has_video, has_audio);
- 
-+    if(result==blink::mojom::MediaStreamRequestResult::OK && !stream_devices_set->stream_devices.empty()) {
-+      auto indicator=MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator();
-+      auto registered=indicator->RegisterMediaStream(browser_->GetWebContents(),*stream_devices_set->stream_devices.front());
-+      media_stream_ui=std::make_unique<CefCaptureRegistrationUI>(std::move(registered),std::move(media_stream_ui));
-+    }
-     std::move(callback_).Run(*stream_devices_set, result,
-                              std::move(media_stream_ui));
-   }
---- a/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
-+++ b/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
-@@ -216,6 +216,7 @@
-   bool IsCapturingTab() const { return tab_stream_count_ > 0; }
-   bool IsCapturingWindow() const { return window_stream_count_ > 0; }
-   bool IsCapturingDisplay() const { return display_stream_count_ > 0; }
-+  bool IsCapturingAllScreens() const {return all_screens_stream_count_>0;}
- 
-   std::unique_ptr<content::MediaStreamUI> RegisterMediaStream(
-       const blink::mojom::StreamDevices& devices,
-@@ -255,6 +256,7 @@
-   int tab_stream_count_ = 0;
-   int window_stream_count_ = 0;
-   int display_stream_count_ = 0;
-+  int all_screens_stream_count_ = 0;
- 
-   std::map<int, base::OnceClosure> display_media_stop_callbacks_;
-   std::map<int, base::OnceClosure> user_media_stop_callbacks_;
-@@ -494,6 +496,7 @@
-         devices.video_device.value().type);
-   }
- 
-+  if(type == MediaType::kAllScreensMedia)++all_screens_stream_count_;
-   if (type == MediaType::kUserMedia) {
-     user_media_stop_callbacks_[stop_callback_id] = std::move(stop_callback);
-   }
-@@ -525,6 +528,7 @@
-     type = MediaStreamCaptureIndicator::GetMediaType(
-         devices.video_device.value().type);
-   }
-+  if(type == MediaType::kAllScreensMedia) {CHECK_GT(all_screens_stream_count_,0);--all_screens_stream_count_;}
-   if (type == MediaType::kUserMedia) {
-     user_media_stop_callbacks_.erase(stop_callback_id);
-   }
-@@ -762,6 +766,11 @@
-   return CheckUsage(web_contents, &WebContentsDeviceUsage::IsCapturingDisplay);
- }
- 
-+bool MediaStreamCaptureIndicator::IsCapturingAllScreens(content::WebContents* contents) const {
-+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-+  return CheckUsage(contents,&WebContentsDeviceUsage::IsCapturingAllScreens);
-+}
++  ///
++  /// Browser-scoped authoritative MediaStreamCaptureIndicator and PiP state.
++  /// Fields include known, token, camera, microphone, screen, tab, window,
++  /// display, mirrored, videoPiP and documentPiP. It contains no synthesized
++  /// native frame owner and no inferred device mute state. UI thread only.
++  ///
++  /*--cef(added=experimental)--*/
++  virtual void OnNativeCaptureState(CefRefPtr<CefBrowser> browser,
++      CefRefPtr<CefDictionaryValue> state) {}
 +
- void MediaStreamCaptureIndicator::StopMediaCapturing(
-     content::WebContents* web_contents,
-     int media_type) const {
---- a/cef/libcef/browser/browser_host_base.cc
-+++ b/cef/libcef/browser/browser_host_base.cc
-@@ -1093,6 +1093,17 @@
- }
- 
- 
-+CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeCaptureState() {
-+  CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
-+      ? contents_delegate_.GetNativeCaptureState() : CefDictionaryValue::Create();
-+}
-+bool CefBrowserHostBase::StopNativeCapture(const CefString& token, const CefString& kind) {
-+  CEF_REQUIRE_UIT_RETURN(false);
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) &&
-+      contents_delegate_.StopNativeCapture(token, kind);
-+}
-+
- CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeMediaSessionState() {
-   CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
-   return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
---- a/chrome/browser/media/webrtc/media_stream_capture_indicator.h
-+++ b/chrome/browser/media/webrtc/media_stream_capture_indicator.h
-@@ -111,6 +111,7 @@
- 
-   // Returns true if |web_contents| is capturing a display.
-   bool IsCapturingDisplay(content::WebContents* web_contents) const;
-+  bool IsCapturingAllScreens(content::WebContents* web_contents) const;
- 
-   // Called to stop media capturing of the |media_type|.
-   // |media_type| is underlying_type of MediaType.
+   ///
+   /// Called on the UI thread when the primary page's CSS background color
+   /// changes. |has_color| is false when the page has no background color.
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 9671424..866a40a 100644
 --- a/cef/libcef/browser/browser_contents_delegate.cc
 +++ b/cef/libcef/browser/browser_contents_delegate.cc
 @@ -5,6 +5,7 @@
@@ -193,15 +82,15 @@
  
  #include "base/memory/raw_ptr.h"
  #include "cef/libcef/browser/browser_event_util.h"
-@@ -101,6 +102,7 @@
- 
+@@ -103,6 +104,7 @@ CefBrowserContentsDelegate::~CefBrowserContentsDelegate() = default;
  void CefBrowserContentsDelegate::ObserveWebContents(
      content::WebContents* new_contents) {
+   find_observation_.Reset();
 +  external_capture_.reset();
    external_media_session_.reset();
  #if BUILDFLAG(IS_MAC)
    external_text_input_.reset();
-@@ -108,6 +110,9 @@
+@@ -110,6 +112,9 @@ void CefBrowserContentsDelegate::ObserveWebContents(
  #endif
    WebContentsObserver::Observe(new_contents);
    if (new_contents && CEF_API_IS_ADDED(CEF_EXPERIMENTAL)) {
@@ -211,11 +100,10 @@
      external_media_session_ = std::make_unique<CefExternalMediaSession>(new_contents,
          base::BindRepeating(&CefBrowserContentsDelegate::OnNativeMediaSessionState,
                             base::Unretained(this)));
-@@ -146,6 +151,25 @@
- }
+@@ -154,6 +159,25 @@ void CefBrowserContentsDelegate::OnExternalTextInput(
  #endif
  
-+
+ 
 +CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::GetNativeCaptureState() {
 +  auto state = external_capture_ ? external_capture_->State() : CefDictionaryValue::Create();
 +  if (auto owner = browser()) state->SetInt("browserId", owner->GetIdentifier());
@@ -234,115 +122,78 @@
 +    handler->OnNativeCaptureState(owner, state);
 +  }
 +}
- 
++
  CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::GetNativeMediaSessionState() {
    auto state = external_media_session_ ? external_media_session_->State()
---- a/cef/include/cef_display_handler.h
-+++ b/cef/include/cef_display_handler.h
-@@ -213,6 +213,16 @@
-       CefRefPtr<CefDictionaryValue> state) {}
+                                       : CefDictionaryValue::Create();
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 45694ae..3e4cd18 100644
+--- a/cef/libcef/browser/browser_contents_delegate.h
++++ b/cef/libcef/browser/browser_contents_delegate.h
+@@ -54,6 +54,7 @@ constexpr inline CefBrowserContentsState operator|(
+ // Includes functionality that is shared by Alloy and Chrome styles. Only
+ // accessed on the UI thread.
+ class CefExternalMediaSession;
++class CefExternalCapture;
  
-   ///
-+  /// Browser-scoped authoritative MediaStreamCaptureIndicator and PiP state.
-+  /// Fields include known, token, camera, microphone, screen, tab, window,
-+  /// display, mirrored, videoPiP and documentPiP. It contains no synthesized
-+  /// native frame owner and no inferred device mute state. UI thread only.
-+  ///
-+  /*--cef(added=experimental)--*/
-+  virtual void OnNativeCaptureState(CefRefPtr<CefBrowser> browser,
-+      CefRefPtr<CefDictionaryValue> state) {}
+ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+                                    public content::WebContentsObserver,
+@@ -86,6 +87,8 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+ 
+   void ObserveWebContents(content::WebContents* new_contents);
+   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
++  CefRefPtr<CefDictionaryValue> GetNativeCaptureState();
++  bool StopNativeCapture(const CefString& token, const CefString& kind);
+   bool SendNativeMediaSessionAction(const CefString& token,
+       const CefString& action, double seconds);
+ 
+@@ -215,6 +218,8 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+   void OnStateChanged(State state_changed);
+   void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
+   std::unique_ptr<CefExternalMediaSession> external_media_session_;
++  std::unique_ptr<CefExternalCapture> external_capture_;
++  void OnNativeCaptureState(CefRefPtr<CefDictionaryValue> state);
+ 
+   scoped_refptr<CefBrowserInfo> browser_info_;
+ 
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 890e1b2..07f05ee 100644
+--- a/cef/libcef/browser/browser_host_base.cc
++++ b/cef/libcef/browser/browser_host_base.cc
+@@ -1103,6 +1103,17 @@ bool CefBrowserHostBase::FinishNativePrint(const CefString& request) {
+ }
+ 
+ 
++CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeCaptureState() {
++  CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
++      ? contents_delegate_.GetNativeCaptureState() : CefDictionaryValue::Create();
++}
++bool CefBrowserHostBase::StopNativeCapture(const CefString& token, const CefString& kind) {
++  CEF_REQUIRE_UIT_RETURN(false);
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) &&
++      contents_delegate_.StopNativeCapture(token, kind);
++}
 +
-+  ///
-   /// Called on the UI thread when the primary page's CSS background color
-   /// changes. |has_color| is false when the page has no background color.
-   /// An embedder that hosts the compositor remotely can fill area the page
---- /dev/null
-+++ b/cef/libcef/browser/external_media_stream_ui.h
-@@ -0,0 +1,36 @@
-+#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_STREAM_UI_H_
-+#define CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_STREAM_UI_H_
-+#include <memory>
-+#include <utility>
-+#include "content/public/browser/media_stream_request.h"
-+// Preserve CEF's original stream notification UI and Chrome's authoritative
-+// device/stop registration on the same original native stream lifetime.
-+class CefCaptureRegistrationUI final : public content::MediaStreamUI {
-+ public:
-+  CefCaptureRegistrationUI(std::unique_ptr<content::MediaStreamUI> indicator,
-+      std::unique_ptr<content::MediaStreamUI> legacy)
-+      :indicator_(std::move(indicator)),legacy_(std::move(legacy)) {}
-+  gfx::NativeViewId OnStarted(base::RepeatingClosure stop,SourceCallback source,
-+      const std::string& label,std::vector<content::DesktopMediaID> ids,
-+      StateChangeCallback change) override {
-+    if(started_)return 0;
-+    started_=true;
-+    gfx::NativeViewId native=indicator_?indicator_->OnStarted(stop,source,label,ids,change):0;
-+    gfx::NativeViewId legacy=legacy_?legacy_->OnStarted(stop,std::move(source),label,std::move(ids),std::move(change)):0;
-+    return legacy?legacy:native;
-+  }
-+  void OnDeviceStoppedForSourceChange(const std::string& label,
-+      const content::DesktopMediaID& old_id,const content::DesktopMediaID& new_id,
-+      bool captured_surface_control_active) override {
-+    if(indicator_)indicator_->OnDeviceStoppedForSourceChange(label,old_id,new_id,captured_surface_control_active);
-+    if(legacy_)legacy_->OnDeviceStoppedForSourceChange(label,old_id,new_id,captured_surface_control_active);
-+  }
-+  void OnDeviceStopped(const std::string& label,const content::DesktopMediaID& id) override {
-+    if(indicator_)indicator_->OnDeviceStopped(label,id);
-+    if(legacy_)legacy_->OnDeviceStopped(label,id);
-+  }
-+ private:
-+  bool started_=false;
-+  std::unique_ptr<content::MediaStreamUI> indicator_,legacy_;
-+};
-+#endif
---- /dev/null
-+++ b/cef/libcef/browser/external_capture.h
-@@ -0,0 +1,45 @@
-+// Native browser-scoped capture activity. Per-track mute is a separate API.
-+#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_CAPTURE_H_
-+#define CEF_LIBCEF_BROWSER_EXTERNAL_CAPTURE_H_
-+#include "base/functional/callback.h"
-+#include "base/memory/weak_ptr.h"
-+#include "base/unguessable_token.h"
-+#include "cef/include/cef_values.h"
-+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
-+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
-+#include "content/public/browser/weak_document_ptr.h"
-+#include "content/public/browser/web_contents_observer.h"
-+
-+class CefExternalCapture final : public content::WebContentsObserver,
-+    public MediaStreamCaptureIndicator::Observer,
-+    public PictureInPictureWindowManager::Observer {
-+ public:
-+  using Changed = base::RepeatingCallback<void(CefRefPtr<CefDictionaryValue>)>;
-+  CefExternalCapture(content::WebContents* contents, Changed changed);
-+  ~CefExternalCapture() override;
-+  CefRefPtr<CefDictionaryValue> State();
-+  bool Stop(const std::string& token, const std::string& kind);
-+  void OnIsCapturingVideoChanged(content::WebContents*, bool) override;
-+  void OnIsCapturingAudioChanged(content::WebContents*, bool) override;
-+  void OnIsBeingMirroredChanged(content::WebContents*, bool) override;
-+  void OnIsCapturingTabChanged(content::WebContents*, bool) override;
-+  void OnIsCapturingWindowChanged(content::WebContents*, bool) override;
-+  void OnIsCapturingDisplayChanged(content::WebContents*, bool) override;
-+  void OnEnterPictureInPicture() override;
-+  void OnExitPictureInPicture() override;
-+  void DidFinishNavigation(content::NavigationHandle*) override;
-+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override;
-+  void WebContentsDestroyed() override;
-+ private:
-+  void SchedulePublish();
-+  void Publish();
-+  void Detach();
-+  Changed changed_;
-+  scoped_refptr<MediaStreamCaptureIndicator> indicator_;
-+  content::WeakDocumentPtr document_;
-+  base::UnguessableToken token_;
-+  bool attached_ = true;
-+  bool publish_pending_ = false;
-+  base::WeakPtrFactory<CefExternalCapture> weak_{this};
-+};
-+#endif
+ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeMediaSessionState() {
+   CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
+   return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 4de7f61..d45307e 100644
+--- a/cef/libcef/browser/browser_host_base.h
++++ b/cef/libcef/browser/browser_host_base.h
+@@ -293,6 +293,8 @@ class CefBrowserHostBase : public CefBrowserHost,
+   bool FinishNativePrint(const CefString& request) override;
+   CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
+   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
++  CefRefPtr<CefDictionaryValue> GetNativeCaptureState() override;
++  bool StopNativeCapture(const CefString& token, const CefString& kind) override;
+   bool SendNativeMediaSessionAction(const CefString& token,
+       const CefString& action, double seconds) override;
+   bool SetExternalPageSize(const CefSize& size) override;
+diff --git a/cef/libcef/browser/external_capture.cc b/cef/libcef/browser/external_capture.cc
+new file mode 100644
+index 0000000..855e7ba
 --- /dev/null
 +++ b/cef/libcef/browser/external_capture.cc
 @@ -0,0 +1,113 @@
@@ -459,3 +310,181 @@
 +  Detach(); Observe(nullptr); token_ = {}; document_ = {};
 +  changed_.Run(State());
 +}
+diff --git a/cef/libcef/browser/external_capture.h b/cef/libcef/browser/external_capture.h
+new file mode 100644
+index 0000000..4a7bddb
+--- /dev/null
++++ b/cef/libcef/browser/external_capture.h
+@@ -0,0 +1,45 @@
++// Native browser-scoped capture activity. Per-track mute is a separate API.
++#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_CAPTURE_H_
++#define CEF_LIBCEF_BROWSER_EXTERNAL_CAPTURE_H_
++#include "base/functional/callback.h"
++#include "base/memory/weak_ptr.h"
++#include "base/unguessable_token.h"
++#include "cef/include/cef_values.h"
++#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
++#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
++#include "content/public/browser/weak_document_ptr.h"
++#include "content/public/browser/web_contents_observer.h"
++
++class CefExternalCapture final : public content::WebContentsObserver,
++    public MediaStreamCaptureIndicator::Observer,
++    public PictureInPictureWindowManager::Observer {
++ public:
++  using Changed = base::RepeatingCallback<void(CefRefPtr<CefDictionaryValue>)>;
++  CefExternalCapture(content::WebContents* contents, Changed changed);
++  ~CefExternalCapture() override;
++  CefRefPtr<CefDictionaryValue> State();
++  bool Stop(const std::string& token, const std::string& kind);
++  void OnIsCapturingVideoChanged(content::WebContents*, bool) override;
++  void OnIsCapturingAudioChanged(content::WebContents*, bool) override;
++  void OnIsBeingMirroredChanged(content::WebContents*, bool) override;
++  void OnIsCapturingTabChanged(content::WebContents*, bool) override;
++  void OnIsCapturingWindowChanged(content::WebContents*, bool) override;
++  void OnIsCapturingDisplayChanged(content::WebContents*, bool) override;
++  void OnEnterPictureInPicture() override;
++  void OnExitPictureInPicture() override;
++  void DidFinishNavigation(content::NavigationHandle*) override;
++  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override;
++  void WebContentsDestroyed() override;
++ private:
++  void SchedulePublish();
++  void Publish();
++  void Detach();
++  Changed changed_;
++  scoped_refptr<MediaStreamCaptureIndicator> indicator_;
++  content::WeakDocumentPtr document_;
++  base::UnguessableToken token_;
++  bool attached_ = true;
++  bool publish_pending_ = false;
++  base::WeakPtrFactory<CefExternalCapture> weak_{this};
++};
++#endif
+diff --git a/cef/libcef/browser/external_media_stream_ui.h b/cef/libcef/browser/external_media_stream_ui.h
+new file mode 100644
+index 0000000..b38c710
+--- /dev/null
++++ b/cef/libcef/browser/external_media_stream_ui.h
+@@ -0,0 +1,36 @@
++#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_STREAM_UI_H_
++#define CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_STREAM_UI_H_
++#include <memory>
++#include <utility>
++#include "content/public/browser/media_stream_request.h"
++// Preserve CEF's original stream notification UI and Chrome's authoritative
++// device/stop registration on the same original native stream lifetime.
++class CefCaptureRegistrationUI final : public content::MediaStreamUI {
++ public:
++  CefCaptureRegistrationUI(std::unique_ptr<content::MediaStreamUI> indicator,
++      std::unique_ptr<content::MediaStreamUI> legacy)
++      :indicator_(std::move(indicator)),legacy_(std::move(legacy)) {}
++  gfx::NativeViewId OnStarted(base::RepeatingClosure stop,SourceCallback source,
++      const std::string& label,std::vector<content::DesktopMediaID> ids,
++      StateChangeCallback change) override {
++    if(started_)return 0;
++    started_=true;
++    gfx::NativeViewId native=indicator_?indicator_->OnStarted(stop,source,label,ids,change):0;
++    gfx::NativeViewId legacy=legacy_?legacy_->OnStarted(stop,std::move(source),label,std::move(ids),std::move(change)):0;
++    return legacy?legacy:native;
++  }
++  void OnDeviceStoppedForSourceChange(const std::string& label,
++      const content::DesktopMediaID& old_id,const content::DesktopMediaID& new_id,
++      bool captured_surface_control_active) override {
++    if(indicator_)indicator_->OnDeviceStoppedForSourceChange(label,old_id,new_id,captured_surface_control_active);
++    if(legacy_)legacy_->OnDeviceStoppedForSourceChange(label,old_id,new_id,captured_surface_control_active);
++  }
++  void OnDeviceStopped(const std::string& label,const content::DesktopMediaID& id) override {
++    if(indicator_)indicator_->OnDeviceStopped(label,id);
++    if(legacy_)legacy_->OnDeviceStopped(label,id);
++  }
++ private:
++  bool started_=false;
++  std::unique_ptr<content::MediaStreamUI> indicator_,legacy_;
++};
++#endif
+diff --git a/cef/libcef/browser/media_access_query.cc b/cef/libcef/browser/media_access_query.cc
+index 65b52df..aa5c5c0 100644
+--- a/cef/libcef/browser/media_access_query.cc
++++ b/cef/libcef/browser/media_access_query.cc
+@@ -9,6 +9,8 @@
+ #include "cef/include/cef_permission_handler.h"
+ #include "cef/libcef/browser/browser_host_base.h"
+ #include "cef/libcef/browser/media_stream_registrar.h"
++#include "cef/libcef/browser/external_media_stream_ui.h"
++#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+ #include "cef/libcef/browser/thread_util.h"
+ #include "cef/libcef/common/cef_switches.h"
+ #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+@@ -145,6 +147,11 @@ class CefMediaAccessQuery {
+         browser_->GetMediaStreamRegistrar()->MaybeCreateMediaStreamUI(
+             has_video, has_audio);
+ 
++    if(result==blink::mojom::MediaStreamRequestResult::OK && !stream_devices_set->stream_devices.empty()) {
++      auto indicator=MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator();
++      auto registered=indicator->RegisterMediaStream(browser_->GetWebContents(),*stream_devices_set->stream_devices.front());
++      media_stream_ui=std::make_unique<CefCaptureRegistrationUI>(std::move(registered),std::move(media_stream_ui));
++    }
+     std::move(callback_).Run(*stream_devices_set, result,
+                              std::move(media_stream_ui));
+   }
+diff --git a/chrome/browser/media/webrtc/media_stream_capture_indicator.cc b/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
+index e87431c..121edb2 100644
+--- a/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
++++ b/chrome/browser/media/webrtc/media_stream_capture_indicator.cc
+@@ -216,6 +216,7 @@ class MediaStreamCaptureIndicator::WebContentsDeviceUsage
+   bool IsCapturingTab() const { return tab_stream_count_ > 0; }
+   bool IsCapturingWindow() const { return window_stream_count_ > 0; }
+   bool IsCapturingDisplay() const { return display_stream_count_ > 0; }
++  bool IsCapturingAllScreens() const {return all_screens_stream_count_>0;}
+ 
+   std::unique_ptr<content::MediaStreamUI> RegisterMediaStream(
+       const blink::mojom::StreamDevices& devices,
+@@ -255,6 +256,7 @@ class MediaStreamCaptureIndicator::WebContentsDeviceUsage
+   int tab_stream_count_ = 0;
+   int window_stream_count_ = 0;
+   int display_stream_count_ = 0;
++  int all_screens_stream_count_ = 0;
+ 
+   std::map<int, base::OnceClosure> display_media_stop_callbacks_;
+   std::map<int, base::OnceClosure> user_media_stop_callbacks_;
+@@ -495,6 +497,7 @@ void MediaStreamCaptureIndicator::WebContentsDeviceUsage::AddDevices(
+         devices.video_device.value().type);
+   }
+ 
++  if(type == MediaType::kAllScreensMedia)++all_screens_stream_count_;
+   if (type == MediaType::kUserMedia) {
+     user_media_stop_callbacks_[stop_callback_id] = std::move(stop_callback);
+   }
+@@ -526,6 +529,7 @@ void MediaStreamCaptureIndicator::WebContentsDeviceUsage::RemoveDevices(
+     type = MediaStreamCaptureIndicator::GetMediaType(
+         devices.video_device.value().type);
+   }
++  if(type == MediaType::kAllScreensMedia) {CHECK_GT(all_screens_stream_count_,0);--all_screens_stream_count_;}
+   if (type == MediaType::kUserMedia) {
+     user_media_stop_callbacks_.erase(stop_callback_id);
+   }
+@@ -765,6 +769,11 @@ bool MediaStreamCaptureIndicator::IsCapturingDisplay(
+   return CheckUsage(web_contents, &WebContentsDeviceUsage::IsCapturingDisplay);
+ }
+ 
++bool MediaStreamCaptureIndicator::IsCapturingAllScreens(content::WebContents* contents) const {
++  DCHECK_CURRENTLY_ON(BrowserThread::UI);
++  return CheckUsage(contents,&WebContentsDeviceUsage::IsCapturingAllScreens);
++}
++
+ void MediaStreamCaptureIndicator::StopMediaCapturing(
+     content::WebContents* web_contents,
+     int media_type) const {
+diff --git a/chrome/browser/media/webrtc/media_stream_capture_indicator.h b/chrome/browser/media/webrtc/media_stream_capture_indicator.h
+index 7108d1c..ab657df 100644
+--- a/chrome/browser/media/webrtc/media_stream_capture_indicator.h
++++ b/chrome/browser/media/webrtc/media_stream_capture_indicator.h
+@@ -111,6 +111,7 @@ class MediaStreamCaptureIndicator
+ 
+   // Returns true if |web_contents| is capturing a display.
+   bool IsCapturingDisplay(content::WebContents* web_contents) const;
++  bool IsCapturingAllScreens(content::WebContents* web_contents) const;
+ 
+   // Called to stop media capturing of the |media_type|.
+   // |media_type| is underlying_type of MediaType.

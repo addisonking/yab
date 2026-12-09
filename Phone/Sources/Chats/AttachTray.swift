@@ -2,7 +2,7 @@ import SwiftUI
 import SyncKit
 import UIKit
 
-// Add to Chat: a tray. One
+// Add to Chat: a tray, as a wallet app's (Pulso/papers/family-values-motion). One
 // surface floating 8 in from the screen's edges, its corners concentric with
 // the iPhone's, as tall as what it holds; it grows out of the + that opened
 // it and goes back into it. Its pages (the attachments and the model card,
@@ -117,7 +117,7 @@ extension AppModel {
 }
 
 enum AttachTrayMotion {
-    /// Growing out of +: 0.34; going back faster, so the exit never lags.
+    /// Growing out of +: 0.34; going back faster, as a wallet app's exits.
     static let open = Animation.spring(response: 0.34, dampingFraction: 0.86)
     static let close = Animation.spring(response: 0.2, dampingFraction: 1)
     /// A page for another, and the height that comes with it.

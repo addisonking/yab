@@ -1407,6 +1407,26 @@ final class History: ObservableObject {
         return offers
     }
 
+    func fieldSuggestions(for typed: String, limit: Int = 5, now: Date = Date()) -> [Suggestion] {
+        var offers = suggestions(for: typed, limit: limit, now: now)
+        let needle = strip(typed)
+        // A host prefix should open the site's home page ahead of a deep
+        // link reached incidentally. Reserve its row even when five articles
+        // would otherwise fill the list. Repeated explicit choices still win.
+        if needle.count > 1, let first = offers.first, first.kind == .visited,
+           !first.bookmarked, (visits[first.key]?.typed ?? 0) < 2,
+           let slash = first.key.firstIndex(of: "/") {
+            let host = String(first.key[..<slash])
+            if host.hasPrefix(needle), let home = visits[host], let url = URL(string: home.url) {
+                offers.removeAll { $0.key == host }
+                offers.insert(Suggestion(key: host, title: home.title, url: url, kind: .visited,
+                                         bookmarked: marked.contains(host)), at: 0)
+                if offers.count > limit { offers.removeLast() }
+            }
+        }
+        return offers
+    }
+
     /// What the field should draw grayed out after the caret: the rest of the
     /// best match, or nothing if it doesn't carry on from what was typed.
     func completion(for typed: String, among options: [Suggestion]) -> String? {

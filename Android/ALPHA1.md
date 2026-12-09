@@ -128,7 +128,7 @@ the catch-up, on the thread that also reports Live, and spaces and history wait 
 Live. On an emulator with `SyncLargeAccountDeviceTest` and a local Worker, 10,000
 records with 600 chats went from 57 s to 37 s until Live and from 101 s to 2 s for
 chats, peak heap 191 to 98 MB. The full 35,704 records with 2,300 chats, the size of
-a real heavy account, now reach Live in 13 s, the browser in 4 s more, and reopen in
+a real account, now reach Live in 13 s, the browser in 4 s more, and reopen in
 6 s. The unfixed build was not measured at that size: its seed ran in the same 192 MB
 process and never finished. Journals now take a line per commit in a log
 (`FileJournal`), and old journals open and move over. `largeHeap` is on.

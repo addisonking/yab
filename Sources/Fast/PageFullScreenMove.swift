@@ -34,7 +34,8 @@ import WebKit
 /// Once in, the bar goes, the inset with it, and the page was laid out again
 /// a frame later at the full height: the video jumped up by half the bar
 /// (register 1089 again, Almog). The bar is made clear, and the page keeps no
-/// inset of its own while it is in WebKit's window: it rises flush, at the size it ends at.
+/// inset of its own while it is in WebKit's window, as the system browser's page doesn't:
+/// it rises flush, at the size it ends at.
 @MainActor
 final class PageFullScreenMove {
     private static let shared = PageFullScreenMove()

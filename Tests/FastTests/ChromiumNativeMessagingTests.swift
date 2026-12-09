@@ -30,6 +30,27 @@ struct ChromiumNativeMessagingTests {
         }
     }
 
+    @Test func anotherSpaceReusesTheExecutableOnePasswordLauncher() throws {
+        try withFiles { source, root in
+            try write(source, name: ChromiumNativeHostLauncher.onePassword)
+            let browser = URL(fileURLWithPath: "/Applications/yab.app/Contents/MacOS/yab")
+            func register() throws -> URL {
+                let host = try ChromiumNativeMessaging.register(manifestAt: source, dataRoot: root, installed: [id], launcher: browser)
+                let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: host.path)) as? [String: Any]
+                return URL(fileURLWithPath: try #require(manifest?["path"] as? String))
+            }
+            let path = try register()
+            let files = FileManager.default
+            let modified = Date(timeIntervalSince1970: 1_700_000_000)
+            try files.setAttributes([.modificationDate: modified], ofItemAtPath: path.path)
+            #expect(try register() == path)
+            #expect(try files.attributesOfItem(atPath: path.path)[.modificationDate] as? Date == modified)
+            try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path.path)
+            _ = try register()
+            #expect(files.isExecutableFile(atPath: path.path))
+        }
+    }
+
     @Test func refusesForeignOriginsAndNeverOverwritesAHost() throws {
         try withFiles { source, root in
             try write(source)

@@ -26,6 +26,7 @@
 #include <memory>
 #include <iterator>
 #include "keyboard_event.h"
+#include "key_commands.h"
 #include <string>
 #include <cmath>
 #include <climits>
@@ -36,6 +37,7 @@
 #include "include/cef_process_message.h"
 #include "include/cef_browser.h"
 #include "include/cef_client.h"
+#include "include/cef_version_info.h"
 #include "include/cef_server.h"
 #include "include/cef_command_line.h"
 #include "include/cef_preference.h"
@@ -92,7 +94,7 @@
 // AppKit gives no way to make a magnify event, and the original stays in the
 // client's process. As in Chromium's SyntheticPinchEvent
 // (synthetic_gesture_target_mac.mm), an object with what the view's event
-// builder reads stands in for one, so a pinch takes the same path as Chromium's.
+// builder reads stands in for one, so a pinch takes the same path as a Chromium browser's.
 @interface YabGestureEvent : NSObject
 @property NSEventType type;
 @property NSEventPhase phase;
@@ -137,7 +139,7 @@ static NSString* JSON(id value) {
 // browser earlier trips Chromium's own check in source builds. profile.open
 // answers (and later opens of the same profile wait) until then.
 // A private profile opened with a parent is that space profile's own
-// off-the-record side (CEF 0092), as Chromium's incognito is of its profile:
+// off-the-record side (CEF 0092), as a Chromium browser's incognito is of its profile:
 // the space's extensions allowed in private tabs run there, and nothing is
 // written to the space. Without the capability, or a parent, it is CEF's
 // in-memory default, which no space's extension reaches.
@@ -582,6 +584,12 @@ static NSNumber* WindowOnScreen(NSWindow* window) {
   return @NO;
 }
 static void State(Tab* t, NSDictionary* fields) { if (t && !t->internal) Event(@"page.state", t, fields); }
+static void RequestRendererPID(Tab& t) {
+  if (t.closing || !t.browser) return;
+  auto frame = t.browser->GetMainFrame();
+  if (!frame || !frame->IsValid()) return;
+  frame->SendProcessMessage(PID_RENDERER, CefProcessMessage::Create("yab.media.who"));
+}
 
 // A muted tab stays muted. Chrome's SoundContentSettingObserver, on every new
 // main document (PrimaryPageChanged: a reload, a link, the first page of a tab
@@ -702,7 +710,12 @@ class Observer : public CefDevToolsMessageObserver {
       if (![S(p, @"type") isEqual:@"BackForwardCacheRestore"]) {
         t->worlds.clear(); t->contextNames.clear(); t->drmFrames.clear();
       }
-      if ([m isEqual:@"Page.frameNavigated"]) t->drmMainFrame = Key(S(p[@"frame"], @"id"));
+      if ([m isEqual:@"Page.frameNavigated"]) {
+        t->drmMainFrame = Key(S(p[@"frame"], @"id"));
+        // BFCache restores and prerender activations keep their V8 context, so
+        // OnContextCreated does not run again to report the live renderer PID.
+        RequestRendererPID(*t);
+      }
     } else if ([m isEqual:@"Runtime.executionContextCreated"]) {
       NSDictionary* c = p[@"context"]; NSString* name = S(c, @"name");
       if (name.length) t->contextNames[[c[@"id"] intValue]] = Key(name);
@@ -953,29 +966,17 @@ class Client : public CefClient, public CefLifeSpanHandler, public CefLoadHandle
     if (source == PID_RENDERER && MediaFrameMessage(Find(b), frame, message)) return true;
     if (source != PID_RENDERER || !frame || !frame->IsValid() || !frame->IsMain() || message->GetName() != "yab.media.renderer") return false;
     auto t = Find(b); if (!t) return true;
+    auto current = b->GetMainFrame();
+    if (!current || current->GetIdentifier() != frame->GetIdentifier()) return true;
     auto args = message->GetArgumentList();
     if (args->GetSize() != 1 || args->GetType(0) != VTYPE_INT) return true;
-    pid_t pid = args->GetInt(0);
-    struct proc_bsdinfo info = {};
-    if (pid <= 0 || proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info)) != sizeof(info) || info.pbi_ppid != getpid()) return true;
-    // Isolated worlds create contexts too. Their repeated PID report must
-    // not cancel an input challenge for the very same renderer.
-    const bool swapped = t->rendererPID != pid;
-    if (swapped) HealthReset(t, true);
-    t->rendererPID = pid;
-    t->rendererBorn = info.pbi_start_tvsec * 1000000ULL + info.pbi_start_tvusec;
-#if YABCORE_OWNCEF_SURFACES
-    // A new renderer behind the same compositor: say who owns the surface.
-    if (swapped) PublishOwnCEFSurface(*t);
-#endif
-    State(t, @{ @"rendererPID": @(pid), @"nativeDiscard": NativeHookCapabilities()[@"nativeDiscard"],
-      @"audible": @(t->audible), @"audibleSource": YABCORE_NATIVE_AUDIBLE ? @"native" : @"page" });
+    AdoptRendererPID(t, args->GetInt(0));
     return true;
   }
   CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }
   CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return this; }
   CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
-#if defined(CEF_YAB_DOWNLOAD_NAMING_VERSION)
+#if defined(CEF_YAB_DOWNLOAD_NAMING_VERSION) && CEF_API_ADDED(CEF_EXPERIMENTAL)
   bool UseChromeDownloadNaming() override { return true; }
 #endif
   CefRefPtr<CefContextMenuHandler> GetContextMenuHandler() override { return this; }
@@ -1052,7 +1053,7 @@ class Client : public CefClient, public CefLifeSpanHandler, public CefLoadHandle
       CefBrowserSettings&, CefRefPtr<CefDictionaryValue>&, bool*) override {
     auto owner = Find(browser);
     // No count of tabs refuses a window: Chrome has none, and every Chromium
-    // tab Yab put to sleep keeps its native tab, discarded, as Chromium keeps a
+    // tab Yab put to sleep keeps its native tab, discarded, as a Chromium browser keeps a
     // discarded tab's WebContents. A fixed 256 here and in tab.create failed
     // every new page past 256 such tabs (feedback #1984, 270 tabs).
     if (IsReadBrowser(browser) || stopping || !owner || owner->closing) return true;
@@ -1189,7 +1190,7 @@ class Client : public CefClient, public CefLifeSpanHandler, public CefLoadHandle
   void OnTitleChange(CefRefPtr<CefBrowser> b, const CefString& title) override {
     if (auto t = Find(b)) { t->title = Str(title); State(t, @{@"title": t->title}); }
   }
-  // The link under the pointer, as Chromium's status bubble says it. The app
+  // The link under the pointer, as a Chromium browser's status bubble says it. The app
   // admits it only after the pointer's own moves (ChromiumPage+Hover).
   void OnStatusMessage(CefRefPtr<CefBrowser> b, const CefString& value) override {
     auto t = Find(b); if (!t || t->internal) return;
@@ -1252,6 +1253,7 @@ class Client : public CefClient, public CefLifeSpanHandler, public CefLoadHandle
       }
       KeepMuted(t, b);
       Event(@"page.committed", t, @{@"url": Str(frame->GetURL())});
+      RequestRendererPID(*t);
       AccessibilityDocument(*t);
       MediaReset(t);
       t->themeReady = false; t->crashed = false;
@@ -1581,11 +1583,14 @@ static void PollHurry() {
 // copy. Older entries consumed by an AppKit modal text service are retired when
 // its next event is dispatched; closing a tab destroys its remaining entries.
 static void QueueKeyboard(Tab& tab, NSEvent* envelope, NSEvent* native,
-                          std::function<void()> edit = {}, std::function<void()> canceled = {}) {
+                          std::function<void()> edit = {}, std::function<void()> canceled = {},
+                          NSArray<NSString*>* commands = nil) {
+  // The envelope carries routing and ownership, never replacement page text.
+  NSEvent* payload = native ?: envelope;
   envelope = KeyboardEnvelopeMark(envelope);
   auto entry = std::make_shared<QueuedKeyboardEvent>();
   entry->stamp = KeyboardEventStamp(envelope); entry->type = envelope.type; entry->code = envelope.keyCode;
-  entry->native = native; entry->edit = std::move(edit); entry->canceled = std::move(canceled);
+  entry->native = payload; entry->commands = commands; entry->edit = std::move(edit); entry->canceled = std::move(canceled);
   tab.keyboard.push_back(entry);
   [NSApp postEvent:envelope atStart:NO];
 }
@@ -1650,7 +1655,7 @@ static NSEvent* DispatchPageKeyboard(NSEvent* event) {
     NSResponder* target = [window.firstResponder isKindOfClass:NSView.class] &&
         [(NSView*)window.firstResponder isDescendantOf:window.contentView] ? window.firstResponder : view;
     if (event.type == NSEventTypeFlagsChanged) [target flagsChanged:native];
-    else if (event.type == NSEventTypeKeyDown) [target keyDown:native];
+    else if (event.type == NSEventTypeKeyDown) KeyDown(target, native, delivery ? delivery->commands : nil);
     else [target keyUp:native];
     return nil;
   }
@@ -1779,7 +1784,7 @@ static void Input(Tab& tab, NSDictionary* p, NSString* request, bool nativePopup
     // menu sends paste: (and the rest) to this view; Blink on a Mac reads
     // ⌘V as a plain key, and this process has no Edit menu, so a forwarded
     // key pastes nothing. The client names the command; the view runs it on
-    // its focused frame, as Chromium's menu does.
+    // its focused frame, as a Chromium browser's menu does.
     static NSSet* const commands = [NSSet setWithArray:@[@"paste", @"pasteAndMatchStyle", @"copy", @"cut",
                                                           @"selectAll", @"undo", @"redo"]];
     NSString* command = S(p, @"command");
@@ -1819,6 +1824,8 @@ static void Input(Tab& tab, NSDictionary* p, NSString* request, bool nativePopup
     NSEventType type = lone ? NSEventTypeFlagsChanged : [kind isEqual:@"keyDown"] ? NSEventTypeKeyDown : NSEventTypeKeyUp;
     NSEvent* native = p[@"event"] ? KeyboardEventDecode(p, type) : nil;
     if (p[@"event"] && !native) { Reply(request, nil, @"Invalid native keyboard event"); return; }
+    NSArray<NSString*>* commands = ParseKeyCommands(p[@"commands"]);
+    if (!commands) { Reply(request, nil, @"Invalid key commands"); return; }
     // AppKit's queue needs a window number from this process. Posting the
     // decoded event itself carries Yab's foreign window and may never reach
     // the local monitor. The envelope routes it; its payload is interpreted.
@@ -1828,11 +1835,11 @@ static void Input(Tab& tab, NSDictionary* p, NSString* request, bool nativePopup
     // Native correction panels consume subsequent events from AppKit's queue.
     // Calling keyDown directly strands that nested event loop and keeps the
     // input RPC unacknowledged, preventing the next key from reaching it.
-    QueueKeyboard(tab, event, native ?: event);
+    QueueKeyboard(tab, event, native ?: event, {}, {}, type == NSEventTypeKeyDown ? commands : nil);
 
   } else if ([kind isEqual:@"wheel"]) {
     // The scroll's own CGEvent, whole: Chrome's WebMouseWheelEventBuilder
-    // and cc decide distance and glide, as in Chromium (wheel_event.h). Only
+    // and cc decide distance and glide, as in a Chromium browser (wheel_event.h). Only
     // where it is changes, below, for the window here.
     CGEventRef cg = WheelEventCreate(p, Now());
     if (!cg) { Reply(request, nil, @"Cannot create wheel event"); return; }
@@ -2024,6 +2031,13 @@ static void EnergySaverRequest(NSDictionary* p, NSString* request) {
   if (!prefs->SetPreference(kState, value, error)) { Reply(request, nil, @(error.ToString().c_str())); return; }
   Reply(request, @{@"was": @(was), @"state": @(read())});
 }
+// The Chromium this helper runs, asked of the CEF framework it loaded
+// (Settings > About), so the line follows the framework a build ships.
+static NSString* ChromiumVersion() {
+  return [NSString stringWithFormat:@"%d.%d.%d.%d", cef_version_info(4), cef_version_info(5),
+                                    cef_version_info(6), cef_version_info(7)];
+}
+
 static void Request(NSDictionary* request) {
   NSString* id = S(request, @"id"); NSString* method = S(request, @"method");
   if (!id.length || id.length > 128 || requests.count(Key(id))) { wire.Close(); Shutdown(); return; }
@@ -2047,7 +2061,7 @@ static void Request(NSDictionary* request) {
 #endif
       if (!tab.adopted && tab.creationAnnounced) Event(@"tab.created", &tab, CreatedState(tab));
     }
-    Reply(id, @{@"version": @1, @"eventFlow": @(wire.Flowing() ? 1 : 0), @"scriptBundles": @1, @"engine": @"CEF 156 Chrome style", @"capabilities": @[@"profiles", @"tabs", @"layerContexts", @"input", @"isolatedScripts", @"bindings", @"dialogs", @"extensionsExperimental"],
+    Reply(id, @{@"version": @1, @"eventFlow": @(wire.Flowing() ? 1 : 0), @"scriptBundles": @1, @"engine": @"CEF 158 Chrome style", @"chromium": ChromiumVersion(), @"capabilities": @[@"profiles", @"tabs", @"layerContexts", @"input", @"isolatedScripts", @"bindings", @"dialogs", @"extensionsExperimental"],
       @"layerContextSource": YABCORE_OWNCEF_SURFACES ? @"cefCallback" : @"windowTreePolling",
       @"externalHostingSupported": @(YABCORE_EXTERNAL_HOST), @"nativeHooks": NativeHookCapabilities(),
       @"nativeGroupSource": NativeSnapshotPeerIdentity(),
@@ -2291,7 +2305,7 @@ static void Request(NSDictionary* request) {
             if (failure.length) fprintf(stderr, "YabCore Page.navigate: %s\n", failure.UTF8String);
             auto t = tabs.find(tabID);
             if (error && t != tabs.end() && !t->second.closing && t->second.browser) {
-              // No agent in time: the page still goes, as Chromium's would, only without the referrer.
+              // No agent in time: the page still goes, as a Chromium browser's would, only without the referrer.
               fprintf(stderr, "YabCore Page.navigate unavailable, loading without referrer: %s\n", error.UTF8String);
               t->second.browser->GetMainFrame()->LoadURL(Key(url)); Reply(id); return;
             }
@@ -2648,7 +2662,7 @@ void Shutdown() {
 // The wire's budget for waiting events was passed and this tab held the most
 // (transport.h): its waiting notifications are gone, so what the client knows
 // of its document can't be trusted. That document ends and says so; every
-// other page goes on. Hidden, it is discarded as Chromium discards a tab, and
+// other page goes on. Hidden, it is discarded as a Chromium browser discards a tab, and
 // comes back when shown; on screen, its renderer ends and the page shows it
 // crashed. Never from inside the Send that shed it.
 static void ShedPage(std::string id, size_t bytes) {
@@ -2764,6 +2778,20 @@ class App : public CefApp, public CefBrowserProcessHandler {
     // it pay.js and Stripe go the way they go in Firefox, pay.google.com in a
     // popup window, which is Yab's.
     disabled += ",WebPayments";
+    // Chromium 158 turned this on by default: a profile outside Chrome's own
+    // folder (Yab's always is) gets a new "v11" cookie key, and the "v10" key
+    // every saved cookie is encrypted with is declared unavailable. Those
+    // cookies then never load, and 0.56.0 signed everyone out of every
+    // Chromium tab. Off, the v10 key Yab Safe Storage hands over reads them
+    // again; they were skipped on load, never deleted.
+    disabled += ",KeychainKeyProviderUserDataDirProtection";
+    // Chromium 158 also turned this on by default: browser commands then run
+    // as actions through CommandActionUpdater and never reach
+    // BrowserCommandController::HandleCommandWithDisposition, where CEF calls
+    // OnChromeCommand. F12 skipped Client::OnChromeCommand and opened Chrome's
+    // own DevTools popup, which crashed the helper and reloaded every Chromium
+    // tab (chromiumembedded/cef#4387).
+    disabled += ",UseActionsForBrowserCommands";
     command->AppendSwitchWithValue("disable-features", disabled);
     command->AppendSwitch("disable-component-update");
     command->AppendSwitch("disable-domain-reliability");
@@ -2815,6 +2843,8 @@ class App : public CefApp, public CefBrowserProcessHandler {
     // Chrome's own pref needs its UniversalOptOut settings UI; this is the
     // switch behind chrome://flags#enable-global-privacy-control.
     features += ",GlobalPrivacyControlForce";
+    // Sites see one language, as in WebKit tabs; a shorter intl.accept_languages would drop spellcheck dictionaries.
+    features += ",ReduceAcceptLanguageCount:MaxAcceptLanguage/1";
 #if YABCORE_DISCARD
     // Native discard is off by default on macOS.
     features += ",WebContentsDiscard";

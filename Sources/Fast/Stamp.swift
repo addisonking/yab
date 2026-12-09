@@ -8,7 +8,7 @@ import SwiftUI
 // The First Edition stamp: the number and restored date assigned by the
 // site (fast-web lib/stamps.ts), and what is written on its back.
 // With a friend's link that is the friend and their note; without one, a
-// note from Yab's maker. It shows in Welcome's mark place for an invited friend
+// note from the team. It shows in Welcome's mark place for an invited friend
 // and stays in Settings › About; the note reads under the pointer, as paper
 // held to a lamp (StampView).
 //

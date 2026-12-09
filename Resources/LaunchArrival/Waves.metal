@@ -1,7 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// Adapted from an earlier onboarding shader by the same author (Waves.metal).
+// Adapted from the earlier app mac/App/Resources/OnboardingShaders/Waves.metal.
 // Ray/Flow radiance and bloom are preserved; palette comes from macOS,
 // collection is disabled, and the compositor fades onto the native browser.
 
@@ -620,7 +620,7 @@ kernel void rayBloomBlur(texture2d<half,access::sample> source [[texture(0)]],
 }
 
 // Yab reveals its native browser instead of collecting the light into an icon.
-// The original radiance and bloom passes above retain the original Ray/Flow.
+// The original radiance and bloom passes above retain the earlier app's Ray/Flow.
 fragment half4 rayCompositeFragment(VertexOutput in [[stage_in]],
                                     constant ShaderUniforms &u [[buffer(0)]],
                                     constant float4 &surface [[buffer(1)]],

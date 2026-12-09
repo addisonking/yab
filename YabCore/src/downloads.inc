@@ -1,7 +1,7 @@
 // Download objects remain native; the app receives copied state and UUIDs.
 // File publication belongs to Yab. Synchronizing Chromium's extension journal
 // is an additional SDK capability, advertised before the app chooses to use it.
-#if defined(CEF_YAB_DOWNLOAD_PUBLICATION_VERSION) && CEF_YAB_DOWNLOAD_PUBLICATION_VERSION >= 2
+#if defined(CEF_YAB_DOWNLOAD_PUBLICATION_VERSION) && CEF_YAB_DOWNLOAD_PUBLICATION_VERSION >= 2 && CEF_API_ADDED(CEF_EXPERIMENTAL)
 static constexpr bool nativeDownloadPublication = true;
 #else
 static constexpr bool nativeDownloadPublication = false;
@@ -55,7 +55,7 @@ static bool BeginDownload(Tab* tab, CefRefPtr<CefDownloadItem> item, NSString* n
 
 static bool DownloadPublicationRequest(NSString* method, NSDictionary* p, NSString* request) {
   if (![method isEqual:@"download.published"]) return false;
-#if defined(CEF_YAB_DOWNLOAD_PUBLICATION_VERSION) && CEF_YAB_DOWNLOAD_PUBLICATION_VERSION >= 2
+#if defined(CEF_YAB_DOWNLOAD_PUBLICATION_VERSION) && CEF_YAB_DOWNLOAD_PUBLICATION_VERSION >= 2 && CEF_API_ADDED(CEF_EXPERIMENTAL)
   const auto profile = profiles.find(Key(S(p, @"profile")));
   const int64_t identifier = [p[@"nativeId"] longLongValue];
   if (profile == profiles.end() || !profile->second.ready || identifier <= 0 ||

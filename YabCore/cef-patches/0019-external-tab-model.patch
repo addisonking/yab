@@ -1,3 +1,5 @@
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index e1f5fed..9de4691 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -52,6 +52,7 @@
@@ -8,6 +10,8 @@
  #define CEF_YAB_NATIVE_PRINT_VERSION 1
  
  class CefBrowserHost;
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index cb62857..2797887 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -24,6 +24,7 @@
@@ -18,7 +22,7 @@
  #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
  #include "ui/compositor/compositor.h"
  #include "base/no_destructor.h"
-@@ -187,6 +188,7 @@
+@@ -188,6 +189,7 @@ class ExternalVisibility
        public views::WidgetObserver,
        public content::WebContentsUserData<ExternalVisibility> {
   public:
@@ -26,7 +30,7 @@
    void Bind(views::Widget* widget) {
      observation_.Reset();
      observation_.Observe(widget);
-@@ -526,12 +528,25 @@
+@@ -541,12 +543,25 @@ void TabCreated(content::WebContents* contents, content::WebContents* opener,
  }
  }  // namespace
  
@@ -52,7 +56,7 @@
    InstallConsentHooks();
    InstallPrintHooks();
  }
-@@ -633,7 +648,10 @@
+@@ -655,7 +670,10 @@ bool SetFocus(views::Widget* widget, CefRefPtr<CefBrowserView> browser_view,
    auto* contents = browser ? browser->GetWebContents() : nullptr;
    if (!contents || !ExternalFocus::GetOrCreateForWebContents(contents)
                          ->Set(widget, focused)) return false;
@@ -64,6 +68,8 @@
    return true;
  }
  }  // namespace cef::external_host
+diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/extensions/api/tabs/tabs_api.cc
+index 60b4ae8..a021f59 100644
 --- a/chrome/browser/extensions/api/tabs/tabs_api.cc
 +++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
 @@ -4,6 +4,7 @@
@@ -72,9 +78,9 @@
  #include "chrome/browser/extensions/external_action_origin.h"
 +#include "chrome/browser/extensions/external_tab_model.h"
  
+ #include "base/memory/weak_ptr.h"
  #include "base/metrics/histogram_functions.h"
- #include "base/metrics/histogram_macros.h"
-@@ -1920,7 +1921,8 @@
+@@ -639,7 +640,8 @@ base::ListValue TabsQueryFunction::BuildTabList(
  
      TabListInterface* tab_list = TabListInterface::From(browser);
      for (int i = 0; i < tab_list->GetTabCount(); ++i) {
@@ -84,7 +90,7 @@
          continue;
        }
  
-@@ -1972,25 +1974,37 @@
+@@ -690,25 +692,37 @@ bool TabsQueryFunction::MatchesWindow(
      return false;
    }
  
@@ -126,29 +132,26 @@
      return false;
    }
  
-@@ -2010,11 +2024,16 @@
+@@ -728,11 +742,16 @@ bool TabsQueryFunction::MatchesTab(::tabs::TabInterface* candidate_tab,
      return false;
    }
  
 -  if (!MatchesBool(query_info_.highlighted, candidate_tab->IsSelected())) {
--    return false;
--  }
--
--  if (!MatchesBool(query_info_.active, candidate_tab->IsActivated())) {
 +  if (!MatchesBool(query_info_.highlighted,
 +                   ExternalTabModel::Get(web_contents)
 +                       ? ExternalTabModel::Get(web_contents)->active()
 +                       : candidate_tab->IsSelected())) {
-+    return false;
-+  }
-+
+     return false;
+   }
+ 
+-  if (!MatchesBool(query_info_.active, candidate_tab->IsActivated())) {
 +  auto* model = ExternalTabModel::Get(web_contents);
 +  if (!MatchesBool(query_info_.active,
 +                   model ? model->active() : candidate_tab->IsActivated())) {
      return false;
    }
  
-@@ -2386,6 +2405,11 @@
+@@ -1120,6 +1139,11 @@ void TabsCreateFunction::OnBrowserWindowCreated(
  
  void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
                                            content::WebContents* opener_tab) {
@@ -160,19 +163,21 @@
    OpenTabHelper::Params options;
  
    options.active = active_;
-@@ -2401,6 +2425,12 @@
-   }
+@@ -1136,6 +1160,12 @@ void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
  
    content::WebContents* new_contents = result.value();
-+
+ 
 +  if (auto bind = GetExternalExtensionHooks().tab_model_created;
 +      bind && owner_identity) {
 +    bind(new_contents, owner_identity.get(), opener_tab,
 +         active_.value_or(true), index_.value_or(-1));
 +  }
- 
++
    // Tell an embedder that keeps its own tab model what was asked for.
    if (auto hook = GetExternalExtensionHooks().tab_created) {
+     hook(new_contents, opener_tab, active_.value_or(true), index_.value_or(-1),
+diff --git a/chrome/browser/extensions/extension_tab_util.cc b/chrome/browser/extensions/extension_tab_util.cc
+index f70cbf7..b5e910a 100644
 --- a/chrome/browser/extensions/extension_tab_util.cc
 +++ b/chrome/browser/extensions/extension_tab_util.cc
 @@ -3,6 +3,7 @@
@@ -183,7 +188,7 @@
  
  #include <stddef.h>
  
-@@ -353,6 +354,7 @@
+@@ -353,6 +354,7 @@ int ExtensionTabUtil::GetTabId(const WebContents* web_contents) {
  }
  
  int ExtensionTabUtil::GetWindowIdOfTab(const WebContents* web_contents) {
@@ -191,15 +196,16 @@
    return sessions::SessionTabHelper::IdForWindowContainingTab(web_contents)
        .id();
  }
-@@ -378,10 +380,14 @@
+@@ -378,10 +380,15 @@ api::tabs::Tab ExtensionTabUtil::CreateTabObject(
    tabs::TabInterface* tab_interface =
        tab_list ? tab_list->GetTab(tab_index) : nullptr;
  
--  bool is_active = tab_interface && tab_interface->IsActivated();
+-  bool is_active = tab_interface ? tab_interface->IsActivated() : true;
 +  auto* external_model = ExternalTabModel::Get(contents);
 +  if (external_model) tab_object.index = external_model->index();
-+  bool is_active = external_model ? external_model->active()
-+                                 : tab_interface && tab_interface->IsActivated();
++  bool is_active = external_model
++                       ? external_model->active()
++                       : (tab_interface ? tab_interface->IsActivated() : true);
    tab_object.active = is_active;
    tab_object.selected = is_active;
 -  tab_object.highlighted = tab_interface && tab_interface->IsSelected();
@@ -208,7 +214,7 @@
    tab_object.pinned = tab_interface && tab_interface->IsPinned();
  
    tab_object.group_id = -1;
-@@ -470,6 +476,11 @@
+@@ -470,6 +477,11 @@ api::tabs::Tab ExtensionTabUtil::CreateTabObject(
      }
    }
  
@@ -220,9 +226,11 @@
    ScrubTabForExtension(extension, contents, &tab_object, scrub_tab_behavior);
    return tab_object;
  }
+diff --git a/chrome/browser/extensions/external_action_origin.h b/chrome/browser/extensions/external_action_origin.h
+index a92c758..e1f98dc 100644
 --- a/chrome/browser/extensions/external_action_origin.h
 +++ b/chrome/browser/extensions/external_action_origin.h
-@@ -34,6 +34,10 @@
+@@ -34,6 +34,10 @@ struct ExternalExtensionHooks {
    // Conceal an externally presented original action widget before Show().
    // False cancels showing. Ordinary Chrome popup paths never call this.
    bool (*popup_before_show)(content::WebContents*, views::Widget*) = nullptr;
@@ -233,6 +241,9 @@
    // chrome.tabs.create made |contents| with the requested foreground state,
    // tab strip index (-1 default) and opener tab (may be null).
    void (*tab_created)(content::WebContents* contents,
+diff --git a/chrome/browser/extensions/external_tab_model.h b/chrome/browser/extensions/external_tab_model.h
+new file mode 100644
+index 0000000..49bebfc
 --- /dev/null
 +++ b/chrome/browser/extensions/external_tab_model.h
 @@ -0,0 +1,119 @@

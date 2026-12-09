@@ -67,7 +67,7 @@ struct LiveSourcesTests {
         #expect((try? JSONSerialization.jsonObject(with: Data(LiveLinear.accountsQuery.utf8))) != nil)
     }
 
-    // `notifications` from Linear's API on 2026-10-15 (three
+    // `notifications` as an issue tracker answered it on 2026-10-15 (three
     // workspaces, read only): issue notifications with `type`, `readAt`
     // and the issue, a product announcement with none.
     @Test func linearMentions() {
@@ -78,7 +78,7 @@ struct LiveSourcesTests {
            "actor":{"name":"dan"},"comment":{"body":"Works on **26.1**, see [the build](https://example.com/b) too"},
            "issue":{"identifier":"YAB-226","title":"Calls: Teams window","url":"https://linear.app/acme/issue/YAB-226/calls","team":{"key":"YAB"},"assignee":{"isMe":true},"creator":{"isMe":false}}},
           {"type":"issueCommentMention","readAt":null,"archivedAt":null,"snoozedUntilAt":null,"createdAt":"2026-10-14T10:00:00.000Z",
-           "actor":{"name":"mira"},"comment":{"body":"@sam which one ships?"},
+           "actor":{"name":"mira"},"comment":{"body":"@serena which one ships?"},
            "issue":{"identifier":"YAB-231","title":"Pointer capsule","url":"https://linear.app/acme/issue/YAB-231/pointer","team":{"key":"YAB"},"assignee":null,"creator":{"isMe":false}}},
           {"type":"issueMention","readAt":null,"archivedAt":null,"snoozedUntilAt":null,"createdAt":"2026-10-14T08:00:00.000Z",
            "actor":{"name":"mira"},"comment":null,
@@ -103,7 +103,7 @@ struct LiveSourcesTests {
         #expect(items.map(\.key) == ["linear/YAB-231", "linear/YAB-226"])
         #expect(items.map(\.words) == [.mention, .comment])
         #expect(items.map(\.list) == ["mentions", "mentions"])
-        #expect(items.first?.quote == "@sam which one ships?")
+        #expect(items.first?.quote == "@serena which one ships?")
         #expect(items.first?.person == "mira")
         #expect(items.last?.quote == "Works on 26.1, see the build too")
         #expect(items.last?.title == "YAB-226 Calls: Teams window")

@@ -1,4 +1,4 @@
-// The node DevTools points at, drawn as Chromium draws it (its
+// The node DevTools points at, drawn as Chrome draws it (its
 // inspector_overlay: tool_highlight.ts and .css, ported as they are): the
 // margin, border, padding and content boxes in Chrome's four colors, each
 // cut out of the one around it, and the white title with its arrow over
@@ -18,7 +18,7 @@ if (!H) {
   root.innerHTML = '<style>' + CSS + '</style><canvas></canvas><div class="tips"></div>';
   var cv = root.querySelector('canvas'), ctx = cv.getContext('2d'), tips = root.querySelector('.tips');
   var last = null, scroll = [0, 0], held = [], heard = new WeakSet();
-  // Over everything, as Chromium's overlay is: a modal dialog or a popover
+  // Over everything, as Chrome's overlay is: a modal dialog or a popover
   // the page opened after this one would sit above it in the top layer,
   // so with one open it is shown again, last.
   var raise = function () {
@@ -38,7 +38,7 @@ if (!H) {
   };
   // The page scrolled under a node pointed at, or a box the node is in
   // (an inner scroller, a frame's document): the boxes go with it at once,
-  // as Chromium's overlay follows the node, until it is measured again.
+  // as Chrome's overlay follows the node, until it is measured again.
   var redraw = function () { if (last) draw(last); };
   var listen = function (target) {
     if (!target || heard.has(target)) return;
@@ -144,7 +144,7 @@ if (!H) {
     var box = rounded(b);
     box.closePath();
     // hatchFillPath: lines 10 apart, 5 long with 3 between, turned by the
-    // item's angle (in radians, added to degrees, as Chromium adds them).
+    // item's angle (in radians, added to degrees, as Chrome adds them).
     if (!itemPattern) {
       var c = document.createElement('canvas');
       c.width = 10; c.height = 8;
@@ -279,7 +279,7 @@ if (!H) {
   function ellipsify(s, n) { return s.length <= n ? s : s.substr(0, n - 1) + '…'; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
-  // createElementDescription, as Chromium builds it.
+  // createElementDescription, as Chrome builds it.
   function describe(info) {
     var box = el(null, 'div', 'element-info');
     var head = el(box, 'div', 'element-info-header');
@@ -334,7 +334,7 @@ if (!H) {
     return box;
   }
 
-  // drawElementTitle, as Chromium places it; in screen pixels, the title's
+  // drawElementTitle, as Chrome places it; in screen pixels, the title's
   // own box zoomed back so it is Chrome's size at any page zoom.
   function title(info, b, cw, ch, z) {
     var wrap = el(tips, 'div');

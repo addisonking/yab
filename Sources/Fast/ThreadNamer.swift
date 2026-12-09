@@ -23,22 +23,25 @@ final class ThreadNamer {
     private(set) var answered = 0
     private(set) var by: [String: Int] = [:]
 
-    private lazy var claude = WarmClaude(room: "agent/thread-names", idle: 300, turns: 40, env: ["MAX_THINKING_TOKENS": "0"]) {
+    private lazy var claude = WarmClaude(room: "agent/thread-names", idle: 300, turns: 40, env: ["MAX_THINKING_TOKENS": "0"], background: true) {
         ["--model", "haiku", "--settings", #"{"alwaysThinkingEnabled":false}"#, "--append-system-prompt", DayThreads.instructions
             + "\n" + DayThreads.lines + "\nEach message is a new stretch of browsing, unrelated to the ones before."]
     }
 
     /// The thread's four lines from the first that answers, or nil.
-    func name(_ prompt: String, done: @escaping (DayThreads.Naming?) -> Void) {
+    func name(_ prompt: String, admission: AIUse.BackgroundPermit? = AIUse.backgroundPermit(), done: @escaping (DayThreads.Naming?) -> Void) {
+        guard let admission, admission.valid else { done(nil); return }
         asked += 1
         Task { @MainActor in
-            let naming = await self.naming(prompt)
-            if naming != nil { self.answered += 1 }
-            done(naming)
+            let naming = await self.naming(prompt, admission: admission)
+            let accepted = admission.valid ? naming : nil
+            if accepted != nil { self.answered += 1 }
+            done(accepted)
         }
     }
 
-    private func naming(_ prompt: String) async -> DayThreads.Naming? {
+    private func naming(_ prompt: String, admission: AIUse.BackgroundPermit) async -> DayThreads.Naming? {
+        guard admission.valid else { return nil }
         if let stand {
             let parts = stand.components(separatedBy: "|")
             by["stand", default: 0] += 1
@@ -46,12 +49,13 @@ final class ThreadNamer {
                                      done: parts.count > 2 ? parts[2] : parts[0], line: parts.count > 3 ? parts[3] : "")
         }
         for cli in agents {
-            if let said = await agent(cli, prompt), let naming = DayThreads.naming(said) {
+            guard admission.valid else { return nil }
+            if let said = await agent(cli, prompt, admission: admission), admission.valid, let naming = DayThreads.naming(said) {
                 by[cli, default: 0] += 1
                 return naming
             }
         }
-        guard macAllowed, let naming = await ThreadNamer.mac(prompt) else { return nil }
+        guard admission.valid, macAllowed, let naming = await ThreadNamer.mac(prompt, admission: admission), admission.valid else { return nil }
         by["mac", default: 0] += 1
         return naming
     }
@@ -73,10 +77,11 @@ final class ThreadNamer {
         Store.testing ? ProcessInfo.processInfo.environment["YAB_THREAD_STAND"].flatMap { $0.isEmpty ? nil : $0 } : nil
     }
 
-    private func agent(_ cli: String, _ prompt: String) async -> String? {
-        if cli == "claude" { return await claude.ask(prompt, within: 40) }
+    private func agent(_ cli: String, _ prompt: String, admission: AIUse.BackgroundPermit) async -> String? {
+        guard admission.valid else { return nil }
+        if cli == "claude" { return await claude.ask(prompt, within: 40, admission: admission) }
         guard cli == "codex" else { return nil }
-        guard let permit = ProviderConsent.shared.permit("codex") else { return nil }
+        guard let permit = ProviderConsent.shared.permit("codex")?.forBackground(admission) else { return nil }
         let found = await AgentLaunch.environment()
         guard permit.valid, let launch = AgentLaunch.resolve(cli, in: found) else { return nil }
         let codex = launch.binary
@@ -90,13 +95,13 @@ final class ThreadNamer {
         return try? String(contentsOf: out, encoding: .utf8)
     }
 
-    nonisolated static func mac(_ prompt: String) async -> DayThreads.Naming? {
-        guard FormModel.ready else { return nil }
+    nonisolated static func mac(_ prompt: String, admission: AIUse.BackgroundPermit? = AIUse.backgroundPermit()) async -> DayThreads.Naming? {
+        guard let admission, admission.valid, FormModel.ready else { return nil }
         #if canImport(FoundationModels)
         if #available(macOS 26, *) {
             let session = LanguageModelSession(instructions: DayThreads.instructions)
             guard let answer = try? await session.respond(to: String(prompt.prefix(3_000)), generating: ThreadNaming.self,
-                                                          options: GenerationOptions(sampling: .greedy)) else { return nil }
+                                                          options: GenerationOptions(sampling: .greedy)), admission.valid else { return nil }
             let said = "Topic: \(answer.content.topic)\nDoing: \(answer.content.doing)\nDone: \(answer.content.done)\nLine: \(answer.content.line)"
             return DayThreads.naming(said)
         }

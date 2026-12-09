@@ -5,7 +5,7 @@ import WebKit
 // A tab dragged out of its window, the row's or the strip's, past the
 // window's edge, leaves it: a small picture of its page follows the
 // pointer. Let go over nothing of Yab's, a new window opens there with the
-// tab in it, the grabbed point still under the pointer.
+// tab in it, the grabbed point still under the pointer, as a Chromium browser does it.
 // Let go over another window's column or strip, the tab goes in there,
 // where the line between two rows shows. Brought back inside its own
 // window before letting go, the picture goes and the drag carries on as a

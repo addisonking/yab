@@ -11,7 +11,7 @@ enum BrowserKey: Hashable, Sendable {
     case newTab, openLocation, closeTab, reopenTab
     case reload, back, forward, find
     case nextTab, previousTab, toggleSidebar
-    /// ⌘1 to ⌘8 the tab at that place, ⌘9 the last one.
+    /// ⌘1 to ⌘8 the tab at that place, ⌘9 the last one, as in the system browser.
     case tab(Int)
 
     static let all: [BrowserKey] = [.newTab, .openLocation, .closeTab, .reopenTab,

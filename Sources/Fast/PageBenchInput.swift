@@ -16,6 +16,9 @@ enum PageBenchInput {
                                eventNumber: 0, clickCount: 1, pressure: pressure)
         }
         guard let down = event(.leftMouseDown, pressure: 1), let up = event(.leftMouseUp, pressure: 0) else { return false }
+        // As NSWindow.sendEvent does for a person's click: the page takes
+        // focus first. Chromium 158 refuses full screen to an unfocused view.
+        if window.firstResponder !== page { window.makeFirstResponder(page) }
         page.mouseDown(with: down)
         page.mouseUp(with: up)
         return true

@@ -386,6 +386,7 @@ struct SidebarSpaceContextMenuTests {
         browser.dropSpare(); browser.tabs.forEach { $0.close() }
         browser.prefs.sidebar = true; browser.prefs.sideShut = false
         browser.prefs.sideWidth = 240; browser.prefs.usesSpaces = true
+        browser.prefs.sideFlank = .left
         browser.prefs.searchSuggest = false; browser.prefs.fieldRequests = false
         browser.spaces = [Space(id: Space.firstID, name: "First fixture", icon: "F", ownSignIns: false), space]
         browser.parked[Space.firstID] = Parked(tabs: [], active: nil)

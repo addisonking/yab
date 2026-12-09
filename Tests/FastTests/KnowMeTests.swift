@@ -24,14 +24,14 @@ struct KnowMeTests {
     @Test func onlyTheCardsIsThin() {
         var p = Profile()
         #expect(p.thin)
-        p.merge(["name": "Sam", "location": "San Francisco, United States"], source: "contact card")
+        p.merge(["name": "Serena", "location": "San Francisco, United States"], source: "contact card")
         #expect(!p.isEmpty)
         #expect(p.thin)
         p.merge(["company": "Acme Labs"], source: "memory")
         #expect(!p.thin)
         var mine = Profile()
-        mine.merge(["name": "Sam"], source: "contact card")
-        mine.merge(["name": "Sam R."], source: "you", force: true)
+        mine.merge(["name": "Serena"], source: "contact card")
+        mine.merge(["name": "Serena K."], source: "you", force: true)
         #expect(!mine.thin)
     }
 

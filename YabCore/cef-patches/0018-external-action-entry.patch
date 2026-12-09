@@ -1,3 +1,5 @@
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index e63f508..e1f5fed 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -51,6 +51,7 @@
@@ -8,7 +10,7 @@
  #define CEF_YAB_NATIVE_PRINT_VERSION 1
  
  class CefBrowserHost;
-@@ -1150,6 +1151,30 @@
+@@ -1182,6 +1183,30 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    ///
    /*--cef(added=experimental)--*/
    virtual bool FinishNativePrint(const CefString& request) = 0;
@@ -37,21 +39,10 @@
 +                                     bool focused,
 +                                     bool close) = 0;
  #endif
- };
  
---- a/cef/libcef/browser/browser_host_base.h
-+++ b/cef/libcef/browser/browser_host_base.h
-@@ -286,6 +286,10 @@
-   bool RestoreDiscardedPage() override;
-   bool SetPageFrozen(bool frozen) override;
-   bool FinishNativePrint(const CefString& request) override;
-+  bool OpenExtensionAction(const CefString& extension_id,
-+                           const CefRect& anchor) override;
-+  bool ControlExtensionPopup(const CefString& token, const CefRect& anchor,
-+                             bool focused, bool close) override;
- 
-   // CefBrowser methods:
-   bool IsValid() override;
+ #if CEF_API_ADDED(15800)
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 8ad6823..1cf9a62 100644
 --- a/cef/libcef/browser/browser_host_base.cc
 +++ b/cef/libcef/browser/browser_host_base.cc
 @@ -35,6 +35,7 @@
@@ -62,7 +53,7 @@
  #endif
  #include "base/functional/callback_helpers.h"
  #include "content/public/browser/file_select_listener.h"
-@@ -1090,6 +1091,28 @@
+@@ -1100,6 +1101,28 @@ bool CefBrowserHostBase::FinishNativePrint(const CefString& request) {
  #endif
  }
  
@@ -91,9 +82,26 @@
  void CefBrowserHostBase::ReplaceMisspelling(const CefString& word) {
    if (!CEF_CURRENTLY_ON_UIT()) {
      CEF_POST_TASK(
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index d1fe853..1a5b701 100644
+--- a/cef/libcef/browser/browser_host_base.h
++++ b/cef/libcef/browser/browser_host_base.h
+@@ -291,6 +291,10 @@ class CefBrowserHostBase : public CefBrowserHost,
+   bool RestoreDiscardedPage() override;
+   bool SetPageFrozen(bool frozen) override;
+   bool FinishNativePrint(const CefString& request) override;
++  bool OpenExtensionAction(const CefString& extension_id,
++                           const CefRect& anchor) override;
++  bool ControlExtensionPopup(const CefString& token, const CefRect& anchor,
++                             bool focused, bool close) override;
+ 
+   // CefBrowser methods:
+   bool IsValid() override;
+diff --git a/cef/libcef/browser/views/external_host_mac.h b/cef/libcef/browser/views/external_host_mac.h
+index 9f4d566..e6ce4ca 100644
 --- a/cef/libcef/browser/views/external_host_mac.h
 +++ b/cef/libcef/browser/views/external_host_mac.h
-@@ -12,5 +12,9 @@
+@@ -12,5 +12,9 @@ void Attach(views::Widget* widget, CefBrowserHostBase* browser);
  bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index);
  // Installs Chrome's extension popup and tab-creation hooks (idempotent).
  void InstallExtensionHooks();
@@ -103,80 +111,8 @@
 +                  const CefRect& anchor, bool focused, bool close);
  }  // namespace cef::external_host
  #endif
---- a/chrome/browser/extensions/external_action_origin.h
-+++ b/chrome/browser/extensions/external_action_origin.h
-@@ -31,6 +31,9 @@
-   void (*popup_shown)(content::WebContents* popup, views::Widget* widget) =
-       nullptr;
-   void (*popup_closed)(content::WebContents* popup) = nullptr;
-+  // Conceal an externally presented original action widget before Show().
-+  // False cancels showing. Ordinary Chrome popup paths never call this.
-+  bool (*popup_before_show)(content::WebContents*, views::Widget*) = nullptr;
-   // chrome.tabs.create made |contents| with the requested foreground state,
-   // tab strip index (-1 default) and opener tab (may be null).
-   void (*tab_created)(content::WebContents* contents,
-@@ -76,12 +79,12 @@
- class ExternalActionOrigin : public base::SupportsUserData::Data {
-  public:
-   static bool Attach(content::WebContents* popup, content::WebContents* owner,
--                     const std::string& extension_id) {
-+                     const std::string& extension_id, bool external = false) {
-     if (!popup || !owner || popup == owner || extension_id.empty() ||
-         popup->GetBrowserContext() != owner->GetBrowserContext() ||
-         !owner->GetPrimaryMainFrame() || owner->IsBeingDestroyed()) return false;
-     popup->SetUserData(&kKey, std::unique_ptr<ExternalActionOrigin>(
--        new ExternalActionOrigin(*popup, *owner, extension_id)));
-+        new ExternalActionOrigin(*popup, *owner, extension_id, external)));
-     return true;
-   }
-   static ExternalActionOrigin* Get(content::WebContents* popup) {
-@@ -96,19 +99,25 @@
-         owner_->GetBrowserContext() != popup->GetBrowserContext()) return nullptr;
-     return owner_.get();
-   }
-+  // Only for a final invalidation event, never input or new frames.
-+  content::WebContents* CapturedOwnerForClose() const {
-+    return owner_ && !owner_->IsBeingDestroyed() ? owner_.get() : nullptr;
-+  }
-+  bool external() const { return external_; }
-   const std::string& extension_id() const { return extension_id_; }
-   const base::UnguessableToken& token() const { return token_; }
-  private:
-   ExternalActionOrigin(content::WebContents& popup, content::WebContents& owner,
--                       std::string extension_id)
-+                       std::string extension_id, bool external)
-       : popup_(popup.GetWeakPtr()), owner_(owner.GetWeakPtr()),
-         document_(owner.GetPrimaryMainFrame()->GetWeakDocumentPtr()),
--        extension_id_(std::move(extension_id)),
-+        extension_id_(std::move(extension_id)), external_(external),
-         token_(base::UnguessableToken::Create()) {}
-   inline static const int kKey = 0;
-   base::WeakPtr<content::WebContents> popup_, owner_;
-   content::WeakDocumentPtr document_;
-   const std::string extension_id_;
-+  const bool external_;
-   const base::UnguessableToken token_;
- };
- }  // namespace extensions
---- a/chrome/browser/ui/views/extensions/extension_popup.cc
-+++ b/chrome/browser/ui/views/extensions/extension_popup.cc
-@@ -350,6 +350,16 @@
-     return;
-   }
- 
-+#if BUILDFLAG(ENABLE_CEF)
-+  if (auto* origin = external_action_origin(); origin && origin->external()) {
-+    auto hook = extensions::GetExternalExtensionHooks().popup_before_show;
-+    if (!hook || !hook(host_->host_contents(), GetWidget())) {
-+      withheld_from_view_.reset();
-+      CloseDeferredIfNecessary();
-+      return;
-+    }
-+  }
-+#endif
-   GetWidget()->Show();
-   withheld_from_view_.reset();
- #if BUILDFLAG(ENABLE_CEF)
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index e44e0a3..a465c52 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -26,6 +26,22 @@
@@ -202,7 +138,7 @@
  
  namespace cef::external_host {
  namespace {
-@@ -245,6 +261,7 @@
+@@ -245,6 +261,7 @@ class ExternalFocus : public content::WebContentsObserver,
                        public views::WidgetObserver,
                        public content::WebContentsUserData<ExternalFocus> {
   public:
@@ -210,7 +146,7 @@
    bool Set(views::Widget* widget, bool focused) {
      if (!widget) return false;
      auto self = weak_factory_.GetWeakPtr();
-@@ -373,6 +390,7 @@
+@@ -373,6 +390,7 @@ CefRefPtr<CefDisplayHandler> DisplayHandlerFor(
  class ExternalPopup : public content::WebContentsUserData<ExternalPopup> {
   public:
    gfx::AcceleratedWidget accelerated = gfx::kNullAcceleratedWidget;
@@ -218,7 +154,7 @@
    int window_number = 0;
   private:
    friend class content::WebContentsUserData<ExternalPopup>;
-@@ -382,10 +400,47 @@
+@@ -382,10 +400,47 @@ class ExternalPopup : public content::WebContentsUserData<ExternalPopup> {
  };
  WEB_CONTENTS_USER_DATA_KEY_IMPL(ExternalPopup);
  
@@ -266,7 +202,7 @@
    CefRefPtr<CefBrowserHostBase> browser;
    auto handler = DisplayHandlerFor(owner, &browser);
    if (!handler) return;
-@@ -410,11 +465,28 @@
+@@ -410,11 +465,28 @@ void PopupFrame(base::WeakPtr<content::WebContents> popup, uint32_t context,
      SendPopup(popup.get(), "frame", context, pixels, scale);
  }
  
@@ -295,7 +231,7 @@
    if (auto* compositor = widget->GetCompositor()) {
      host->accelerated = compositor->widget();
      ui::AcceleratedWidgetMac::SetFrameCallback(
-@@ -426,6 +498,8 @@
+@@ -426,6 +498,8 @@ void PopupShown(content::WebContents* popup, views::Widget* widget) {
  
  void PopupClosed(content::WebContents* popup) {
    if (!popup) return;
@@ -304,7 +240,7 @@
    if (auto* host = ExternalPopup::FromWebContents(popup)) {
      if (host->accelerated != gfx::kNullAcceleratedWidget) {
        ui::AcceleratedWidgetMac::SetFrameCallback(host->accelerated, {});
-@@ -454,6 +528,7 @@
+@@ -454,6 +528,7 @@ void TabCreated(content::WebContents* contents, content::WebContents* opener,
  
  void InstallExtensionHooks() {
    auto& hooks = extensions::GetExternalExtensionHooks();
@@ -312,12 +248,10 @@
    hooks.popup_shown = &PopupShown;
    hooks.popup_closed = &PopupClosed;
    hooks.tab_created = &TabCreated;
-@@ -466,6 +541,90 @@
-   auto* contents = browser ? browser->GetWebContents() : nullptr;
-   auto* select = contents ? ExternalSelect::FromWebContents(contents) : nullptr;
+@@ -468,6 +543,90 @@ bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index) {
    return select && select->Reply(token, index);
-+}
-+
+ }
+ 
 +bool OpenAction(CefBrowserHostBase* cef_browser, const std::string& id,
 +                const CefRect& anchor) {
 +  if (!CEF_API_IS_ADDED(CEF_EXPERIMENTAL) || !cef_browser) return false;
@@ -400,6 +334,86 @@
 +  if (!popup_weak || !widget) return false;
 +  return !external ||
 +      ExternalFocus::GetOrCreateForWebContents(popup_weak.get())->Set(widget.get(), focused);
- }
- 
++}
++
  bool SetFocus(views::Widget* widget, CefRefPtr<CefBrowserView> browser_view,
+               bool focused) {
+   auto browser = CefBrowserHostBase::FromBrowser(browser_view->GetBrowser());
+diff --git a/chrome/browser/extensions/external_action_origin.h b/chrome/browser/extensions/external_action_origin.h
+index 3496b23..a92c758 100644
+--- a/chrome/browser/extensions/external_action_origin.h
++++ b/chrome/browser/extensions/external_action_origin.h
+@@ -31,6 +31,9 @@ struct ExternalExtensionHooks {
+   void (*popup_shown)(content::WebContents* popup, views::Widget* widget) =
+       nullptr;
+   void (*popup_closed)(content::WebContents* popup) = nullptr;
++  // Conceal an externally presented original action widget before Show().
++  // False cancels showing. Ordinary Chrome popup paths never call this.
++  bool (*popup_before_show)(content::WebContents*, views::Widget*) = nullptr;
+   // chrome.tabs.create made |contents| with the requested foreground state,
+   // tab strip index (-1 default) and opener tab (may be null).
+   void (*tab_created)(content::WebContents* contents,
+@@ -76,12 +79,12 @@ inline ExternalExtensionHooks& GetExternalExtensionHooks() {
+ class ExternalActionOrigin : public base::SupportsUserData::Data {
+  public:
+   static bool Attach(content::WebContents* popup, content::WebContents* owner,
+-                     const std::string& extension_id) {
++                     const std::string& extension_id, bool external = false) {
+     if (!popup || !owner || popup == owner || extension_id.empty() ||
+         popup->GetBrowserContext() != owner->GetBrowserContext() ||
+         !owner->GetPrimaryMainFrame() || owner->IsBeingDestroyed()) return false;
+     popup->SetUserData(&kKey, std::unique_ptr<ExternalActionOrigin>(
+-        new ExternalActionOrigin(*popup, *owner, extension_id)));
++        new ExternalActionOrigin(*popup, *owner, extension_id, external)));
+     return true;
+   }
+   static ExternalActionOrigin* Get(content::WebContents* popup) {
+@@ -96,19 +99,25 @@ class ExternalActionOrigin : public base::SupportsUserData::Data {
+         owner_->GetBrowserContext() != popup->GetBrowserContext()) return nullptr;
+     return owner_.get();
+   }
++  // Only for a final invalidation event, never input or new frames.
++  content::WebContents* CapturedOwnerForClose() const {
++    return owner_ && !owner_->IsBeingDestroyed() ? owner_.get() : nullptr;
++  }
++  bool external() const { return external_; }
+   const std::string& extension_id() const { return extension_id_; }
+   const base::UnguessableToken& token() const { return token_; }
+  private:
+   ExternalActionOrigin(content::WebContents& popup, content::WebContents& owner,
+-                       std::string extension_id)
++                       std::string extension_id, bool external)
+       : popup_(popup.GetWeakPtr()), owner_(owner.GetWeakPtr()),
+         document_(owner.GetPrimaryMainFrame()->GetWeakDocumentPtr()),
+-        extension_id_(std::move(extension_id)),
++        extension_id_(std::move(extension_id)), external_(external),
+         token_(base::UnguessableToken::Create()) {}
+   inline static const int kKey = 0;
+   base::WeakPtr<content::WebContents> popup_, owner_;
+   content::WeakDocumentPtr document_;
+   const std::string extension_id_;
++  const bool external_;
+   const base::UnguessableToken token_;
+ };
+ }  // namespace extensions
+diff --git a/chrome/browser/ui/views/extensions/extension_popup.cc b/chrome/browser/ui/views/extensions/extension_popup.cc
+index 9c83d13..423deeb 100644
+--- a/chrome/browser/ui/views/extensions/extension_popup.cc
++++ b/chrome/browser/ui/views/extensions/extension_popup.cc
+@@ -352,6 +352,16 @@ void ExtensionPopup::ShowBubble() {
+     return;
+   }
+ 
++#if BUILDFLAG(ENABLE_CEF)
++  if (auto* origin = external_action_origin(); origin && origin->external()) {
++    auto hook = extensions::GetExternalExtensionHooks().popup_before_show;
++    if (!hook || !hook(host_->host_contents(), GetWidget())) {
++      withheld_from_view_.reset();
++      CloseDeferredIfNecessary();
++      return;
++    }
++  }
++#endif
+   GetWidget()->Show();
+   withheld_from_view_.reset();
+ #if BUILDFLAG(ENABLE_CEF)

@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - morphing words
 
-/// A one-line text that morphs as it changes: the letters
+/// A one-line text that changes the way the earlier app's labels do: the letters
 /// the old and the new text share keep their identity and glide sideways to
 /// where they now belong, the letters that left fade where they stood, and
 /// the new ones come up in place a beat later. "Continue" becomes "Start

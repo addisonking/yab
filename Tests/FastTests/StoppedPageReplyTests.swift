@@ -25,6 +25,7 @@ struct StoppedPageReplyTests {
             browser.activeID = nil
             tab.agent = Agents.script
             tab.setAddressOptimistically(URL(string: "https://old-reply.invalid/design")!)
+            browser.prepare(tab)
             browser.lay([tab])
         }
 
@@ -82,6 +83,10 @@ struct StoppedPageReplyTests {
         try #require(!tab.asleep, "the loaded fixture must not enter the sleeping-tab wake route")
         try #require(!tab.hollow, "the loaded fixture must hold its actual document")
         try #require(tab.built === web, "the loaded fixture must retain the same WK view")
+        try #require(web.navigationDelegate === web.navigationEvents,
+                     "the fixture must use the product's native navigation coordinator")
+        try #require(web.navigationEvents.documentNavigation != nil,
+                     "the actual loaded document must have its native navigation identity")
         return web
     }
 
@@ -177,12 +182,178 @@ struct StoppedPageReplyTests {
         #expect(old["error"] == nil)
         #expect(old["title"] as? String == "Old document")
         #expect(old["url"] as? String == oldURL)
+        #expect((old["tree"] as? String)?.contains("Old document owned document") == true,
+                "title and contents must both belong to the admitted old document")
+        #expect((old["tree"] as? String)?.contains("Replacement document") != true)
         #expect(world.browser.tab(for: oldWeb) == nil)
         #expect(StuckWatch.notices[current.id] == Self.notice && !(old["alerts"] as? String ?? "").contains(Self.notice),
                 "late old snapshot must leave the replacement notice queued")
         _ = try await Self.load(current, title: "Replacement document")
         try await Self.readReplacement(world, current)
         print("STOPPED_REPLY snapshot replacementRead=true")
+    }
+
+    @Test func queuedEvalCannotActOnASameUUIDReplacement() async throws {
+        let world = World(); defer { world.close() }
+        let oldWeb = try await Self.load(world.tab, title: "Old document")
+        let pending = world.begin("agent-eval", ["js": "window.__retargetedAction = true; document.title"])
+        try #require(pending.value == nil)
+        let current = try world.replace()
+        StuckWatch.notices[current.id] = Self.notice
+        let reply = try await Self.answer(pending)
+        #expect(reply["code"] as? String == "STALE_AGENT_TARGET")
+        #expect(reply["value"] == nil)
+        #expect(StuckWatch.notices[current.id] == Self.notice)
+        #expect(await Self.flag("window.__retargetedAction === true", in: oldWeb) == false)
+        let replacementWeb = try #require(current.page.webKit)
+        #expect(await Self.flag("window.__retargetedAction === true", in: replacementWeb) == false)
+    }
+
+    @Test(arguments: ["snapshot", "agent-eval"], [false, true])
+    func canceledPreflightCannotBorrowARenewedTurn(verb: String, renewed: Bool) async throws {
+        let world = World(); defer { world.close() }
+        let web = try await Self.load(world.tab, title: "Admitted document")
+        let session = Agents.shared.attach(name: "Reply admission fixture")
+        defer { Agents.shared.detach(session.id) }
+        let oldPermit = session.turnPermit
+        let pending = world.begin(verb, ["session": session.id,
+                                         "js": "window.__canceledAction = true; document.title"])
+        try #require(pending.value == nil)
+        oldPermit.revoke()
+        if renewed { session.turnPermit = AgentTurnPermit() }
+        StuckWatch.notices[world.tab.id] = Self.notice
+        let reply = try await Self.answer(pending)
+        #expect((reply["error"] as? String)?.contains("permission expired") == true)
+        #expect(reply["tree"] == nil && reply["value"] == nil)
+        #expect(StuckWatch.notices[world.tab.id] == Self.notice,
+                "a canceled old turn cannot consume the following turn's notice")
+        #expect(await Self.flag("window.__canceledAction === true", in: web) == false)
+        if renewed {
+            #expect(session.admission.valid)
+            let next = try await Self.answer(world.begin("snapshot", ["session": session.id]))
+            #expect(next["error"] == nil)
+            #expect((next["tree"] as? String)?.contains("Admitted document owned document") == true)
+            #expect((next["alerts"] as? String)?.contains(Self.notice) == true)
+            #expect(StuckWatch.notices[world.tab.id] == nil)
+        }
+    }
+
+    @Test func replacementMemoryStopCannotClaimTheOldSnapshot() async throws {
+        let world = World(); defer { world.close() }
+        let oldWeb = try await Self.load(world.tab, title: "Old document")
+        // Hold the old document's script thread so its snapshot is still in
+        // flight once the replacement has settled.
+        _ = try await oldWeb.evaluateJavaScript("setTimeout(() => { const end = Date.now() + 1500; while (Date.now() < end) {} }, 0); true")
+        let pending = world.begin("snapshot")
+        let current = try world.replace()
+        // A memory stop comes to a document whose process has ended, never to
+        // one still on its way: the replacement's own about:blank commit
+        // would end the stop as any new document does (Tab.failure).
+        let replacementWeb = try #require(current.page.webKit)
+        for _ in 0..<100 where replacementWeb.isLoading || current.loading || replacementWeb.url == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(!replacementWeb.isLoading && replacementWeb.url != nil, "the replacement's own navigation did not settle")
+        try #require(pending.value == nil, "the old snapshot must still be in flight when the replacement stops")
+        current.failure = StuckWatch.memoryStopped
+        world.browser.stuck.outgrown.insert(current.id)
+        defer { world.browser.stuck.outgrown.remove(current.id) }
+        StuckWatch.notices[current.id] = Self.notice
+        let reply = try await Self.answer(pending)
+        #expect(reply["error"] == nil)
+        #expect(reply["title"] as? String == "Old document")
+        #expect((reply["tree"] as? String)?.contains("Old document owned document") == true)
+        #expect(StuckWatch.notices[current.id] == Self.notice)
+        #expect(current.failure == StuckWatch.memoryStopped)
+    }
+
+    @Test(arguments: ["snapshot", "agent-eval"])
+    func aClosedAdmittedTabCannotBeRebuiltByPreflight(verb: String) async throws {
+        let world = World(); defer { world.close() }
+        let web = try await Self.load(world.tab, title: "Closed document")
+        let pending = world.begin(verb, ["js": "document.title"])
+        try #require(pending.value == nil)
+        world.tab.close()
+        let reply = try await Self.answer(pending)
+        #expect(reply["code"] as? String == "STALE_AGENT_TARGET")
+        #expect(reply["tree"] == nil && reply["value"] == nil)
+        #expect(world.tab.gone)
+        #expect(world.tab.builtPage == nil || world.tab.built === web)
+    }
+
+    @Test func snapshotCannotCrossAnOwnershipChangeDuringPreflight() async throws {
+        let world = World(); defer { world.close() }
+        _ = try await Self.load(world.tab, title: "Old document")
+        let pending = world.begin("snapshot")
+        try #require(pending.value == nil)
+        world.tab.guest = "replacement-owner"
+        let reply = try await Self.answer(pending)
+        #expect(reply["code"] as? String == "STALE_AGENT_TARGET")
+        #expect(reply["tree"] == nil)
+    }
+
+    @Test func aPendingEvalCannotReplyAfterAnOwnershipChange() async throws {
+        let world = World(); defer { world.close() }
+        let web = try await Self.load(world.tab, title: "Admitted document")
+        let pending = try await Self.pendingEval(world, in: web)
+        world.tab.guest = "replacement-owner"
+        try #require(await Self.flag("window.__finish(); true", in: web))
+        let reply = try await Self.answer(pending)
+        #expect(reply["code"] as? String == "STALE_AGENT_TARGET")
+        #expect((reply["error"] as? String)?.contains(Self.rejection) != true)
+    }
+
+    @Test func aWakeRetryCannotFollowASameUUIDReplacement() async throws {
+        let world = World(); defer { world.close() }
+        world.tab.restore(url: URL(string: "about:blank")!, title: "Sleeping fixture")
+        try #require(world.tab.asleep)
+        let pending = world.begin("snapshot")
+        try #require(pending.value == nil)
+        let current = try world.replace()
+        StuckWatch.notices[current.id] = Self.notice
+        let reply = try await Self.answer(pending)
+        #expect(reply["code"] as? String == "STALE_AGENT_TARGET")
+        #expect(reply["tree"] == nil)
+        #expect(StuckWatch.notices[current.id] == Self.notice)
+    }
+
+    @Test func anUnchangedSleepingTabStillCompletesItsSnapshot() async throws {
+        let world = World(); defer { world.close() }
+        let url = URL(string: "data:text/html,%3Ctitle%3EWoken%20fixture%3C/title%3E%3Cmain%3E%3Cbutton%3EAwake%20owned%20document%3C/button%3E%3C/main%3E")!
+        world.tab.restore(url: url, title: "Sleeping fixture")
+        try #require(world.tab.asleep)
+        let reply = try await Self.answer(world.begin("snapshot"))
+        #expect(reply["error"] == nil)
+        #expect(reply["title"] as? String == "Woken fixture")
+        #expect((reply["tree"] as? String)?.contains("Awake owned document") == true)
+        #expect(!world.tab.asleep)
+    }
+
+    @Test(arguments: [false, true])
+    func sameTabNavigationCannotConsumeTheNewDocumentNotice(stopped: Bool) async throws {
+        let world = World(); defer { world.close() }
+        let web = try await Self.load(world.tab, title: "Old document")
+        let pending = world.begin("snapshot")
+        try #require(pending.value == nil)
+        StuckWatch.notices[world.tab.id] = Self.notice
+        if stopped { world.browser.stuck.outgrown.insert(world.tab.id) }
+        defer { world.browser.stuck.outgrown.remove(world.tab.id) }
+        let newWeb = try await Self.load(world.tab, title: "Replacement document")
+        try #require(newWeb === web, "this case navigates the same native page, without replacing its Tab")
+        let reply = try await Self.answer(pending)
+        #expect(reply["code"] as? String == "STALE_AGENT_TARGET")
+        #expect(reply["tree"] == nil)
+        #expect(StuckWatch.notices[world.tab.id] == Self.notice,
+                "the refused old read must leave the new document's notice queued")
+        if stopped {
+            #expect(world.browser.stuck.outgrown.contains(world.tab.id))
+            let current = try await Self.answer(world.begin("snapshot"))
+            #expect(current["code"] as? String == "PAGE_STOPPED_FOR_MEMORY")
+            #expect(StuckWatch.notices[world.tab.id] == nil,
+                    "the current document's actual memory-stop reply still owns its notice")
+        } else {
+            try await Self.readReplacement(world, world.tab)
+        }
     }
 
     @Test(arguments: ["current", "parked", "outside"])

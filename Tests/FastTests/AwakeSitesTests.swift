@@ -56,8 +56,8 @@ struct AwakeSitesTests {
         #expect(browser.mayPutDown(tab))
         #expect(browser.canSleep([tab], byHand: true))
         #expect(!browser.canSleep([tab]))
-        // Memory out and nothing else left: still not, a site on the
-        // person's own list is left alone.
+        // Memory out and nothing else left: still not, as a Chromium browser leaves a
+        // site on its own list alone.
         #expect(browser.relief(now: late) == nil)
     }
 
@@ -100,7 +100,7 @@ struct AwakeSitesTests {
     }
 
     /// Grown heavy, a pin stays: only a page nothing keeps awake is put
-    /// down for its size; pinned tabs are spared.
+    /// down for its size, as a Chromium browser's Memory Saver spares pinned tabs.
     @MainActor @Test func aHeavyPinIsNotPutDown() async throws {
         let (browser, tab, done) = try await world()
         defer { done() }

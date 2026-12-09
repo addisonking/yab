@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // A project's own card, as a contact's in Messages (docs/chat-projects.md,
-// concept KGEud9jpw3Rq4Jn9xho4hL, "About Project"): its circle and name, four
+// concept KGEud9jpw3Rq4Jn9xho4hL, "About the Project"): its circle and name, four
 // tiles (Chat, Routine, Files, Pinned), then in inset groups what its chats
 // are told, what it remembers, its files, and at the foot Archive and Delete.
 

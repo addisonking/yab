@@ -120,7 +120,7 @@ struct ExtensionRuleUpdatesTests {
         // shim, a quarter of a second after it took the change.
         #expect(ms(shimmed["enable"]) >= 0 && ms(shimmed["enable"]) < max(1000, ms(alone["enable"]) / 4), "\(shimmed)")
         #expect(error(shimmed["enable"]) == nil, "\(shimmed)")
-        // What is read meanwhile has the change, as the extension API specifies.
+        // What is read meanwhile has the change, as in a Chromium browser.
         #expect(shimmed["enabled"] as? String == "ads,more", "\(shimmed)")
         #expect(error(shimmed["add"]) == nil && (shimmed["dynamic"] as? [Int]) == [500001], "\(shimmed)")
         // A change WebKit refuses is still refused.

@@ -2,7 +2,7 @@ import Foundation
 
 // Changes made apart can leave a tree that no device made: a bookmark in a
 // folder another Mac removed, two folders moved into each other. After every
-// merge the tree is put right, as a structured bookmark merge does, with nothing
+// merge the tree is put right, the way another browser's Dogear does, with nothing
 // dropped and no "Recovered" folder: a thing whose parent is gone goes to
 // the fallback its collection names, a loop is cut where the oldest move was.
 

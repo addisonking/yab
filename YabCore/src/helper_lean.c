@@ -1,4 +1,4 @@
-// The GPU, Plugin, Alerts and plain helper, as Chromium's helper is: a C main
+// The GPU, Plugin, Alerts and plain helper, as a Chromium browser's helper is: a C main
 // that enters the sandbox, loads the framework and hands the process to it.
 // It links libSystem alone and exports nothing of its own, no Objective-C, no
 // C++ runtime, no CEF wrapper: everything a utility, GPU or notification

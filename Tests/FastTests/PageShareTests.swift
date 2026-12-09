@@ -40,7 +40,9 @@ struct PageShareTests {
         let id = UUID().uuidString, token = "native-request"
         defer { Share.shared.end(id, tellPage: false); view.stopLoading() }
         _ = try await target.run("""
-        MediaDevices.prototype[Symbol.for('yab.share')] = {
+        // A string-loaded document has no mediaDevices; the page side lives on it.
+        if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {}, configurable: true });
+        navigator.mediaDevices[Symbol.for('yab.share')] = {
           end: function (id, token) { window.shareEnded = id + ':' + token; return true; }
         };
         true

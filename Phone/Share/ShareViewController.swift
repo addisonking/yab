@@ -106,7 +106,8 @@ final class ShareViewController: UIViewController {
 
     /// Opens Yab. A share extension has no sanctioned way to open its app
     /// (NSExtensionContext.open is for widgets and says no here), so it asks
-    /// its own UIApplication through the responder chain. When neither works the link still
+    /// its own UIApplication through the responder chain, as a Chromium browser's and
+    /// Firefox's share extensions do. When neither works the link still
     /// waits in the queue, and the card says Yab opens it next time.
     private func openYab(_ url: URL, completion: @escaping (Bool) -> Void) {
         let selector = NSSelectorFromString("openURL:options:completionHandler:")

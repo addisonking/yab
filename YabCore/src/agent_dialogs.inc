@@ -47,7 +47,7 @@ static void CancelNativeDialogs(const std::string& tab) { WithdrawDialogs(tab); 
 static bool OpenNativeDialog(Tab* tab, NSString* origin, NSString* kind,
                              NSString* message, NSString* text,
                              CefRefPtr<CefJSDialogCallback> callback, bool& suppress) {
-  // One dialog per tab, as Chromium's JavaScriptDialogManager; no count across tabs.
+  // One dialog per tab, as a Chromium browser's JavaScriptDialogManager; no count across tabs.
   if (!tab || tab->closing) {
     suppress = true; return false;
   }

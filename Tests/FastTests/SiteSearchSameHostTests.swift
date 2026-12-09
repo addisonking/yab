@@ -4,7 +4,7 @@ import Testing
 
 /// Feedback #2027 (register R2580): several searches of your own on one
 /// host. Internal tools often live under one host on different paths, so a
-/// search is known by its own identity, not by its host, as Chromium keeps one
+/// search is known by its own identity, not by its host, as a Chromium browser keeps one
 /// TemplateURL per keyword on the same host.
 @MainActor @Suite(.serialized)
 struct SiteSearchSameHostTests {

@@ -71,7 +71,7 @@ def package(out, result):
         assert ('com.apple.security.cs.allow-jit' in sign) == wants_jit
         assert 'disable-library-validation' not in sign
         log = run([str(helper / 'Contents/MacOS' / info['CFBundleExecutable'])], capture=True).stdout
-        assert 'started inside bundle; CEF 156 loaded' in log
+        assert 'started inside bundle; CEF 158 loaded' in log
         print(log, end='', flush=True)
         result['helpers'].append({'name': helper.stem, 'id': info['CFBundleIdentifier'], 'signature': sign, 'log': log})
     assert len(result['helpers']) == 5

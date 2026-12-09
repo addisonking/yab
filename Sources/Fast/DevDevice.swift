@@ -8,8 +8,8 @@ import WebKit
 // turn. The page is given the device's width to lay itself out in, and
 // drawn smaller when the room is smaller, by WebKit's view scale: the page
 // sees 393 points across however large it is drawn. A phone or an Android
-// tells the site so in its user agent from the next load, as Chromium's does;
-// Responsive keeps the page's own. Its edges pull, as Chromium's Responsive
+// tells the site so in its user agent from the next load, as a Chromium browser's does;
+// Responsive keeps the page's own. Its edges pull, as a Chromium browser's Responsive
 // does, and pulled, any device becomes Responsive at the new size.
 
 /// A device the page is shown as.
@@ -104,7 +104,7 @@ struct DeviceMode: Equatable {
     static let android = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
 
     /// Chrome's list, the ones people test on. An iPad tells sites it is a
-    /// Mac, as an iPad's own browser does.
+    /// Mac, as the system browser on it does.
     static let presets: [Preset] = [
         Preset(name: "iPhone SE", width: 375, height: 667, userAgent: iPhone),
         Preset(name: "iPhone 16", width: 393, height: 852, userAgent: iPhone),
@@ -136,7 +136,7 @@ enum DeviceHandle: CaseIterable {
     /// How the height follows the hand down: once, the top staying put.
     var down: CGFloat { self == .right || self == .left ? 0 : 1 }
 
-    /// Seen only under the hand, as Chromium's left ones.
+    /// Seen only under the hand, as a Chromium browser's left ones.
     var shy: Bool { self == .left || self == .bottomLeft }
 
     /// Where it stands round a device drawn in `frame`, in its room's points.
@@ -167,7 +167,7 @@ extension Browser {
     /// The device button: the page as a device, or itself again.
     func toggleDevice() {
         guard let tab = active else { return }
-        // On again as the device it was last, as Chromium's toolbar comes back.
+        // On again as the device it was last, as a Chromium browser's toolbar comes back.
         tab.setDevice(tab.device == nil ? DevMemory.device ?? DeviceMode(name: DeviceMode.responsive, width: 400, height: 800) : nil)
     }
 }
@@ -315,7 +315,7 @@ struct DeviceBar: View {
         })
     }
 
-    /// A size typed: the device becomes Responsive at it, as in Chromium.
+    /// A size typed: the device becomes Responsive at it, as in a Chromium browser.
     private func change(width: CGFloat? = nil, height: CGFloat? = nil) {
         var next = device
         next.name = DeviceMode.responsive
@@ -357,7 +357,7 @@ struct DeviceHandles: View {
 
 /// One handle: Chrome's grip, two bars along the edge or two across the
 /// corner, a plate under the hand, the Mac's resize pointer. ⇧ held pulls
-/// it a tenth as far as the hand, for the exact point, as in Chromium.
+/// it a tenth as far as the hand, for the exact point, as in a Chromium browser.
 private struct DeviceGrip: View {
     @ObservedObject var tab: Tab
     let handle: DeviceHandle

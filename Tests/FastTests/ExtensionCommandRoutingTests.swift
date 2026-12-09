@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 import WebKit
+import YabCoreClient
 @testable import Fast
 
 @MainActor
@@ -26,7 +27,7 @@ struct ExtensionCommandRoutingTests {
     @MainActor
     private final class Fixture {
         let space = UUID()
-        let id = "shortcut" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let id: String
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("extension-commands-\(UUID())")
         let browser: Browser
         let owner: Extensions
@@ -35,7 +36,10 @@ struct ExtensionCommandRoutingTests {
         let savedSystem: [String: String]
         let savedTaken: String
 
-        init() throws {
+        /// `chromeID`: a Chrome identity, as a folder install that Chromium also runs has.
+        init(chromeID: Bool = false) throws {
+            id = chromeID ? String((0..<32).map { _ in "abcdefghijklmnop".randomElement()! })
+                : "shortcut" + UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
             try #require(Store.testing)
             _ = NSApplication.shared
             savedShortcuts = Store.settings.object(forKey: "shortcuts")
@@ -240,6 +244,47 @@ struct ExtensionCommandRoutingTests {
         #expect(!fixture.owner.take(event))
         #expect(fixture.owner.commandGroups().first?.commands.first { $0.command == "save_page" }?.keys == key)
         Keymap.shared.take(system: [:])
+        #expect(fixture.owner.take(event))
+        try await fixture.expect("command:save_page")
+    }
+
+    /// A folder install runs in Chromium and, once a WebKit page was built,
+    /// in WebKit beside it. Its key over a Chromium tab is Chrome's: the
+    /// WebKit copy, holding a key of its own, took it and its onCommand got
+    /// a tab with no page it can reach, so executeScript and
+    /// tabs.sendMessage failed (#1276).
+    @Test func aChromiumTabsKeyIsLeftToItsChromiumCopy() async throws {
+        let fixture = try Fixture(chromeID: true)
+        defer { fixture.close() }
+        _ = try await fixture.load()
+        let key = Hotkey("y", [.control, .option, .command])
+        try fixture.assign(key, command: "save_page")
+        let event = try fixture.event("y", code: 16, flags: key.flags)
+
+        let factory = PageEngineFactory(kinds: [.chromium]) { tab, _ in ChromiumPage(tab: tab) }
+        let profile = "keys-" + UUID().uuidString.prefix(8).lowercased()
+        let tab = Tab(engine: .chromium, factory: factory)
+        fixture.browser.prepare(tab)
+        let page = try #require(tab.prepareChromiumPageForAdoption(profile: profile))
+        defer {
+            page.retire(call: false, pictureInPicture: false)
+            try? FileManager.default.removeItem(at: Store.file("ChromiumImports").appendingPathComponent(profile + ".json"))
+        }
+        func listed(_ state: String) throws {
+            page.extensions.listedForTest([try ChromiumExtensions.Item(.object([
+                "id": .string(fixture.id), "name": .string("Command routing fixture"), "state": .string(state),
+            ]))])
+        }
+        fixture.browser.lay(fixture.browser.tabs + [tab])
+        fixture.browser.activeID = tab.id
+        try #require(fixture.owner.front?.active === tab)
+
+        try listed("ENABLED")
+        #expect(ChromiumExtensionCommands.native(for: tab) === page.extensions)
+        #expect(!fixture.owner.take(event))
+        // One Chrome couldn't load is listed as arriving and runs in WebKit
+        // alone: its key stays the WebKit copy's, as before.
+        try listed(ChromiumExtensions.Item.arriving)
         #expect(fixture.owner.take(event))
         try await fixture.expect("command:save_page")
     }

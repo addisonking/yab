@@ -18,9 +18,25 @@ import Testing
         }
         """)
         try evaluate(context, ShareScript.page)
-        try evaluate(context, "var api = MediaDevices.prototype[Symbol.for('yab.share')];")
+        try evaluate(context, "var api = navigator.mediaDevices[Symbol.for('yab.share')];")
         #expect(try boolean(context, "!!api"))
         return context
+    }
+
+    // Register 760: Castle, YNAB's fraud check, tests MediaDevices.prototype's
+    // built-ins for being the engine's own and turns a tampered browser's
+    // requests away. Yab's getDisplayMedia is the document's instance's, a
+    // method like the engine's; the prototype is left as the engine made it.
+    @Test func prototypeKeepsTheEnginesGetDisplayMedia() throws {
+        let context = try page()
+        #expect(try boolean(context, "MediaDevices.prototype.getDisplayMedia === engineGetDisplayMedia"))
+        #expect(try boolean(context, "Object.getOwnPropertySymbols(MediaDevices.prototype).length === 0"))
+        #expect(try boolean(context, "Object.prototype.hasOwnProperty.call(navigator.mediaDevices, 'getDisplayMedia')"))
+        #expect(try boolean(context, "navigator.mediaDevices.getDisplayMedia !== engineGetDisplayMedia"))
+        #expect(try boolean(context, "Object.keys(navigator.mediaDevices).length === 0"))
+        #expect(try boolean(context, "!('prototype' in navigator.mediaDevices.getDisplayMedia)"))
+        #expect(try boolean(context, "navigator.mediaDevices.getDisplayMedia.length === 0"))
+        #expect(try boolean(context, "(function () { try { new navigator.mediaDevices.getDisplayMedia(); return false; } catch (e) { return e instanceof TypeError; } })()"))
     }
 
     @discardableResult private func evaluate(_ context: JSContext, _ script: String) throws -> JSValue {
@@ -363,7 +379,7 @@ import Testing
         #expect(try number(context, "resolutions") == 1)
         #expect(try number(context, "rejections") == 0)
         #expect(try word(context, "ownTrack.label") == "Shared tab")
-        // A still tab keeps its size (request 1030).
+        // A still tab keeps its size, as the system browser's and Chrome's tab tracks do (request 1030).
         #expect(try word(context, "ownTrack.contentHint") == "detail")
         #expect(try boolean(context, "ownTrack.getSettings().displaySurface === 'browser' && ownTrack.getSettings().logicalSurface === true && ownTrack.getSettings().cursor === 'always'"))
         #expect(try number(context, "ownTrack.getSettings().width") == 1200)
@@ -657,6 +673,7 @@ import Testing
       if (nativeMode === 'throw') throw new DOMException('Native denied', 'NotAllowedError');
       return new Promise(function (resolve, reject) { nativeResolve = resolve; nativeReject = reject; });
     };
+    var engineGetDisplayMedia = MediaDevices.prototype.getDisplayMedia;
     var navigator = { mediaDevices: new MediaDevices(), userActivation: { isActive: true } };
     var requestConstraints = { video: { displaySurface: 'monitor' }, audio: true, systemAudio: 'include' };
     var requestToken = null, settled = 'pending', resolutions = 0, rejections = 0, result = null, rejection = null;

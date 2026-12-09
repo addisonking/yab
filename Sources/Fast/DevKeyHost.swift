@@ -43,7 +43,7 @@ private final class DevKeyHostingView<Content: View>: NSHostingView<Content>, De
 enum DevKeyClaim {
     @MainActor static var last = ""
     /// The last press in a panel, in the window's points: in Elements'
-    /// tree, the keys are the tree's (DevKeys), as Chromium's focused tree.
+    /// tree, the keys are the tree's (DevKeys), as a Chromium browser's focused tree.
     @MainActor static var pressAt: CGPoint?
     /// The panels' hosts, for the bench to find the one shown.
     @MainActor static let hosts = NSHashTable<NSView>.weakObjects()

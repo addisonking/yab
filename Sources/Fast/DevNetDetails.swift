@@ -3,7 +3,7 @@ import CoreText
 import SwiftUI
 import WebKit
 
-// A request's details, as Chromium's Network shows the row picked: its tabs
+// A request's details, as a Chromium browser's Network shows the row picked: its tabs
 // over what it sent and got, with yab's Copy for Agent and Ask in Chat at
 // the end of the row of tabs (DevNet.swift).
 
@@ -102,7 +102,7 @@ struct NetDetails: View {
 
 // MARK: - parts
 
-/// A section with its heading, closed with a click, as Chromium's.
+/// A section with its heading, closed with a click, as a Chromium browser's.
 struct NetSection<Content: View, Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
@@ -175,8 +175,8 @@ struct NetPairs: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
         .font(.system(size: 11.5))
-        .padding(.leading, 24) // design: under its section's title, as Chromium's
-        .padding(.trailing, 10) // design: under its section's title, as Chromium's
+        .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
+        .padding(.trailing, 10) // design: under its section's title, as a Chromium browser's
     }
 }
 
@@ -190,8 +190,8 @@ struct NetRaw: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(8)
             .background(Palette.ink.opacity(0.04), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
-            .padding(.leading, 24) // design: under its section's title, as Chromium's
-            .padding(.trailing, 10) // design: under its section's title, as Chromium's
+            .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
+            .padding(.trailing, 10) // design: under its section's title, as a Chromium browser's
     }
 }
 
@@ -335,8 +335,8 @@ struct NetHeadersTab: View {
             }
         }
         .font(.system(size: 11.5))
-        .padding(.leading, 24) // design: under its section's title, as Chromium's
-        .padding(.trailing, 10) // design: under its section's title, as Chromium's
+        .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
+        .padding(.trailing, 10) // design: under its section's title, as a Chromium browser's
         .onAppear { if edits.isEmpty { edits = row.responseHeaders.map { EditedHeader(name: $0.name, value: $0.value) } } }
     }
 
@@ -412,7 +412,7 @@ struct NetPayloadTab: View {
 
 // MARK: - Preview and Response
 
-/// What Preview draws for a body, as Chromium picks it: a picture, a font's
+/// What Preview draws for a body, as a Chromium browser picks it: a picture, a font's
 /// letters, JSON's tree, the page drawn, or the words.
 enum NetPreviewKind: String {
     case image, font, json, html, binary, text
@@ -484,7 +484,7 @@ struct NetPreviewTab: View {
                 if let json {
                     ThreadScrollView {
                         VStack(alignment: .leading, spacing: 1) {
-                            // What guards the reply, or the JSONP call round it, as Chromium shows it.
+                            // What guards the reply, or the JSONP call round it, as a Chromium browser shows it.
                             if !json.prefix.isEmpty { Text(json.prefix).foregroundStyle(Palette.muted).padding(.leading, 12) }
                             NetJSONTree(value: json.value)
                             if !json.suffix.isEmpty { Text(json.suffix).foregroundStyle(Palette.muted).padding(.leading, 12) }
@@ -587,13 +587,13 @@ struct NetFormatted: Equatable {
     let text: String
 }
 
-/// Text as code: selectable, in a fixed-width face, colored as Chromium
+/// Text as code: selectable, in a fixed-width face, colored as a Chromium browser
 /// colors JSON, scripts, styles and markup; past a few hundred kilobytes
 /// plain, as the colors would cost more than they show.
 struct NetCode: NSViewRepresentable {
     let text: String
     let mime: String
-    /// Each line's number down the side, as Chromium's Response has them.
+    /// Each line's number down the side, as a Chromium browser's Response has them.
     var lines = false
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -638,7 +638,7 @@ struct NetCode: NSViewRepresentable {
 }
 
 /// The numbers down the side of code, each at its line's first row, quiet,
-/// as Chromium's gutter. Where each line starts is read once with the words.
+/// as a Chromium browser's gutter. Where each line starts is read once with the words.
 final class NetLineRuler: NSRulerView {
     private weak var view: NSTextView?
     private var starts: [Int] = [0]
@@ -699,7 +699,7 @@ final class NetLineRuler: NSRulerView {
     }
 }
 
-/// HTML as Chromium previews it: drawn, with no scripts and nothing loaded.
+/// HTML as a Chromium browser previews it: drawn, with no scripts and nothing loaded.
 struct NetHTMLPreview: NSViewRepresentable {
     let html: String
 
@@ -734,7 +734,7 @@ extension CTFont {
 }
 
 enum NetHex {
-    /// Bytes as Chromium's binary view: offset, sixteen bytes, their text.
+    /// Bytes as a Chromium browser's binary view: offset, sixteen bytes, their text.
     static func dump(_ data: Data, limit: Int = 65536) -> String {
         var lines: [String] = []
         let bytes = [UInt8](data.prefix(limit))
@@ -753,7 +753,7 @@ enum NetHex {
 
 // MARK: - JSON, in its own order
 
-/// JSON as it was written, its keys in their order, as Chromium's preview
+/// JSON as it was written, its keys in their order, as a Chromium browser's preview
 /// keeps them (JSONSerialization would sort them as it pleased).
 indirect enum NetJSON: Equatable, Sendable {
     case object([(String, NetJSON)])
@@ -778,7 +778,7 @@ indirect enum NetJSON: Equatable, Sendable {
     /// read past by Chrome's preview as by the page's own code.
     static let guards = [")]}',", ")]}'", "while(1);", "while (1);", "for(;;);", "for (;;);", "{}&&"]
 
-    /// A reply as Chromium's preview reads it: plain JSON, or JSON after a
+    /// A reply as a Chromium browser's preview reads it: plain JSON, or JSON after a
     /// guard or inside a JSONP call, the words round it kept to be shown.
     static func reply(_ text: String) -> NetJSONReply? {
         var body = Substring(text)
@@ -904,7 +904,7 @@ indirect enum NetJSON: Equatable, Sendable {
         }
     }
 
-    /// One line's preview of an object or array, as Chromium writes it.
+    /// One line's preview of an object or array, as a Chromium browser writes it.
     var preview: String {
         switch self {
         case .object(let pairs):
@@ -945,7 +945,7 @@ indirect enum NetJSON: Equatable, Sendable {
     }
 }
 
-/// JSON as Chromium's preview draws it: a tree, its keys purple, strings
+/// JSON as a Chromium browser's preview draws it: a tree, its keys purple, strings
 /// red, numbers blue, the first level open.
 struct NetJSONTree: View {
     let value: NetJSON
@@ -1030,7 +1030,7 @@ enum NetPretty {
     /// Larger than this, formatted off the main thread.
     static let inline = 200_000
 
-    /// Response's words with `{ }` on, as Chromium shows them: JSON always
+    /// Response's words with `{ }` on, as a Chromium browser shows them: JSON always
     /// laid out, its every character kept as written; styles and scripts
     /// when they are minified (a line past 500 characters, Chrome's test).
     /// Nil where there is nothing to lay out.
@@ -1072,7 +1072,7 @@ enum NetPretty {
         return done
     }
 
-    /// JSON laid out two spaces a level, as Chromium's formatter does: only
+    /// JSON laid out two spaces a level, as a Chromium browser's formatter does: only
     /// the space between tokens changes, a string, a number and a guard
     /// stay as they were written; `{}` and `[]` stay closed.
     static func json(_ text: String) -> String {
@@ -1260,7 +1260,7 @@ struct NetInitiatorTab: View {
                             }
                         }
                         .font(DevMono.font(11.5))
-                        .padding(.leading, 24) // design: under its section's title, as Chromium's
+                        .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
                     }
                 }
                 NetSection(title: "Request initiator chain") {
@@ -1275,7 +1275,7 @@ struct NetInitiatorTab: View {
                         }
                     }
                     .font(DevMono.font(11.5))
-                    .padding(.leading, 24) // design: under its section's title, as Chromium's
+                    .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
                 }
                 if r.initiator.kind == .other, r.initiator.stack.isEmpty, row.from == nil {
                     NetNote(words: "This request has no initiator data.")
@@ -1476,7 +1476,7 @@ struct NetCookiesTab: View {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(response.malformed, id: \.self) { Text($0).font(DevMono.font(11)) }
                         }
-                        .padding(.leading, 24) // design: under its section's title, as Chromium's
+                        .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
                     }
                 }
             }
@@ -1512,8 +1512,8 @@ struct NetCookiesTab: View {
             }
         }
         .font(.system(size: 11.5))
-        .padding(.leading, 24) // design: under its section's title, as Chromium's
-        .padding(.trailing, 10) // design: under its section's title, as Chromium's
+        .padding(.leading, 24) // design: under its section's title, as a Chromium browser's
+        .padding(.trailing, 10) // design: under its section's title, as a Chromium browser's
     }
 }
 

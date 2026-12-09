@@ -78,7 +78,7 @@ struct StampSinceTests {
         let now = Date()
         let since = years.map { Self.calendar.date(byAdding: .year, value: -$0, to: now)! }
         let scale = width / StampArt.size.width
-        return StampArt(number: "42", name: "Maya", note: Self.note, signed: "Sam",
+        return StampArt(number: "42", name: "Maya", note: Self.note, signed: "Serena",
                         lamp: lamp ? CGPoint(x: 230, y: 170) : CGPoint(x: 70, y: 40), through: lamp ? 1 : 0,
                         since: since, anniversaries: MemberStamp.anniversaries(since: since, now: now))
             .scaleEffect(scale)
@@ -87,7 +87,7 @@ struct StampSinceTests {
 
     private func back(_ width: CGFloat) -> some View {
         let scale = width / StampArt.size.width
-        return StampBack(note: Self.note, signed: "Sam", since: Date())
+        return StampBack(note: Self.note, signed: "Serena", since: Date())
             .scaleEffect(scale)
             .frame(width: width, height: StampArt.size.height * scale)
     }

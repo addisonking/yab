@@ -115,8 +115,8 @@ extension StateCatalog {
                               from: "Gmail · From Now")
         s.add("asked", "", card.label, text: "Do It", at: 0)
         s.add("message", text: "On it: reading the three threads and checking each in Stripe.", at: 2, to: 3)
-        s.add("tool", "ask", "I wrote one mail to support@example.com with all three. Send it?", state: "running", at: 30)
-        s.add("message", "question", text: "I wrote one mail to support@example.com with all three. Send it?", at: 30, to: 30)
+        s.add("tool", "ask", "I wrote one mail to support@2labs.dev with all three. Send it?", state: "running", at: 30)
+        s.add("message", "question", text: "I wrote one mail to support@2labs.dev with all three. Send it?", at: 30, to: 30)
         return s.chat()
     }
 

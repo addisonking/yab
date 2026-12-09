@@ -1,4 +1,4 @@
-// A page's pointer lock, as Chromium has it (R2472, feedback #1921).
+// A page's pointer lock, as a Chromium browser has it (R2472, feedback #1921).
 //
 // Chrome reads a locked pointer's moves in RenderWidgetHostViewCocoa: the
 // NSEvent's deltaX/deltaY (or, for unadjustedMovement, the CGEvent's
@@ -30,7 +30,7 @@ static Tab* PointerLockTab(NSView* view) {
 // The view's own route for a mouse event: BaseView passes each of these to
 // -mouseEvent:. -shouldIgnoreMouseEvent: says no to a move in a window that
 // isn't key, and this producer window never is; for an event Yab hands it
-// while the page holds the pointer it answers as Chromium's key window would.
+// while the page holds the pointer it answers as a Chromium browser's key window would.
 static void PointerLockDeliver(NSView* view, NSEvent* event) {
   SEL action = nullptr;
   switch (event.type) {

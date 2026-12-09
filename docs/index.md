@@ -11,7 +11,6 @@ short-lived for it:
 - [docs/sidebar-corners.md](sidebar-corners.md): every corner in the column and the rule behind it, with a live prototype of the column to check builds against.
 - [docs/column-door.md](column-door.md): the column's header row, its sidebar door (Arc's mark) that puts the column away, and where the row folds into "⋯" as the column narrows.
 - [docs/sidebar-smoothness.md](sidebar-smoothness.md): why the page lags and snaps when ⌘S slides the sidebar (feedback #162), the evidence, and the plan to fix it.
-- [docs/field-everywhere.md](field-everywhere.md): plan for the field from any app: ⌥⌘T opens ⌘T's field as a floating panel over any app, with Clipboard History and Emoji pasting into the app in front; how Raycast, Spotlight and open-source launchers do it.
 - [docs/field-like-arc.md](field-like-arc.md): plan for an Arc-like field: Settings › Search "Empty Field Shows" (Sections or Open Tabs), Arc's timing, ⌘K actions as a page named at the bottom left; Arc measured frame by frame.
 - [docs/sync.md](sync.md): Sync between your Macs, end-to-end encrypted: the key, what syncs, how records merge, protocol v1 and the Cloudflare server in `sync-server/`.
 - [docs/extensions-sign-ins.md](extensions-sign-ins.md): extensions per sign-in, as Arc keeps them per profile: a space with sign-ins of its own has its own list, storage and controller; the split on upgrade.

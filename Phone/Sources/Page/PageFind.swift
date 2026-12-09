@@ -3,7 +3,7 @@ import UIKit
 
 /// Find on Page is iOS's own find bar (UIFindInteraction on the web view):
 /// × on the left, the field with its options, the count, ↑ ↓, every match
-/// marked and the page brought to the current one.
+/// marked and the page brought to the current one, as in the system browser and Arc.
 /// While it is up the plate, Back and + step aside; when it goes they come
 /// back. From the page menu's tile, ⌘F (App/BrowserKeys), and the field's "On This Page" row.
 extension AppModel {

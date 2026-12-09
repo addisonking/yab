@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-// Network in the card, laid out as Chromium's panel (DevNet.swift): its
+// Network in the card, laid out as a Chromium browser's panel (DevNet.swift): its
 // toolbar, the filter row, the overview, the table with a request's
 // details beside it, Search at the side, Network conditions and Request
 // conditions in the drawer under it, and the status bar.
@@ -64,7 +64,7 @@ final class NetPanel: ObservableObject {
     /// The overrides on addresses, as yab made them: content, headers, both.
     @Published var overridden: [String: String] = [:]
     @Published var manageColumns = false
-    /// Where the splits were dragged, as Chromium keeps them, apart for the
+    /// Where the splits were dragged, as a Chromium browser keeps them, apart for the
     /// card under the page and beside it: Search's width ("search.bottom"),
     /// the list's beside a request ("list.beside"), the drawer's height.
     /// None for the card's own.
@@ -415,7 +415,7 @@ enum NetChain {
 
 // MARK: - the toolbar
 
-/// A split's line, dragged as Chromium's: the hairline between two parts and
+/// A split's line, dragged as a Chromium browser's: the hairline between two parts and
 /// a few points either side of it to take hold of. Horizontal moves a line
 /// standing up (Search's width, the list's), vertical one lying down (the
 /// drawer's height, grown by dragging up: `sign` -1).
@@ -484,7 +484,7 @@ struct NetToolbar: View {
                     .fill(log.recording ? DevLook.red : Color.clear)
                     .overlay(Circle().strokeBorder(log.recording ? Color.clear : Palette.muted, lineWidth: 1.5))
                     .frame(width: 10, height: 10)
-                    // Recording, a ring of its red round it, as Chromium's.
+                    // Recording, a ring of its red round it, as a Chromium browser's.
                     .background(Circle().fill(DevLook.red.opacity(log.recording ? 0.14 : 0)).frame(width: 16, height: 16))
             }
             .buttonStyle(.yab(.quiet, .small, tint: Palette.ink, icon: .square))
@@ -1175,7 +1175,7 @@ extension Browser {
         announce(condition == "block" ? "Blocked from the next request" : "Throttled to \(NetThrottle.named(condition)?.name ?? "3G") from the next request", mark: "arrow.clockwise")
     }
 
-    /// Clear browser cache or cookies, as Chromium's: the profile's, after a
+    /// Clear browser cache or cookies, as a Chromium browser's: the profile's, after a
     /// yes for cookies, which sign you out of every site.
     func netClearBrowser(cookies: Bool) {
         guard let tab = toolsFront else { return }

@@ -11,7 +11,7 @@
 // view left Yab holding a document that was gone: after one navigation to
 // another site, assistive clients found no page in the tab (R2594: Neru, a
 // keyboard-hint app, drew no hint on it).
-// This element answers with the tab's view of the moment, as Chromium's own
+// This element answers with the tab's view of the moment, as a Chromium browser's own
 // window reaches its web contents (views::WebView::GetNativeViewAccessible
 // asks for the current view each time).
 static NSView* AccessibilityPageView(Tab& tab) {

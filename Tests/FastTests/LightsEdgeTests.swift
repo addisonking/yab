@@ -183,7 +183,7 @@ struct LightsEdgeTests {
         #expect(!keeps(reach + 1, 300, full: true))
     }
 
-    // A tester's report (2026-10-13): a display arranged to the left of the
+    // Erik's report (2026-10-13): a display arranged to the left of the
     // Mac's, the window flush with the Mac's left edge. Going over to that
     // display went out past the edge, which brought the column out, and
     // kept it out while the pointer was over there.

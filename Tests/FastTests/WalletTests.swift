@@ -87,10 +87,10 @@ struct WalletTests {
     /// box; in a street's, nothing of its own.
     @Test func aRowInANameOrEmailBoxSaysThat() {
         var home = place("690 Long Bridge St, Apt 1210")
-        home.name = "Sam Rivera"
+        home.name = "Serena Kirkwood"
         home.email = "s@example.com"
-        #expect(home.listOwn("name") == "Sam Rivera")
-        #expect(home.listOwn("given") == "Sam" && home.listOwn("family") == "Rivera")
+        #expect(home.listOwn("name") == "Serena Kirkwood")
+        #expect(home.listOwn("given") == "Serena" && home.listOwn("family") == "Kirkwood")
         #expect(home.listOwn("email") == "s@example.com")
         #expect(home.listOwn("line1") == nil && home.listOwn("") == nil)
         home.email = ""

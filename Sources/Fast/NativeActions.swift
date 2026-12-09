@@ -19,7 +19,7 @@ struct NativeSetting {
         let keys = ["theme": "look", "sidebar": "sidebar", "tab-icons": "tabs.glyph", "density": Density.key, "address-bar": "addressbar",
                     "full-url": "addressbar.full-url", "peek-address": "peek.address", "bookmarks-bar": "bookmarks.bar", "window": "backdrop",
                     "page-zoom": "pages.zoom", "warn-quit": "quit.warn", "sleep": "tabs.sleep",
-                    "pins-every-space": SharedPins.key, "peek": "peek", "site-learn": "scopes.learn", "site-recent": "scopes.recent", "ask-where": "downloads.ask", "upload-finder": "uploads.finder",
+                    "pins-every-space": SharedPins.key, "pin-recent-hover": PinList.recentHoverKey, "peek": "peek", "site-learn": "scopes.learn", "site-recent": "scopes.recent", "ask-where": "downloads.ask", "upload-finder": "uploads.finder",
                     "small-links": LinkWindow.key, "mail-motion": "mail.motion", "player": "player.shown", "agents-ask-opens": "agents.askOpens", "agents-cleanup": AgentTabsAfter.key,
                     "float-leave": "float.leave", "link-folders": "tabs.linkFolders", "folder-emoji": "tabs.folderEmoji", "opt-shift-folders": "tabs.optShiftFolders", "meeting-folders": "tabs.meetingFolders", "today-every-window": KeptEverywhere.todayKey, "float-away": "float.away", "dev-offer": "dev.offer", "dev-side": "dev.side", "search-engine": Engine.key, "tidy": "tabs.tidy",
                     "live-folders": LiveFolderFeature.key, "float-snap": Floater.snapToEdgesKey,
@@ -86,6 +86,7 @@ struct NativeSetting {
     /// Mail's and Sync's settings, the field's, the icon's and the
     /// snippets', each written the way its row in Settings writes it.
     static var kept: [Self] { [
+        flag("link-routes-manual", "Use manual rule priority", key: LinkRoutes.manualKey, default: false) { LinkRoutes.shared.manualPriority = $0 },
         flag("suggestions", "Suggestions under the field", key: "hints.noticing", default: true) { Hints.shared.suggesting = $0 },
         flag("site-search-space", "Space after a site's alias starts its search, as Tab does (Chrome's Space or Tab; off is Tab alone)",
              key: Scopes.spaceKey, default: true),
@@ -229,6 +230,7 @@ struct NativeSetting {
         boolean("sidebar", "Tabs in a sidebar", \.sidebar),
         choice("sidebar-side", "Sidebar side", \.sideFlank, values: ["left", "right"]),
         boolean("pins-every-space", "Pins in every space", \.pinsEverySpace),
+        boolean("pin-recent-hover", "Show recent pages on pin hover", \.pinRecentHover),
         choice("tab-icons", "Tab icons", \.glyph, values: Glyph.allCases.map(\.rawValue)),
         choice("density", "Density", \.density, values: Density.allCases.map(\.rawValue)),
         boolean("address-bar", "Address bar", \.addressBar),

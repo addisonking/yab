@@ -1,3 +1,5 @@
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 9de4691..f1e8135 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -53,6 +53,7 @@
@@ -8,7 +10,7 @@
  #define CEF_YAB_NATIVE_PRINT_VERSION 1
  
  class CefBrowserHost;
-@@ -1153,6 +1154,42 @@
+@@ -1185,6 +1186,42 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual bool FinishNativePrint(const CefString& request) = 0;
  
@@ -51,12 +53,15 @@
    ///
    /// Runs the enabled extension's original Chrome action for this externally
    /// hosted, visible and externally focused browser. Call only for an actual
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index f174b65..e759366 100644
 --- a/cef/include/cef_display_handler.h
 +++ b/cef/include/cef_display_handler.h
-@@ -248,6 +248,15 @@
+@@ -247,6 +247,15 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
+   virtual void OnExtensionPopup(CefRefPtr<CefBrowser> browser,
                                  CefRefPtr<CefDictionaryValue> popup) {}
  
-   ///
++  ///
 +  /// Native compositor update for a default-client external page, with the
 +  /// same browser-bound receipt returned by GetExternalPageState. A zero
 +  /// context invalidates the previous surface; clients must drop that host.
@@ -65,13 +70,14 @@
 +  virtual void OnExternalPageFrame(CefRefPtr<CefBrowser> browser,
 +                                   CefRefPtr<CefDictionaryValue> state) {}
 +
-+  ///
+   ///
    /// Called after chrome.tabs.create made |browser|. |info| has active, index
    /// (-1 for the default position), openerBrowserId (0 for none) and
-   /// extensionId, as requested by the extension.
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 1cf9a62..783cb36 100644
 --- a/cef/libcef/browser/browser_host_base.cc
 +++ b/cef/libcef/browser/browser_host_base.cc
-@@ -1091,6 +1091,51 @@
+@@ -1101,6 +1101,51 @@ bool CefBrowserHostBase::FinishNativePrint(const CefString& request) {
  #endif
  }
  
@@ -123,9 +129,11 @@
  bool CefBrowserHostBase::OpenExtensionAction(const CefString& extension_id,
                                               const CefRect& anchor) {
    CEF_REQUIRE_UIT_RETURN(false);
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 1a5b701..d1d6209 100644
 --- a/cef/libcef/browser/browser_host_base.h
 +++ b/cef/libcef/browser/browser_host_base.h
-@@ -286,6 +286,11 @@
+@@ -291,6 +291,11 @@ class CefBrowserHostBase : public CefBrowserHost,
    bool RestoreDiscardedPage() override;
    bool SetPageFrozen(bool frozen) override;
    bool FinishNativePrint(const CefString& request) override;
@@ -137,9 +145,11 @@
    bool OpenExtensionAction(const CefString& extension_id,
                             const CefRect& anchor) override;
    bool ControlExtensionPopup(const CefString& token, const CefRect& anchor,
+diff --git a/cef/libcef/browser/chrome/chrome_browser_delegate.cc b/cef/libcef/browser/chrome/chrome_browser_delegate.cc
+index d1a4f47..c9cd28c 100644
 --- a/cef/libcef/browser/chrome/chrome_browser_delegate.cc
 +++ b/cef/libcef/browser/chrome/chrome_browser_delegate.cc
-@@ -561,13 +561,10 @@
+@@ -564,14 +564,11 @@ CefRefPtr<ChromeBrowserHostImpl> ChromeBrowserDelegate::CreateBrowserHost(
    CefRefPtr<ChromeBrowserHostImpl> browser_host =
        new ChromeBrowserHostImpl(settings, client, std::move(platform_delegate),
                                  browser_info, request_context_impl);
@@ -147,15 +157,18 @@
 +  // before Attach publishes the first LifeSpanHandler notification.
 +  if (!opener) browser_host->SetBrowser(browser);
    browser_host->Attach(web_contents, is_devtools_popup, opener);
--
+ 
 -  // The Chrome browser for a normal popup won't be created until
 -  // AddNewContents().
 -  if (!opener) {
 -    browser_host->SetBrowser(browser);
 -  }
- 
+-
    return browser_host;
  }
+ 
+diff --git a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
+index 959d90d..8428c52 100644
 --- a/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
 +++ b/cef/libcef/browser/chrome/chrome_browser_host_impl.cc
 @@ -3,6 +3,9 @@
@@ -168,7 +181,7 @@
  
  #include "base/logging.h"
  #include "base/notimplemented.h"
-@@ -514,6 +517,13 @@
+@@ -510,6 +513,13 @@ void ChromeBrowserHostImpl::Attach(content::WebContents* web_contents,
                                                       this, is_devtools_popup);
    }
  
@@ -182,9 +195,11 @@
    // 2. Notify the browser's LifeSpanHandler. This must always be the first
    // notification for the browser.
    {
+diff --git a/cef/libcef/browser/views/external_host_mac.h b/cef/libcef/browser/views/external_host_mac.h
+index e6ce4ca..2822011 100644
 --- a/cef/libcef/browser/views/external_host_mac.h
 +++ b/cef/libcef/browser/views/external_host_mac.h
-@@ -12,6 +12,12 @@
+@@ -12,6 +12,12 @@ void Attach(views::Widget* widget, CefBrowserHostBase* browser);
  bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index);
  // Installs Chrome's extension popup and tab-creation hooks (idempotent).
  void InstallExtensionHooks();
@@ -197,6 +212,8 @@
  bool OpenAction(CefBrowserHostBase* browser, const std::string& extension_id,
                  const CefRect& anchor);
  bool ControlPopup(CefBrowserHostBase* browser, const std::string& token,
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index 2797887..f4a0f8e 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -29,6 +29,11 @@
@@ -211,11 +228,10 @@
  #include "content/public/browser/browser_context.h"
  #include "chrome/browser/extensions/extension_action_runner.h"
  #include "chrome/browser/extensions/extension_view_host.h"
-@@ -527,6 +532,233 @@
-   handler->OnExtensionTabCreated(browser.get(), value);
+@@ -543,6 +548,233 @@ void TabCreated(content::WebContents* contents, content::WebContents* opener,
  }
  }  // namespace
-+
+ 
 +
 +bool BindNativeTabModel(content::WebContents* contents,
 +                        content::WebContents* owner,
@@ -442,9 +458,12 @@
 +  auto* select = contents ? ExternalSelect::FromWebContents(contents) : nullptr;
 +  return page && page->Owns() && select && select->Reply(token, index);
 +}
- 
++
  bool BindNativeTabModel(content::WebContents* contents,
                          content::WebContents* owner,
+                         content::WebContents* opener, bool active, int index) {
+diff --git a/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc b/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
+index f10f985..6ece83f 100644
 --- a/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
 +++ b/chrome/browser/ui/browser_window/internal/create_browser_window_non_android.cc
 @@ -3,6 +3,7 @@
@@ -455,9 +474,9 @@
  #include "base/functional/callback.h"
  #include "base/location.h"
  #include "base/task/single_thread_task_runner.h"
-@@ -142,6 +143,16 @@
-   CHECK_EQ(BrowserWindowInterface::CreationStatus::kOk,
-            GetBrowserWindowCreationStatusForProfile(*create_params.profile));
+@@ -145,6 +146,16 @@ BrowserWindowInterface* CreateBrowserWindow(
+   CHECK(!create_params.is_pip() ||
+         create_params.type == BrowserWindowInterface::TYPE_FLOATING);
  
 +#if BUILDFLAG(ENABLE_CEF) && BUILDFLAG(IS_MAC)
 +  if (!create_params.cef_params &&
@@ -472,6 +491,8 @@
    return Browser::Create(std::move(create_params));
  }
  
+diff --git a/chrome/browser/ui/views/frame/browser_window_factory.cc b/chrome/browser/ui/views/frame/browser_window_factory.cc
+index ad579aa..75b2abf 100644
 --- a/chrome/browser/ui/views/frame/browser_window_factory.cc
 +++ b/chrome/browser/ui/views/frame/browser_window_factory.cc
 @@ -5,6 +5,10 @@
@@ -485,7 +506,7 @@
  #include "chrome/browser/ui/browser_window_deleter.h"
  #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
  #include "chrome/browser/ui/views/frame/browser_native_widget_factory.h"
-@@ -59,6 +63,16 @@
+@@ -59,6 +63,16 @@ BrowserWindow::CreateBrowserWindow(BrowserWindowInterface* browser,
      view->browser_widget()->SetTabDragKind(TabDragKind::kAllTabs);
    }
    view->browser_widget()->InitBrowserWidget();

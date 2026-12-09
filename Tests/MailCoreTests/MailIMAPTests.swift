@@ -225,8 +225,8 @@ import Testing
         let noMX: @Sendable (String) async -> [String] = { _ in [] }
         let noSRV: @Sendable (String) async -> [(host: String, port: Int)] = { _ in [] }
         // Known: no web, no DNS.
-        if case .imap(let setup, let known) = await MailFinding.find("Casey@Zoho.com", fetch: none, mx: noMX, srv: noSRV) {
-            #expect(setup.imapHost == "imap.zoho.com" && setup.address == "casey@zoho.com" && known?.id == "zoho")
+        if case .imap(let setup, let known) = await MailFinding.find("Chandra@Zoho.com", fetch: none, mx: noMX, srv: noSRV) {
+            #expect(setup.imapHost == "imap.zoho.com" && setup.address == "chandra@zoho.com" && known?.id == "zoho")
         } else { Issue.record("zoho not known") }
         #expect(await MailFinding.find("a@gmail.com", fetch: none, mx: noMX, srv: noSRV) == .imap(MailKnownProviders.by(id: "gmail")!.setup(for: "a@gmail.com"), MailKnownProviders.by(id: "gmail")))
         #expect(await MailFinding.find("a@hotmail.com", fetch: none, mx: noMX, srv: noSRV) == .microsoft)

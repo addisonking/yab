@@ -1,11 +1,11 @@
-The opening is adapted from an earlier onboarding by the same author:
+The opening is adapted from the earlier app in the neighbouring `Pulso` checkout:
 
 - `mac/App/Resources/OnboardingShaders/Waves.metal`: Ray/Flow radiance and bloom.
 - `mac/App/Interface/Onboarding/IntroPlayback.swift`: the original pacing keys.
 - `mac/App/Resources/OnboardingSounds/arrival-02.m4a`: unchanged Warm analog.
 
 The palette is derived from the Mac's `NSColor.controlAccentColor` in linear
-RGB. The browser replaces the original's collected logo: collection is disabled
+RGB. The browser replaces the earlier app's collected logo: collection is disabled
 and the carrier contains emitted light only, without a window-coloured
 proxy. The approved handoff runs from audio time 5.36 to 5.66: the ready
 native window fades in as the light fades out with the same 300 ms curve.

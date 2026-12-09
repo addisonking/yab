@@ -48,20 +48,33 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The commit to compare with. A push's `before` can be missing from the
+      # clone (a force push, or all zeros for a new branch); then the parent
+      # of HEAD stands in, and with no parent either the checks are skipped,
+      # so a release sync's push never turns main red over a base it lacks.
       - name: Base commit
         id: base
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
-            echo "ref=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+            base="${{ github.event.pull_request.base.sha }}"
           else
-            echo "ref=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+            base="${{ github.event.before }}"
           fi
+          if ! git rev-parse --verify --quiet "$base^{commit}" > /dev/null; then
+            echo "base $base is not in this clone; comparing with HEAD~1"
+            base="$(git rev-parse --verify --quiet 'HEAD~1^{commit}' || true)"
+          fi
+          echo "ref=$base" >> "$GITHUB_OUTPUT"
+      - name: Suite selector regression tests
+        run: python3 .github/tests/test_tests_for.py
       # Every changed Swift file parses (scripts/swift-parse-check, as the
       # pre-commit hook does for staged files).
       - name: Swift parse check
+        if: steps.base.outputs.ref != ''
         run: scripts/swift-parse-check --base "${{ steps.base.outputs.ref }}"
       # Lines the branch adds in Sources/ keep to the design system.
       - name: Design check
+        if: steps.base.outputs.ref != ''
         run: ./design-check --base "${{ steps.base.outputs.ref }}"
 
   build:
@@ -109,24 +122,38 @@ jobs:
       # The mail engine first: it builds without the app and fails fast.
       - name: MailCore tests
         run: swift test --filter MailCoreTests
-      # The suites that cover what the branch changed (scripts/runs/tests_for.py
-      # picks them by file name). The whole suite does not finish on a clean
-      # Mac yet (see the full-suite job below), so it is not a required check.
+      # Select committed changes using the public helper shipped by the export.
+      # Selector errors must not masquerade as successful empty coverage.
       - name: Suites for the changed files
-        shell: bash -o pipefail {0}
+        shell: bash -e -o pipefail {0}
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
             base="${{ github.event.pull_request.base.sha }}"
           else
             base="${{ github.event.before }}"
           fi
-          filter="$(python3 scripts/runs/tests_for.py --since "$base" 2>/dev/null)"
-          echo "suites: ${filter:-none}"
-          if [ -z "$filter" ] || [ "$filter" = all ]; then
-            echo "Nothing narrower than the whole suite matched; the full-suite job covers it."
+          selector=scripts/runs/tests_for.py
+          # The private checkout holds the same public helper in its overlay.
+          if [ -f scripts/open-source/overlay/scripts/runs/tests_for.py ]; then
+            selector=scripts/open-source/overlay/scripts/runs/tests_for.py
+          fi
+          filter="$(python3 "$selector" --root "$PWD" --since "$base")"
+          echo "suites: $filter"
+          if [ "$filter" = none ]; then
+            echo "No Swift inputs changed; no focused Swift tests are required."
+            exit 0
+          fi
+          if [ -z "$filter" ]; then
+            echo "::error::The suite selector returned an empty filter."
+            exit 1
+          fi
+          if [ "$filter" = all ]; then
+            echo "::warning::No focused suite mapping; this step supplies no targeted proof. The advisory full suite runs only on main, not pull requests."
             exit 0
           fi
           swift test --filter "$filter" 2>&1 | tee swift-test.log
+          # Nonempty is only a minimum; retain the log for actual per-suite review.
+          python3 "$selector" --verify-log swift-test.log
       - name: Keep the log
         if: always()
         uses: actions/upload-artifact@v4

@@ -61,7 +61,7 @@ enum Density: String, CaseIterable, Identifiable {
     var plateBelow: CGFloat { 8 }
     /// A tab across the top: the lit ground of a row of the column, 34 as
     /// Arc's (a comfortable row's 36 less its point of air each side), a
-    /// compact row's 28 (alpha report, 2026-10-28).
+    /// compact row's 28 (alpha report, Wilford, 2026-10-28).
     var tab: CGFloat { self == .compact ? 28 : 34 }
     /// The air over and under a tab's 16 of content across the top.
     var tabPad: CGFloat { (tab - 16) / 2 }
@@ -71,7 +71,7 @@ enum Density: String, CaseIterable, Identifiable {
 /// agent's face, the speaker, the way home, the site's door, the book, and
 /// the cross drawn on it: one system for a row of the column and a tab
 /// across the top alike, where only the ground's height tells them apart
-/// (alpha report, 2026-10-13). A sixth of the ground's height in
+/// (alpha report, Wilford, 2026-10-13). A sixth of the ground's height in
 /// from it all round, in whole points (36: 6, 28: 4), so it is the ground
 /// less twice that (Arc's 24 in its 36; 20 in a 28); its corner the
 /// ground's (Density.radius) less the inset, concentric with it; the cross
@@ -157,7 +157,8 @@ enum BookmarkBarMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// What each bookmark in the row shows: its icon and name; its icon alone, so many more fit; or a folder its name
+/// What each bookmark in the row shows: its icon and name, as a Chromium browser and
+/// Safari draw them; its icon alone, so many more fit; or a folder its name
 /// and a site its icon, so a folder, which has no icon of its own to tell
 /// it by, can still be told apart (feedback #106).
 enum BookmarkStyle: String, CaseIterable, Identifiable {
@@ -881,6 +882,18 @@ final class Preferences: ObservableObject, Relaying {
         willSet { relay.send(\.linkPreviews, newValue) }
         didSet { store.set(linkPreviews, forKey: LinkCard.key) }
     }
+    /// A site's recent pages on its pin. Off until explicitly enabled,
+    /// independently of live pin content and ordinary tab/link previews.
+    var pinRecentHover: Bool {
+        willSet { relay.send(\.pinRecentHover, newValue) }
+        didSet {
+            guard pinRecentHover != oldValue else { return }
+            store.set(pinRecentHover, forKey: PinList.recentHoverKey)
+            for browser in BrowserWindows.shared.browsers where browser.prefs !== self && browser.prefs.pinRecentHover != pinRecentHover {
+                browser.prefs.pinRecentHover = pinRecentHover
+            }
+        }
+    }
     /// Sets of tabs in the one window (Spaces.swift). Off unless turned on.
     var usesSpaces: Bool {
         willSet { relay.send(\.usesSpaces, newValue) }
@@ -1051,6 +1064,7 @@ final class Preferences: ObservableObject, Relaying {
         smallKey = LinkWindow.keyWanted(in: store)
         peeks = store.object(forKey: "peek") as? Bool ?? true
         linkPreviews = store.object(forKey: LinkCard.key) as? Bool ?? true
+        pinRecentHover = store.object(forKey: PinList.recentHoverKey) as? Bool ?? false
         usesSpaces = Spaces.on(settings: store, kept: Store.file("spaces.json"))
         usesLiveFolders = LiveFolderFeature.initial(in: store, folder: Store.file("empty-folders.json").deletingLastPathComponent())
         usesMail = MailExperiment.enabled(in: store)
@@ -1161,7 +1175,7 @@ final class Preferences: ObservableObject, Relaying {
         // picked in a welcome that no longer asks, so it is left unread.
         glyph = store.string(forKey: "tabs.glyph").flatMap(Glyph.init) ?? .icons
         density = Density.saved
-        // Off unless turned on: memory running
+        // Off unless turned on, as a Chromium browser's Memory Saver is: memory running
         // out puts tabs down whatever this says (Sleep.swift).
         sleepsTabs = store.object(forKey: "tabs.sleep") as? Bool ?? false
         instantLinks = store.object(forKey: "field.instant") as? Bool ?? true
@@ -1221,7 +1235,7 @@ final class Preferences: ObservableObject, Relaying {
     /// WebKit's text checker takes its orders from the app's standard
     /// defaults, the real ones, not the test suite, because it is WebKit
     /// reading them and not us. Autocorrect and text replacements follow
-    /// Keyboard › Text Input: autocorrect only while macOS
+    /// Keyboard › Text Input, as in the system browser: autocorrect only while macOS
     /// has "Correct spelling automatically" on, and never when any of its
     /// switches says off (register 407); Text Replacements while macOS
     /// has them on (feedback 339). Both are written down rather than left

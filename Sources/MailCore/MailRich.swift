@@ -697,7 +697,7 @@ public enum MailRich {
         "ldquo": "\u{201C}", "rdquo": "\u{201D}", "bdquo": "\u{201E}", "laquo": "\u{00AB}", "raquo": "\u{00BB}", "bull": "\u{2022}",
         "middot": "\u{00B7}", "copy": "\u{00A9}", "reg": "\u{00AE}", "trade": "\u{2122}", "euro": "\u{20AC}", "pound": "\u{00A3}",
         "yen": "\u{00A5}", "cent": "\u{00A2}", "deg": "\u{00B0}", "times": "\u{00D7}", "divide": "\u{00F7}", "plusmn": "\u{00B1}",
-        "para": "\u{00B6}", "sect": "\u{00A7}", "iexcl": "\u{00A1}", "iquest": "\u{00BF}", "shy": "", "zwnj": "", "zwj": "",
+        "para": "\u{00B6}", "sect": "\u{00A7}", "iexcl": "\u{00A1}", "iquest": "\u{00BF}", "shy": "", "zwnj": "\u{200C}", "zwj": "\u{200D}",
         "larr": "\u{2190}", "rarr": "\u{2192}", "uarr": "\u{2191}", "darr": "\u{2193}", "hearts": "\u{2665}", "check": "\u{2713}",
     ]
 }

@@ -101,8 +101,8 @@ enum AppStartup {
     static func icons(for browser: Browser) {
         // An icon that arrives is put on every tab showing that site, not only
         // the one that happened to ask for it; not on one wearing the icon
-        // its own page named (another Notion page's, a count): each
-        // tab keeps its page's.
+        // its own page named (another Notion page's, a count), as a Chromium browser's
+        // tabs each keep their page's.
         Favicons.shared.arrived = { [weak browser] host, image in
             // On a link in an answer that asked for it.
             AnswerLinks.shared.arrived(host)

@@ -2,7 +2,7 @@ import Network
 import UIKit
 import XCTest
 
-/// A picture pinched larger on a page grows, even where the
+/// A picture pinched larger on a page grows, as in the system browser, even where the
 /// page says user-scalable=no (Google Images' viewer does), and stays as
 /// bright as it was (row 963).
 final class ImageZoomTests: XCTestCase {

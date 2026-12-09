@@ -3,7 +3,7 @@ import UserNotifications
 import YabCoreClient
 
 // A Chromium page's notifications, and its service workers'. Chromium's own
-// macOS service runs as it does upstream, with Yab where macOS would be
+// macOS service runs as in a Chromium browser, with Yab where macOS would be
 // (YabCore/src/site_notice_center.mm): it hands over each one as it would
 // post it, and hears back what the person did, so `notificationclick`,
 // `onclose`, a tag's replacing and `getNotifications()` stay Chromium's. The
@@ -16,7 +16,7 @@ import YabCoreClient
 // Chromium has already checked that before it hands one over. It is said
 // under the extension's name and icon, wears only its own buttons, and a
 // click goes to the extension alone (onClicked, onButtonClicked, onClosed),
-// as Chromium's does: no site's tab comes forward, none opens.
+// as a Chromium browser's does: no site's tab comes forward, none opens.
 extension SiteNotices {
     /// What Chromium needs to know which notification the person answered.
     struct Chromium: Equatable {
@@ -148,7 +148,7 @@ extension SiteNotices {
         }
     }
 
-    /// An extension's: allowed as Chromium allows it, by the `notifications`
+    /// An extension's: allowed as a Chromium browser allows it, by the `notifications`
     /// it was installed with (Chromium hands over none without it). Yab
     /// keeps no answer for it and asks nothing.
     private static func showExtension(_ id: String, _ chromium: Chromium, origin: String, fields: [String: JSONValue]) {
@@ -183,7 +183,7 @@ extension SiteNotices {
 
     /// A page's own buttons (`actions`, two at most) beside Turn Off: each
     /// set of words a category of its own, added to what the app has. An
-    /// extension's wears its own buttons alone, as Chromium's does.
+    /// extension's wears its own buttons alone, as a Chromium browser's does.
     static func addButtons(_ note: Note, to content: UNMutableNotificationContent) async {
         guard let buttons = note.chromium?.buttons, !buttons.isEmpty, AgentNotices.possible, !Store.testing else { return }
         let fromExtension = note.chromium?.extensionID != nil
@@ -212,7 +212,7 @@ extension SiteNotices {
             if let id { standing[id] = nil }
             tell(chromium, action: "close", index: 0)
         case _ where chromium.extensionID != nil:
-            // Yab comes forward; what opens is
+            // Yab comes forward, as a Chromium browser does for its own; what opens is
             // the extension's to say.
             let index = (0...1).first { action == buttonAction($0) }
             bringForward()

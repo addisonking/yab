@@ -101,7 +101,7 @@ extension ExtensionRulesTests {
         #expect(out["ids"] as? [Int] == [5], "\(out)")
     }
 
-    /// With the shim, as the extension API specifies: no error, every rule read back as made,
+    /// With the shim, as in a Chromium browser: no error, every rule read back as made,
     /// the good ones in WebKit, the redirect to a file of its bytes, the
     /// header rule standing in, and a header WebKit knows kept.
     @Test func chromesRulesAreTakenAsChromeTakesThem() async throws {
@@ -121,7 +121,7 @@ extension ExtensionRulesTests {
           step('read');
           out.real = await globalThis.__yabRealRules('updateDynamicRules');
           step('real');
-          // Taken out again, as the extension API specifies.
+          // Taken out again, as a Chromium browser would.
           out.remove = await tryIt(() => d.updateDynamicRules({removeRuleIds: [11, 36]}));
           await settle();
           out.idsAfter = (await d.getDynamicRules()).map((r) => r.id).sort((a, b) => a - b);

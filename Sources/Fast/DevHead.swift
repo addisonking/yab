@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Developer Tools card's head, laid out as Chromium's DevTools row so a
+/// The Developer Tools card's head, laid out as a Chromium browser's DevTools row so a
 /// hand that knows Chrome finds each thing where it reaches for it: the
 /// picker and the device first, then Elements, Console, Sources, Network,
 /// Performance, Memory, Application, Security; Audit, Recorder, Graphics
@@ -8,7 +8,7 @@ import SwiftUI
 /// the counts, the chat, Settings, the menu and away.
 ///
 /// As wide as the card and no wider: with less room the tabs go under More
-/// from the end, as Chromium's go under »; at the narrowest the chat and
+/// from the end, as a Chromium browser's go under »; at the narrowest the chat and
 /// Settings go into the menu too, the rule before them with them, so
 /// Console still has its place on a card 460 wide. One row,
 /// each button measured once (DevRowLayout), where offering SwiftUI every
@@ -73,11 +73,11 @@ struct DevHead: View {
                 .benchSpot("dev close")
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        // 30 tall, as Chromium's row and Network's toolbar under it: the
+        // 30 tall, as a Chromium browser's row and Network's toolbar under it: the
         // buttons' 24 and 3 above and below, where 8 made a 40-point head.
         // The ends as far in as the top, so the first and last plates sit
         // in the card's corners as they sit under its edge.
-        .padding(3) // design: 24-point buttons in a 30-point row, as Chromium's and Network's toolbar, 3 from every edge
+        .padding(3) // design: 24-point buttons in a 30-point row, as a Chromium browser's and Network's toolbar, 3 from every edge
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -92,7 +92,7 @@ struct DevHead: View {
     }
 
     private func tabButton(_ item: DevItem) -> some View {
-        // Network warns, as Chromium's tab does, while something holds the
+        // Network warns, as a Chromium browser's tab does, while something holds the
         // network back: throttling, or a rule that blocks or slows.
         let warns = item == .tab(.network) && net.warns
         return Button { browser.pickDevPane(item.pane) } label: {

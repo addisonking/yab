@@ -177,7 +177,7 @@ enum IslandGlass {
     static let melt: CGFloat = 5
 
     static func container() -> NSView {
-        if #available(macOS 26.0, *) {
+        if LiquidGlass.native, #available(macOS 26.0, *) {
             let box = NSGlassEffectContainerView()
             // Near enough to melt: a bud leaving the island keeps a neck
             // until it is this far off.
@@ -194,7 +194,7 @@ enum IslandGlass {
     }
 
     static func drop() -> NSView {
-        if #available(macOS 26.0, *) {
+        if LiquidGlass.native, #available(macOS 26.0, *) {
             let glass = IslandDrop()
             glass.style = .regular
             return glass
@@ -1131,7 +1131,7 @@ final class BandView: NSView {
         label()
     }
 
-    /// The old face slides out the way it went, the new one comes in
+    /// The old face slides out the way things went, the new one comes in
     /// from the other side, its cover from its bud when it was one.
     private func carousel(way: Int, coverFrom bud: CGRect?, fromSwipe: CGFloat?) {
         still {
@@ -1365,7 +1365,7 @@ final class BandView: NSView {
     private var rising = false
 
     /// Up and done moving: the glass and the ink exactly where they rest,
-    /// on the view's own bottom. In a tester's recording of 0.0.19
+    /// on the view's own bottom. In Ganidhu's recording of 0.0.19
     /// (2026-10-09) the capsule stood about 8 points low, the start of a
     /// rise, on the window's bottom edge with no gap under it, through
     /// every hover; whatever leaves a rise short of its end, every layout

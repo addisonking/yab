@@ -1,6 +1,6 @@
 // The renderer helper: the one child with a CefApp of Yab's (MediaRenderer,
 // its render process handler), so the one that carries CEF's C++ wrapper.
-// Every other helper is helper_lean.c, as lean as Chromium's.
+// Every other helper is helper_lean.c, as lean as a Chromium browser's.
 #include "include/cef_app.h"
 #include "include/wrapper/cef_library_loader.h"
 #include "media_renderer.h"

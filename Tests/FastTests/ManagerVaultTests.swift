@@ -124,25 +124,25 @@ struct ManagerVaultTests {
     }
 
     @Test func anEmailBoxWithNoLoginOffersYourAddressesAlone() {
-        let mails = ["sam@42nd.dev", "samcloud@mail.example"]
-        let rows = R.build(.init(managers: [.init(provider: PasswordManagers.apple, logins: [])], host: "notes.example", emails: mails))
+        let mails = ["sam@2labs.test", "samcloud@example.test"]
+        let rows = R.build(.init(managers: [.init(provider: PasswordManagers.apple, logins: [])], host: "sketchpad.dev", emails: mails))
         #expect(rows.map(\.title) == mails)
         #expect(rows.allSatisfy { if case .email = $0.kind { $0.detail.isEmpty && $0.pickable } else { false } })
         // Typing narrows them; the one left is ↩.
-        let typed = R.build(.init(host: "notes.example", emails: mails, typed: "samc"))
-        #expect(typed.map(\.title) == ["samcloud@mail.example"] && typed[0].quick)
+        let typed = R.build(.init(host: "sketchpad.dev", emails: mails, typed: "samclou"))
+        #expect(typed.map(\.title) == ["samcloud@example.test"] && typed[0].quick)
         // A login for the site wins: no address rows beside it.
         let login = R.build(.init(yab: [yab("ann.lee@hey.com")], host: "github.com", emails: mails))
         #expect(!login.contains { if case .email = $0.kind { true } else { false } })
         // Never in a password box.
-        #expect(R.build(.init(host: "notes.example", secret: true, emails: mails)).isEmpty)
+        #expect(R.build(.init(host: "sketchpad.dev", secret: true, emails: mails)).isEmpty)
     }
 
     @Test func yourAddressesRankMailThenLoginsThenForms() {
-        let list = ManagerLists.ranked(mail: ["Sam@42nd.dev"], logins: ["a@x.io": 2, "b@y.io": 5, "sam@42nd.dev": 9, "bot": 3],
+        let list = ManagerLists.ranked(mail: ["Sam@2labs.test"], logins: ["a@x.io": 2, "b@y.io": 5, "sam@2labs.test": 9, "bot": 3],
                                        forms: ["c@z.io", ""])
-        #expect(list == ["sam@42nd.dev", "b@y.io", "a@x.io", "c@z.io"])
-        #expect(!ManagerLists.isEmail("sam-bot") && ManagerLists.isEmail("a@b.co"))
+        #expect(list == ["sam@2labs.test", "b@y.io", "a@x.io", "c@z.io"])
+        #expect(!ManagerLists.isEmail("serena-bot") && ManagerLists.isEmail("a@b.co"))
     }
 
     @Test func lockedShowsASpinnerRowAndTheRestStillPick() {
@@ -197,8 +197,8 @@ struct ManagerVaultTests {
         // NordPass's own menu showed no login for the site: no "Fill with".
         let rows = R.build(.init(yabOn: true, managers: [.init(provider: nord, hybrid: true, none: true)], host: "x.com"))
         #expect(rows.first?.detail == "Looked in Yab and NordPass" && !rows.contains { if case .hybrid = $0.kind { return true }; return false })
-        let mixed = R.build(.init(yab: [yab("samrivera")], managers: [.init(provider: nord, hybrid: true, none: true)], host: "x.com"))
-        #expect(mixed.map(\.title) == ["samrivera"] && mixed[0].detail == "Saved in Yab")
+        let mixed = R.build(.init(yab: [yab("serenacloud")], managers: [.init(provider: nord, hybrid: true, none: true)], host: "x.com"))
+        #expect(mixed.map(\.title) == ["serenacloud"] && mixed[0].detail == "Saved in Yab")
     }
 
     /// 1Password's banner over the page is a frame of the same extension as

@@ -4,7 +4,7 @@ import Testing
 import WebKit
 @testable import Fast
 
-/// Addresses read by the Local Network Access rules Chrome ships.
+/// Addresses read the way a Chromium browser's Local Network Access reads them.
 struct LocalNetworkSpaceTests {
     @Test func addressesFallInChromesSpaces() {
         let cases: [(String, LocalNetwork.Space)] = [
@@ -138,7 +138,7 @@ struct LocalNetworkPageTests {
         return false
     }
 
-    // MARK: kept working
+    // MARK: kept working, as in a Chromium browser
 
     @MainActor @Test func typedLocalAddressFollowsItsOwnRedirect() async throws {
         let dev = try LocalNetworkFixture(); defer { dev.stop() }
@@ -230,7 +230,7 @@ struct LocalNetworkPageTests {
     }
 
     /// Feedback #884: a page on app.lvh.me, which resolves here, frames
-    /// and calls its servers on localhost and 127.0.0.1, allowed. The
+    /// and calls its servers on localhost and 127.0.0.1, as in a Chromium browser. The
     /// same page before its name was looked up is a website's, held back.
     @MainActor @Test func aNameResolvingHereReachesThisMac() async throws {
         let site = try LocalNetworkFixture(), dev = try LocalNetworkFixture()

@@ -1,6 +1,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index b012ac0..bc2f82c 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -1113,6 +1113,8 @@
+@@ -1150,6 +1150,8 @@ source_set("libcef_static") {
        "libcef/browser/views/ns_window.h",
        "libcef/browser/views/ns_window.mm",
        "libcef/browser/views/view_util_mac.mm",
@@ -9,6 +11,8 @@
        "libcef/common/util_mac.h",
        "libcef/common/util_mac.mm",
  
+diff --git a/cef/include/views/cef_window.h b/cef/include/views/cef_window.h
+index 06221be..ca61a9e 100644
 --- a/cef/include/views/cef_window.h
 +++ b/cef/include/views/cef_window.h
 @@ -45,6 +45,9 @@
@@ -21,7 +25,7 @@
  class CefBrowserView;
  class CefView;
  
-@@ -71,6 +74,18 @@
+@@ -71,6 +74,18 @@ class CefWindow : public CefPanel {
    /*--cef()--*/
    virtual void Show() = 0;
  
@@ -40,6 +44,9 @@
    ///
    /// Show the Window as a browser modal dialog relative to |browser_view|. A
    /// parent Window must be returned via CefWindowDelegate::GetParentWindow()
+diff --git a/cef/libcef/browser/views/external_host_mac.h b/cef/libcef/browser/views/external_host_mac.h
+new file mode 100644
+index 0000000..23780be
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_host_mac.h
 @@ -0,0 +1,8 @@
@@ -51,6 +58,9 @@
 +bool Enable(views::Widget* widget);
 +}  // namespace cef::external_host
 +#endif
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+new file mode 100644
+index 0000000..8da4e6c
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -0,0 +1,11 @@
@@ -65,9 +75,11 @@
 +  return host && host->EnableExternalHosting();
 +}
 +}  // namespace cef::external_host
+diff --git a/cef/libcef/browser/views/window_impl.cc b/cef/libcef/browser/views/window_impl.cc
+index c2717d8..a29fe1e 100644
 --- a/cef/libcef/browser/views/window_impl.cc
 +++ b/cef/libcef/browser/views/window_impl.cc
-@@ -26,6 +26,10 @@
+@@ -28,6 +28,10 @@
  #include "ui/views/controls/menu/menu_runner.h"
  #include "ui/views/controls/webview/webview.h"
  
@@ -78,7 +90,7 @@
  #if defined(USE_AURA)
  #include "ui/aura/window.h"
  #endif  // defined(USE_AURA)
-@@ -148,6 +152,15 @@
+@@ -148,6 +152,15 @@ CefRefPtr<CefWindowImpl> CefWindowImpl::Create(
    return window;
  }
  
@@ -94,9 +106,11 @@
  void CefWindowImpl::Show() {
    CEF_REQUIRE_VALID_RETURN_VOID();
    if (widget_) {
+diff --git a/cef/libcef/browser/views/window_impl.h b/cef/libcef/browser/views/window_impl.h
+index e017c69..4cf0f78 100644
 --- a/cef/libcef/browser/views/window_impl.h
 +++ b/cef/libcef/browser/views/window_impl.h
-@@ -45,6 +45,7 @@
+@@ -49,6 +49,7 @@ class CefWindowImpl
  
    // CefWindow methods:
    void Show() override;
@@ -104,9 +118,11 @@
    void ShowAsBrowserModalDialog(
        CefRefPtr<CefBrowserView> browser_view) override;
    void Hide() override;
+diff --git a/ui/views/cocoa/native_widget_mac_ns_window_host.h b/ui/views/cocoa/native_widget_mac_ns_window_host.h
+index ae78821..129bde7 100644
 --- a/ui/views/cocoa/native_widget_mac_ns_window_host.h
 +++ b/ui/views/cocoa/native_widget_mac_ns_window_host.h
-@@ -271,7 +271,14 @@
+@@ -273,7 +273,14 @@ class VIEWS_EXPORT NativeWidgetMacNSWindowHost
  
    // A window is physically visible on screen if it is visible and on an active
    // space.
@@ -120,9 +136,9 @@
 +  bool EnableExternalHosting();
 +  bool externally_hosted() const { return externally_hosted_; }
  
-   void SetVisibilityState(remote_cocoa::mojom::WindowVisibilityState new_state);
- 
-@@ -567,6 +574,7 @@
+   // Exposes the timer that debounces becoming occluded, so tests can check
+   // whether a hide is pending and fire it without waiting.
+@@ -576,6 +583,7 @@ class VIEWS_EXPORT NativeWidgetMacNSWindowHost
    gfx::Rect content_bounds_in_screen_;
    std::vector<uint8_t> state_restoration_data_;
    bool is_visible_ = false;
@@ -130,17 +146,19 @@
    // This tracks -[NSWindow isOnActiveSpace].
    bool is_on_active_space_ = false;
    bool target_fullscreen_state_ = false;
-@@ -603,6 +611,7 @@
+@@ -612,6 +620,7 @@ class VIEWS_EXPORT NativeWidgetMacNSWindowHost
        remote_ns_window_host_receiver_{this};
  
    void UpdateCompositorVisibility();
 +  void UpdateVisibilityForEmbedder(bool visible);
    void OnVideoCaptureLockDestroyed();
  
-   // Number of active video capture locks.
+   // Applies a pending occlusion once `occlusion_hide_timer_` fires.
+diff --git a/ui/views/cocoa/native_widget_mac_ns_window_host.mm b/ui/views/cocoa/native_widget_mac_ns_window_host.mm
+index 74bbf49..fb107e7 100644
 --- a/ui/views/cocoa/native_widget_mac_ns_window_host.mm
 +++ b/ui/views/cocoa/native_widget_mac_ns_window_host.mm
-@@ -888,8 +888,27 @@
+@@ -889,8 +889,27 @@ bool NativeWidgetMacNSWindowHost::IsWindowKey() const {
    return is_window_key_;
  }
  
@@ -168,7 +186,7 @@
    // On macOS 14 an application can't generally activate themselves. If we're
    // trying to activate a window in a remote application host, this yield
    // should make sure this works as long as chrome is the currently active
-@@ -1161,6 +1180,14 @@
+@@ -1191,6 +1210,14 @@ void NativeWidgetMacNSWindowHost::UpdateCompositorVisibility() {
  // remote_cocoa::mojom::NativeWidgetNSWindowHost:
  
  void NativeWidgetMacNSWindowHost::OnVisibilityChanged(bool window_visible) {

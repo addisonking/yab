@@ -21,7 +21,7 @@ final class PlateGestures: NSObject, UIGestureRecognizerDelegate {
     private var beganOnPlate = false
     private var beganOnStack = false
     /// Up from the plate: All Tabs takes the finger at once, the page shrinking
-    /// under it; let go as a quick flick, it is the spaces
+    /// under it as the system browser's does; let go as a quick flick, it is the spaces
     /// sidebar instead. With no tab to show, the spaces rise under the finger.
     private enum Lift { case stack, spaces }
     private var lift = Lift.spaces

@@ -40,7 +40,7 @@ enum Swipe {
         return x > y * 1.3 ? .across : .down
     }
 
-    // Pages bounce at their edges, as Mac users expect (row
+    // Pages bounce at their edges, as in the system browser and Chrome on a Mac (row
     // 1095). Until 0.41 a user style sheet set `overscroll-behavior-y: none`
     // on every page's root to stop it; a page that sets its own
     // `overscroll-behavior` still has it its way.

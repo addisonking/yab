@@ -8,8 +8,8 @@ import Testing
 struct PaySheetTests {
     private func sheet() -> PaySheetModel {
         var model = PaySheetModel(site: "amazon.com", item: "Oxford Shirt · Navy · M", amount: "$42.10")
-        model.cards = [.init(id: "v", brand: "Visa", last4: "6411", name: "Sam Rivera"),
-                       .init(id: "m", brand: "Mastercard", last4: "2210", name: "Sam Rivera"),
+        model.cards = [.init(id: "v", brand: "Visa", last4: "6411", name: "Serena Kirkwood"),
+                       .init(id: "m", brand: "Mastercard", last4: "2210", name: "Serena Kirkwood"),
                        .init(id: "a", brand: "American Express", last4: "1005", name: "Acme Labs")]
         model.places = [.init(id: "h", line: "14 Grand St, New York", who: "Home"),
                         .init(id: "o", line: "85 Broad St, New York", who: "Office", mark: "building.2")]
@@ -128,7 +128,7 @@ struct PaySheetTests {
         model.open(.places)
         model.pick(model.places.count)
         #expect(model.pane == .newPlace)
-        model.added(PaySheetModel.Place(id: "n", line: "500 Kent Ave, Brooklyn", who: "Sam Rivera"))
+        model.added(PaySheetModel.Place(id: "n", line: "500 Kent Ave, Brooklyn", who: "Serena Kirkwood"))
         #expect(model.pane == .main)
         #expect(model.place == "n")
         #expect(model.placePicked)

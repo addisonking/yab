@@ -343,7 +343,7 @@ final class ChromiumFullscreen: NSObject, NSWindowDelegate {
     }
 
     /// Native completion callbacks run while AppKit is ending the slide.
-    /// Reconcile the latest target on its next turn, as Chromium does; this
+    /// Reconcile the latest target on its next turn, as a Chromium browser does; this
     /// is a transition completion, never a timed retry of a failed toggle.
     private func afterNativeTransition(entered: Bool) {
         trace("completionQueued")

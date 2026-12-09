@@ -13,7 +13,7 @@ import YabCoreClient
 final class ChromiumColumn: ObservableObject {
     static let shared = ChromiumColumn()
 
-    /// One extension's action on one page, as Chromium has it.
+    /// One extension's action on one page, as a Chromium browser has it.
     struct Native: Equatable {
         var title = ""
         var badge = ""
@@ -173,7 +173,7 @@ final class ChromiumColumn: ObservableObject {
         ChromiumPopupHost.shared.expect(id, page: page, list: list, knownPopup: knownPopup)
         Task { @MainActor in
             // Chrome's own action click on this exact page: a popup, or
-            // onClicked with activeTab granted for this tab, as in Chromium.
+            // onClicked with activeTab granted for this tab, as in a Chromium browser.
             // First, since asking about a side panel builds a page for it.
             // It waits for the page's native tab.
             if await page.openExtensionAction(id) { popupTrace("action taken \(id.prefix(6))"); return }

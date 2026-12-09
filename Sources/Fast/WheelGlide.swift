@@ -156,7 +156,7 @@ struct WheelCurve {
 private func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
 private func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
 
-/// A clicking mouse wheel's notch glides over the page (rows
+/// A clicking mouse wheel's notch glides over the page as in a Chromium browser (rows
 /// 888, 476): WebKit moves the whole notch, 40 points a line, in one frame,
 /// with its scroll animator on or off (evals/m1-scroll). Here a notch is
 /// not handed to WebKit; WheelCurve says where the page should be on each

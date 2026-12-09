@@ -110,7 +110,7 @@ struct Omnibox: View {
     static let mark: CGFloat = 12
     /// The field's own glass, at the head of the field: 20 on screen.
     static let glass: CGFloat = 15
-    /// The card's corners: the window's own curve.
+    /// The card's corners: the window's own curve, as a launcher's window has.
     static let corner: CGFloat = Radius.box
     /// The dark ground, lifted: between the ground and a row under the
     /// pointer, so a row's hover still shows on it.
@@ -130,7 +130,7 @@ struct Omnibox: View {
     private var dim: Bool { look == .dark }
 
     /// The card's edge: a hairline of ink, white on a dark window, black
-    /// on a light one, so a white card
+    /// on a light one, as a launcher's window has round it, so a white card
     /// still has its outline on a white page (row 1091).
     private var ring: Color { dim ? .white.opacity(0.12) : .black.opacity(0.13) }
     private var hairline: CGFloat { 1 / max(displayScale, 1) }
@@ -456,7 +456,7 @@ struct Omnibox: View {
                         .transition(.identity)
                 } else if let offering = query.offering, query.scope == nil, query.place == nil, browser.emojiWords == nil {
                     // Tab searches the site the words begin, said where the
-                    // words are, with its key: the
+                    // words are, as a launcher says Quick AI and its key: the
                     // row stays the place Return goes to.
                     HStack(spacing: 8) {
                         Text("Search \(offering.name)")
@@ -609,7 +609,7 @@ struct Omnibox: View {
         .frame(height: room + fieldTall, alignment: .top)
         .overlay(alignment: .topLeading) {
             // The models to answer again on drop from the model's name under
-            // the answer's title; ⌘K's other
+            // the answer's title, as a launcher's model menu does; ⌘K's other
             // lists rise from the foot's corner.
             if query.answering, query.choosingModel, query.acting != nil {
                 FieldActionsPanel(browser: browser, query: query)
@@ -639,7 +639,8 @@ struct Omnibox: View {
         .animation(nil, value: query.place)
         .clipShape(shape)
         .background {
-            // The card stands off the page, full and compact: a soft wide shadow round it, never under its glass.
+            // The card stands off the page, full and compact, as a launcher's
+            // window: a soft wide shadow round it, never under its glass.
             FieldShadow(shape: shape, dark: dim)
             if #available(macOS 26.0, *), glassy {
                 // Liquid Glass where the Mac draws it, over a material: the
@@ -855,7 +856,7 @@ struct Omnibox: View {
     private func rows(_ offers: [Suggestion]) -> some View {
         VStack(spacing: 0) {
             // The empty field's rows come in parts, each with its heading,
-            // Now, Recent Tabs, Places, or the
+            // as a launcher's root has them: Now, Recent Tabs, Places, or the
             // page's own. Typed-for rows need none.
             // The compact card has no headings: its few rows say what they are.
             let quiet = !compact && (query.typed.isEmpty || browser.untouched != nil || query.place == .mail)
@@ -1028,7 +1029,8 @@ struct Omnibox: View {
                 // Return does there, the words the foot's pill would say.
                 ZStack(alignment: .trailing) {
                     HStack(spacing: Omnibox.gap) {
-                        // A command's own shortcut, chosen or not: the end of the row never trades it for ↩, which the
+                        // A command's own shortcut, chosen or not, as a launcher keeps
+                        // it: the end of the row never trades it for ↩, which the
                         // foot's pill says once for the whole list.
                         if offer.isMenuCommand, !offer.title.isEmpty {
                             caps(offer.title)
@@ -1051,7 +1053,7 @@ struct Omnibox: View {
                                 kind(words)
                             }
                         }
-                        // What kind of row, said at its end.
+                        // What kind of row, said at its end, as a launcher says it.
                         switch offer.kind {
                         case .visited where offer.seen != nil:
                             // A page found in what you read: when you were there.
@@ -1160,7 +1162,7 @@ struct Omnibox: View {
             .padding(.horizontal, Omnibox.gutter - (compact ? Omnibox.compactInset : Omnibox.inset))
             .frame(height: compact ? Omnibox.compactRowHeight : Omnibox.rowHeight)
             // A place you have been can go from the history from its row,
-            // a minus on a plate at its end
+            // as a launcher's lists have it: a minus on a plate at its end
             // while it is chosen, over the row, so choosing it moves
             // nothing (#199). Its tip says Remove above it, with ⇧⌫.
             .overlay(alignment: .trailing) {
@@ -1387,7 +1389,8 @@ final class AddressCell: NSTextFieldCell {
 }
 
 /// What a paste leaves in the address field: no space added beside what
-/// is already there, and the words trimmed (feedback #164a). A word chosen on a page with a double click is
+/// is already there, and the words trimmed as a Chromium browser's address bar trims
+/// them (feedback #164a). A word chosen on a page with a double click is
 /// copied with AppKit's smart paste type, and the window's editor, smart
 /// insert on, put a space between it and the letters before it; a line
 /// copied with its newline came in with it, drawn as a space at the end.
@@ -1484,7 +1487,7 @@ final class AddressEditor: NSTextView {
 
     /// What a copy of `range` of the field's `text` takes when the text is
     /// the address `here` as ⌘L shows it: all of it, the address itself; a
-    /// start of it, that start with its scheme put back, as Chromium copies
+    /// start of it, that start with its scheme put back, as a Chromium browser copies
     /// from its address bar. Nil leaves the words as they are.
     static func copied(_ text: String, _ range: NSRange, here: URL?) -> String? {
         guard let here, range.location == 0, range.length > 0, text == Address.whole(here) else { return nil }

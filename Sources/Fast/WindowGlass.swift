@@ -18,10 +18,7 @@ enum WindowGlassPolicy {
     /// Clear glass, kept readable over a white window behind.
     static let darkVeilOpacity: CGFloat = 0.58
 
-    static var supported: Bool {
-        if #available(macOS 26.0, *) { return true }
-        return false
-    }
+    static var supported: Bool { LiquidGlass.native }
 
     static func resolve(enabled: Bool, dark: Bool, supported: Bool,
                         reduceTransparency: Bool, increaseContrast: Bool) -> WindowGlassStyle {

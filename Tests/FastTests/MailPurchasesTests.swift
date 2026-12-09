@@ -97,7 +97,7 @@ struct MailPurchasesTests {
     @Test func anAppStoreReceiptNamesTheApp() throws {
         let p = try #require(read("Apple <no_reply@email.apple.com>", "Your receipt from Apple.", """
         Receipt
-        Apple Account: sam@icloud.com
+        Apple Account: serena@icloud.com
         Date: Oct 3, 2026
         Order ID: MT8K2LQ9ZP
         App Store
@@ -238,7 +238,7 @@ struct MailPurchasesTests {
 
     @Test func anAmazonOrder() throws {
         let p = try #require(read("Amazon.com <auto-confirm@amazon.com>", "Your Amazon.com order of \"Anker 737 Power Bank\" and 1 more item", """
-        Thanks for your order, Sam!
+        Thanks for your order, Serena!
         Arriving Friday
         Order #112-4433221-5566778
         Order Total: $89.98

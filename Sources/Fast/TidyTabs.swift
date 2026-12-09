@@ -5,8 +5,9 @@ import FoundationModels
 #endif
 
 // Tidy, beside Clear on the line under the kept tabs (feedback #313), as
-// Arc Max's Tidy Tabs, available at five loose Today tabs (chosen Oct 23).
-// Arc 1.170's reference (a recording of Arc's Tidy, 2026-10-20) shows a broom and "Tidy" left of Clear, as faint, with the tip
+// Arc Max's Tidy Tabs, available at five loose Today tabs by the owner's
+// Oct 23 choice. Arc 1.170's reference (farm library "Arc Tidy recording 4/5",
+// 2026-10-20) shows a broom and "Tidy" left of Clear, as faint, with the tip
 // "Organize Today Tabs". Pressed, both
 // words go and the line turns to a small travelling wave while the model
 // thinks (3.2 s there); then Today is sorted under named groups ("Travel
@@ -22,7 +23,7 @@ import FoundationModels
 // numbers out.
 
 extension Browser {
-    /// How many of today's loose tabs show Tidy: five, chosen
+    /// How many of today's loose tabs show Tidy: five, chosen by the owner
     /// on Oct 23, independently of Arc's unverified boundary.
     nonisolated static let tidyTabsFrom = 5
 

@@ -275,7 +275,7 @@ extension ChromiumExtensions {
     /// folder); Chrome doesn't check a store install's files in this build
     /// (content verification is a Google Chrome build's). Off and on is no
     /// install: Chrome tells it nothing (no runtime.onInstalled), and the
-    /// tabs it opens after are its own, as in Chromium.
+    /// tabs it opens after are its own, as in a Chromium browser.
     ///
     /// Never under a page of its own. Chrome doesn't reload an extension it
     /// has just installed, and closes the tabs of one it unloads; this reload
@@ -333,7 +333,7 @@ extension ChromiumExtensions {
                         NSLog("Chromium extensions: %@ stays unpacked: the store has %@, Chrome %@", id, version, row.version)
                         continue
                     }
-                    // As Chromium judges an update: against what the copy it runs
+                    // As a Chromium browser judges an update: against what the copy it runs
                     // has (approved when it came), and what the list approved.
                     let running = row.path.flatMap { try? ChromiumExtensionPackages.manifest(in: URL(fileURLWithPath: $0)) }
                         .map(ChromiumExtensionGrants.required(in:)) ?? []
@@ -391,7 +391,7 @@ extension ChromiumExtensions {
     }
 
     /// Chrome's updater put in a version that asks for more and turned it
-    /// off until that is allowed, as Chromium does (where Chromium would show its
+    /// off until that is allowed, as a Chromium browser does (where Chrome would show its
     /// "needs new permissions" card). What the list approved already turns
     /// it on again at once, with the gesture Chrome wants and its re-enable
     /// question answered yes; anything beyond is asked about once, after the

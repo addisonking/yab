@@ -6,7 +6,7 @@ import Testing
 /// R2600: Docs, Sheets and Slides share docs.google.com, and the icon kept
 /// for the host was the one every page of it wore before it loaded: a
 /// slideshow's sleeping tab, its pin and its row under the field wore the
-/// Docs icon. Each page now keeps what it wore, as Chromium's history keeps a
+/// Docs icon. Each page now keeps what it wore, as a Chromium browser's history keeps a
 /// favicon per page URL, and the host's is for pages never seen.
 @MainActor
 @Suite(.serialized)

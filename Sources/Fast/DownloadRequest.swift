@@ -44,6 +44,25 @@ enum DownloadRequest {
         return shortened + suffix
     }
 
+    /// Endings macOS has no web type for, by the types they are served as.
+    /// An Illustrator file goes out as PostScript (Apache's and nginx's
+    /// mime.types) or as the PDF it also is.
+    nonisolated static let servedAs: [String: Set<String>] = ["ai": ["ps", "pdf"]]
+
+    /// The file's own name when macOS only added its type's ending to it.
+    /// The Mac names a file by its address and its type, and for an ending
+    /// it knows no type of adds the type's: "logo.ai" came in as
+    /// "logo.ai.ps" and opened in Preview, not Illustrator. Chrome keeps
+    /// "logo.ai". A name the server gave stays as it is.
+    nonisolated static func suggested(_ name: String, for response: URLResponse) -> String {
+        if let given = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition"),
+           given.lowercased().contains("filename") { return name }
+        guard let leaf = response.url?.lastPathComponent, name.hasPrefix(leaf + "."),
+              let own = servedAs[(leaf as NSString).pathExtension.lowercased()],
+              own.contains(String(name.dropFirst(leaf.count + 1)).lowercased()) else { return name }
+        return leaf
+    }
+
     /// Follow the image's effective policy; the modern default sends only
     /// the origin across sites and nothing on an HTTPS to HTTP downgrade.
     nonisolated static func referrer(from source: URL?, to target: URL, policy: String = "") -> String? {

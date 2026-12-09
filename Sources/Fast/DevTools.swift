@@ -92,7 +92,7 @@ extension DevPane {
 }
 
 /// What the developer tools were when they went away, kept for the next
-/// time they come out and the next launch, as Chromium keeps them (#383):
+/// time they come out and the next launch, as a Chromium browser keeps them (#383):
 /// the pane, the window they were undocked into and where it stood, device
 /// mode and the device. Where they dock and their size are kept with the
 /// rest of the card (Prefs.devSide, DevSize).
@@ -476,7 +476,7 @@ extension Browser {
     var devComing: Bool { !devOpen && devMoving && listened != nil }
 
     /// ⌥⌘I, `</>` and View › Developer Tools: the card, or away. It opens
-    /// where it was last, on any page, as Chromium's do (#383): the pane, the
+    /// where it was last, on any page, as a Chromium browser's do (#383): the pane, the
     /// side or its own window, the size, device mode (DevMemory). It used
     /// to open a site on Elements whenever Yab's own lists were empty, and
     /// a local page with errors on Errors, so Network never came back.
@@ -487,7 +487,7 @@ extension Browser {
     }
 
     /// The card out, on `pane`. WebKit's inspector connects with it, for
-    /// the tab in front only: as in Chromium, Network records while the card
+    /// the tab in front only: as in a Chromium browser, Network records while the card
     /// is out, whatever pane it shows (DevNet.swift). It is a web content
     /// process of its own for the page, some 140 MB, closed with the card.
     /// As it connects it hands over what the page said before the card
@@ -611,7 +611,7 @@ extension Browser {
         }
     }
 
-    /// The card away, WebKit's inspector closed with it; as in Chromium, the
+    /// The card away, WebKit's inspector closed with it; as in a Chromium browser, the
     /// page is itself again and a recording stops.
     func closeDevTools() {
         // Also one asked for and not out yet: ⌥⌘I twice in a row.
@@ -860,7 +860,7 @@ extension Browser {
         inspectorDock.clear()
     }
 
-    /// The card is the tab's, as Chromium's DevTools are: another tab in
+    /// The card is the tab's, as a Chromium browser's DevTools are: another tab in
     /// front puts it away, the tab left keeping the pane it showed (and
     /// its device mode, a recording); back in front, the card comes out
     /// again on that pane, at the size it had. A tab closed takes its card

@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-// Developer Tools are the tab's, as Chromium's are: another tab in front puts
+// Developer Tools are the tab's, as a Chromium browser's are: another tab in front puts
 // the card away and back with the tab (Browser.devFollows). WebKit keeps one
 // page's inspector at a time here (140 MB each), so the one left is closed
 // and comes up anew on the way back. Everything the person had in it is
@@ -14,7 +14,7 @@ import Foundation
 // kept by number is found again by place: a node by the child indexes from
 // the document down, a script by its address, a request by its method and
 // address. A tab whose page changed while it was away (devDocument moved)
-// starts fresh, as Chromium's does on a new page.
+// starts fresh, as a Chromium browser's does on a new page.
 
 /// What a tab's inspector held when another tab in front put it away.
 struct DevReturn {

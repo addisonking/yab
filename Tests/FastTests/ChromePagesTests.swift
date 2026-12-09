@@ -70,6 +70,8 @@ struct ChromePagesTests {
             #expect(ChromePages.typed(url.absoluteString) == nil)
         }
         #expect(ChromePages.needsChromium(URL(string: "CHROME://version/")))
+        // A page's source is Chromium's own page too (View Page Source).
+        #expect(ChromePages.needsChromium(URL(string: "view-source:https://example.org/a?b=1")))
         for text in ["chrome://extensions/", "chrome://settings/privacy", "chrome://newtab/", "https://version/", "chrome-extension://abc/options.html"] {
             #expect(!ChromePages.needsChromium(URL(string: text)))
         }

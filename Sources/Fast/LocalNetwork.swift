@@ -19,7 +19,7 @@ import WebKit
 //   A plain http page, or a letter in Mail, is never asked about. Nor is an
 //   https page's plain http request: WebKit refuses that as mixed content
 //   before and after, where Chrome lets local addresses through.
-// - Extensions' own pages carry none of this.
+// - Extensions' own pages carry none of this, as in a Chromium browser.
 //
 // What Chrome reads off the connection, the address a name resolved to,
 // WebKit doesn't show. A request's address is read as written: a name that

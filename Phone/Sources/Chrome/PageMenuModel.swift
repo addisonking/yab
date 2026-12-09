@@ -4,7 +4,7 @@ import os
 
 /// The page menu's own state: it grows out of the plate (≡), its address
 /// row is the plate itself moved up; Site Settings and the certificate are
-/// the same sheet with another body (one surface, contents
+/// the same sheet with another body (a wallet app's one surface, contents
 /// replaced). `surfaces.menu == .plate` mounts it; `shown` is where it is
 /// going, so closing keeps it mounted until the row has landed on the plate.
 @MainActor
@@ -233,7 +233,7 @@ extension AppModel {
         dropPageMenu { ReaderCardModel.shared.open() }
     }
 
-    /// Holding ≡: Reader at once, without the menu; a page
+    /// Holding ≡: Reader at once, without the menu, as the system browser does; a page
     /// without an article answers with a soft no.
     func holdPageLines() {
         guard let tab = browser.tab else { return }
@@ -392,7 +392,7 @@ extension AppModel {
         Task { @MainActor [weak self] in await self?.pages.clearData(tab.id, host: host) }
     }
 
-    /// Yab Settings ›: the app's own settings, not the site's.
+    /// Yab Settings ›: the app's own, as Arc's App Settings.
     func pageMenuYabSettings() {
         unmountPageMenu()
         Motion.sheetGrow.run { surfaces.openSettings() }

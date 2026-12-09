@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import QuartzCore
 import Testing
 import WebKit
@@ -8,10 +9,11 @@ import WebKit
 @MainActor
 struct PeekHandoffTests {
     @Test func keepingTransfersThePageWhileItsPictureIsStillGrowing() async throws {
-        let browser = Browser(windowID: UUID())
+        let id = UUID(), browser = Browser(windowID: id)
         let content = NSView(frame: NSRect(x: 0, y: 0, width: 700, height: 500))
         let window = NSWindow(contentRect: NSRect(x: -30000, y: 0, width: 700, height: 500),
                               styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
         window.contentView = content
         // Layer-backed now, as the app's are: its window's content is
         // SwiftUI's hosting view, and its stage is made so by WebStage
@@ -28,19 +30,33 @@ struct PeekHandoffTests {
         let peek = PeekView()
         peek.frame = content.bounds
         peek.browser = browser
+        browser.peekView = peek
         content.addSubview(peek)
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        let tab = Tab(bench: true, configuration: configuration)
+        let tab = Tab(bench: true, configuration: configuration, factory: .webKitOnly)
+        defer {
+            browser.peeking = nil
+            browser.peekView = nil
+            browser.letGo()
+            window.close()
+            try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
+        }
+        browser.prepare(tab)
+        browser.outside.append(tab)
+        browser.peeking = tab
         browser.stages = [tab.id, nil]
         peek.present(tab, shy: false, instant: true)
-        tab.page.navigate(html: "<body style='background:#2468ad'><h1>Peek</h1></body>",
-                               base: URL(string: "https://peek.test/"))
-        var loaded = false
-        for _ in 0..<200 {
-            loaded = (try? await tab.page.run("document.querySelector('h1')?.textContent")) as? String == "Peek"
-            if loaded, !tab.page.isLoading { break }
-            try await Task.sleep(for: .milliseconds(10))
+        // A real committed native navigation is the snapshot contract.
+        // loadHTMLString can show content without a back-forward current item.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("peek-handoff-\(UUID().uuidString).html")
+        try "<body style='background:#2468ad'><h1>Peek</h1></body>".write(to: file, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let web = requireNativeWebKitFixture(tab, "PeekHandoffTests")
+        web.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent())
+        let loaded = try await Loaded.until(10) {
+            let title = (try? await web.fixtureExpression("document.querySelector('h1')?.textContent")) as? String
+            return title == "Peek" && !web.isLoading && web.committedURL?.path == file.path
         }
         try #require(loaded)
 
@@ -49,7 +65,12 @@ struct PeekHandoffTests {
         var cover: NSView?
         // What the flight's layer held as the page landed, said if it wasn't growing.
         var held = ""
-        let landed = {
+        // The app admits a peek through Browser.keepPeek, not by calling
+        // PeekView.keep again after its panel has already been relinquished.
+        // Observe the actual row admission where takeIn publishes it. Attach
+        // its stage there, as the old landed fixture did for the view handoff.
+        let admission = browser.changes(\.tabs).dropFirst().sink { row in
+            guard row.contains(where: { $0 === tab }) else { return }
             transfers += 1
             // Beside the window's content view, not in it, since ce1f341f:
             // inside SwiftUI's host its layer never reached the window.
@@ -58,13 +79,15 @@ struct PeekHandoffTests {
             held = "cover: \(cover != nil), its layer: \(cover?.layer != nil), animations: \(cover?.layer?.sublayers?.map { $0.animationKeys() ?? [] } ?? [])"
             stage.show(tab.page, of: tab.id)
         }
-        peek.keep(tab, landed: landed)
-        peek.keep(tab, landed: landed)
-        for _ in 0..<200 {
-            if transfers > 0 { break }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        defer { admission.cancel() }
+        browser.keepPeek()
+        try #require(browser.peeking == nil, "The first press must relinquish admission before the picture returns")
+        browser.keepPeek()
+        let transferred = try await Loaded.until(5) { transfers > 0 && browser.active === tab }
+        try #require(transferred, "The real admission and selection must finish")
         #expect(transfers == 1)
+        #expect(browser.tabs.filter { $0 === tab }.count == 1)
+        #expect(browser.active === tab)
         #expect(growing, "\(held)")
         #expect(tab.page.superview === stage)
         try #require(cover != nil)

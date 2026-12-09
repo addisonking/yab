@@ -21,7 +21,7 @@ import WebKit
 ///   its timer is open by the time it's used. These never ask.
 ///
 /// Agents don't go through here: unlock_manager unlocks for a task without
-/// Touch ID, one try. One try at a time a manager; a password
+/// Touch ID, one try (as an agent browser does). One try at a time a manager; a password
 /// that didn't work marks its row and stops every try until it is changed.
 @MainActor enum ManagerKeep {
     private static var busy: Set<String> = []

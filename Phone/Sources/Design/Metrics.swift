@@ -59,8 +59,8 @@ enum Metrics {
         static let plateRadius: CGFloat = height / 2
 
         // What the plate says: the site's icon and name.
-        /// The host: regular 16 between ≡ and ↻. Large text grows it one
-        /// step at most (callout's xLarge, 17), so the plate keeps its height.
+        /// The host: regular 16 between ≡ and ↻, as Arc's. Large text grows
+        /// it one step at most (callout's xLarge, 17), as the system browser's address.
         static let labelFont: CGFloat = 16
         static let labelLargestText: UIContentSizeCategory = .extraLarge
         /// A host wider than its room keeps its end and fades out over this

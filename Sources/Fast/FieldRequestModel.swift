@@ -498,9 +498,9 @@ enum SystemReader {
                  ("find_page", "the page about pricing I read last week"),
                  ("find_mail", "elizabeth's mail about the round"),
                  ("find_file", "the deck I downloaded yesterday"),
-                 ("find_clip", "the slack link I copied"),
+                 ("find_clip", "the link I copied from slack"),
                  ("find_answer", "what claude found about pricing"),
-                 ("open_deep", "supabase logs for acme · vercel billing")],
+                 ("open_deep", "supabase logs for 2labs · vercel billing")],
         "browser": [("theme", "dark mode · light theme"),
                     ("pin", "pin linear"),
                     ("close_tabs", "close all youtube tabs"),
@@ -564,7 +564,7 @@ enum SystemReader {
     the linear tab → find
     elizabeth's mail about the round → find
     the deck I downloaded → find
-    supabase logs for acme → find
+    supabase logs for 2labs → find
     dark mode → browser
     compact sidebar → browser
     close all youtube tabs → browser

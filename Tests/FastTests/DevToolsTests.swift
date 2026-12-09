@@ -4,8 +4,8 @@ import JavaScriptCore
 import Testing
 @testable import Fast
 
-// Developer Tools' layout (DevHead.swift, DevTools.swift): the row in
-// the usual DevTools order, a device drawn to fit its room, what the
+// Developer Tools as a Chromium browser lays them out (DevHead.swift, DevTools.swift):
+// the row in Chrome's order, a device drawn to fit its room, what the
 // inspector kept from before the card listened, and a recording in words.
 struct DevToolsTests {
     @Test func theRowIsChromesOrder() {
@@ -129,7 +129,7 @@ struct DevToolsTests {
         browser.listened = nil
     }
 
-    /// #1467: ⌥⌘J is a toggle. With the card out
+    /// #1467: ⌥⌘J is a toggle, as in a Chromium browser and Safari. With the card out
     /// in the window, on any pane, it goes; it used to switch to Console
     /// and stay. In a window of its own it stays and shows Console.
     @MainActor @Test func consoleKeyAgainPutsTheDockedCardAway() async {
@@ -368,7 +368,7 @@ struct DevToolsTests {
         #expect(picking.picked.isEmpty && picking.anchor == nil)
     }
 
-    // ↑ and ↓ in a Styles value step the first number that stands
+    // ↑ and ↓ in a Styles value, as a Chromium browser's: the first number that stands
     // alone, its unit kept; numbers inside words left as they are.
     @Test func arrowsStepAValue() {
         #expect(DevNudge.step("10px", up: true, by: 1) == "11px")

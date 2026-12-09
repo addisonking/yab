@@ -154,7 +154,7 @@ enum Scopes {
 
     /// Every site that can be searched, the app's own first.
     /// Sites are learned as they are visited, and what was asked of a site
-    /// is kept and offered again, with no switch for either
+    /// is kept and offered again, with no switch for either, as in a Chromium browser
     /// (2026-10-13). Still set from the old settings, no longer read.
     static var learning = true
     static var recalling = true
@@ -358,15 +358,15 @@ enum Scopes {
 
     // MARK: - Space, as well as Tab
 
-    /// Settings › Field › Sites › Keyboard shortcut: "Space or
-    /// Tab" (on, the default) or "Tab" (off), whether a space after a
+    /// Settings › Field › Sites › Keyboard shortcut, Chrome's: "Space or
+    /// Tab" (on, as a Chromium browser comes) or "Tab" (off), whether a space after a
     /// site's alias starts that site's search as Tab does
     /// (omnibox.keyword_space_triggering_enabled).
     static let spaceKey = "field.keywordSpace"
     static var spaceStarts: Bool { settings.object(forKey: spaceKey) as? Bool ?? true }
 
     /// The site a space just typed starts, and the words its field begins
-    /// with, decided as Chromium's omnibox decides it
+    /// with, decided as a Chromium browser's omnibox decides it
     /// (OmniboxEditModel::ShouldAcceptKeywordAfterInsertingSpaceAtEnd and
     /// ShouldAcceptKeywordAfterInsertingSpaceInMiddle): the whole of an
     /// alias and then a space at the end ("yt " → YouTube, nothing in its
@@ -374,10 +374,10 @@ enum Scopes {
     /// words, the rest of them as they were ("yt|cats" → YouTube, "cats").
     /// Only an alias, the keyword in Sites' table or an extension's: a
     /// site's name or host, which Tab also takes, stays words ("youtube
-    /// cats"), as Chromium enters on a keyword alone; so does a part of an
+    /// cats"), as a Chromium browser enters on a keyword alone; so does a part of an
     /// alias ("st " for "so"). `caret` is where the caret is after the
     /// space, in the editor's UTF-16 count. A paste is never this, and is
-    /// left out by the caller, as Chromium leaves it out.
+    /// left out by the caller, as a Chromium browser leaves it out.
     static func spaced(from old: String, to new: String, caret: Int) -> (scope: Scope, words: String)? {
         let text = new as NSString
         guard spaceStarts, old != new, caret >= 2, caret <= text.length,
@@ -757,7 +757,7 @@ extension Browser {
     /// at Space or Tab: the field becomes that site's, as Tab makes it,
     /// with the words after the space in it (Scopes.spaced). Only in the
     /// plain field, as Tab's site is only offered there. ⌫ in its empty
-    /// field gives back the alias and its space, as Chromium's does
+    /// field gives back the alias and its space, as a Chromium browser's does
     /// (OmniboxEditModel::ClearKeyword), so words typed on from there stay
     /// words.
     func enterScope(spacing old: String, to new: String, caret: Int) -> Bool {

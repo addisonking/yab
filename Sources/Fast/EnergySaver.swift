@@ -16,7 +16,7 @@ import YabCoreClient
 /// own saving (Thrift: tabs asleep after an hour, WebKit pages at 60, no
 /// spare page) by the same rule, read here.
 ///
-/// macOS Low Power Mode is not one of them, as in Chromium: its Energy Saver
+/// macOS Low Power Mode is not one of them, as in a Chromium browser: its Energy Saver
 /// reads only the power source and the battery's level on a Mac
 /// (DesktopBatterySaverProvider). The Mac power-monitor source inherits
 /// IsPowerSaverModeEnabled() == false. The Mac already slows itself in Low Power

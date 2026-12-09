@@ -10,6 +10,7 @@ import Testing
 /// model, the ⌘T commands and ⌘K on an Ask row, and Set up Yab's Connect row.
 /// Every test is synchronous on the main actor, so the settings it sets
 /// are put back before any other test reads them.
+@MainActor
 struct AIUseTests {
     // MARK: - the rule
 
@@ -157,6 +158,42 @@ struct AIUseTests {
                     #expect(connect == (level != .off), "\(level): connect in the queue")
                 }
                 #expect(browser.agentRows().isEmpty)
+            }
+        }
+    }
+
+    /// Rows cached by a previous process include Connect. Recompose that
+    /// real encoded cache under every AI level and dismissal state.
+    @MainActor @Test func cachedConnectObeysTheCurrentSwitchAndDismissal() throws {
+        // Keep the process singleton on its original cache; only the fresh
+        // instances below may load this fixture's encoded rows.
+        _ = Hints.shared
+        let settings = Store.settings
+        let before = (rows: settings.object(forKey: "hints.rows"),
+                      dismissed: settings.object(forKey: "hints.dismissed"))
+        defer {
+            settings.set(before.rows, forKey: "hints.rows")
+            settings.set(before.dismissed, forKey: "hints.dismissed")
+        }
+        let unrelated = Hint(id: "setup.cached-control", icon: .symbol("checkmark"),
+                             title: "Kept setup", detail: "Unrelated cached row", setup: true)
+        let data = try JSONEncoder().encode([Hints.connect, unrelated])
+        for level in AIUse.Level.allCases {
+            for dismissed in [false, true] {
+                world(level, agent: false) { _ in
+                    settings.set(data, forKey: "hints.rows")
+                    settings.set(dismissed ? [Hints.connectID] : [], forKey: "hints.dismissed")
+                    let hints = Hints()
+                    #expect(hints.rows.filter { $0.id == Hints.connectID }.count == 1,
+                            "The fresh instance must load the real cached Connect row")
+                    #expect(AIUse.connectOffered == (level != .off))
+                    hints.compose()
+                    let count = hints.queue.filter { $0.id == Hints.connectID }.count
+                    #expect(count == (level != .off && !dismissed ? 1 : 0),
+                            "\(level), dismissed \(dismissed): only the current Connect row")
+                    #expect(hints.queue.filter { $0.id == unrelated.id } == [unrelated],
+                            "An unrelated cached setup row is preserved")
+                }
             }
         }
     }

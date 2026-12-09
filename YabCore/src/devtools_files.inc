@@ -13,7 +13,7 @@ static void DevToolsWriteFile(std::shared_ptr<DevToolsRelay> relay, NSString* ur
                              NSString* content, bool base64, NSString* path, bool append) {
   // Own the relay by value: both asynchronous blocks must outlive the
   // dialog callback and the caller's map iterator.
-  // Like Chromium's sequenced file task runner, acknowledge only after the
+  // Like a Chromium browser's sequenced file task runner, acknowledge only after the
   // write: FileOutputStream waits for each append before sending the next.
   dispatch_async(relay->fileQueue, ^{
     NSError* error = nil;

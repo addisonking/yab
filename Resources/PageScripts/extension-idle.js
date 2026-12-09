@@ -2,9 +2,9 @@
 (() => {
   // WebKit took requestIdleCallback out again (bug 287681). Proton Pass's
   // elements.js and NordPass's passkeys.js, which run in the page's own
-  // world, call it as Chromium has it, and threw "Can't find variable". This
+  // world, call it as Chrome has it, and threw "Can't find variable". This
   // goes before only such a script, and only where the page has none: a
-  // timer, nothing of the extension's, as harmless to a page as Chromium's
+  // timer, nothing of the extension's, as harmless to a page as Chrome's
   // own. Chrome's deadline is at most 50 ms; this gives the whole of it,
   // after the caller finishes. The page's timers are taken as they are now.
   if (typeof window === "undefined") return;

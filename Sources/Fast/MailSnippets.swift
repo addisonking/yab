@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 
 // Snippets (docs/snippets.md, docs/mail.md Snippets): words kept to write
-// again, one list for all of Yab on this Mac. Each
+// again, as a mail app keeps them, one list for all of Yab on this Mac. Each
 // works everywhere, in a page's box (PageSnippets) as in a mail, or in Mail
 // only, where To, Cc, Bcc, a subject and files come with it. Each has a
 // name, its words, To, Cc, Bcc, a subject, files, and how often it was used,

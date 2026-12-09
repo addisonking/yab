@@ -63,7 +63,7 @@ extension Browser {
         }
     }
 
-    /// The page has its track. A tab shown comes forward,
+    /// The page has its track. A tab shown comes forward as a Chromium browser brings it,
     /// unless the page asked it not to, and wears the frame and the pill.
     func nativeStarted(_ session: Share.Session, stay: Bool) {
         session.nativeLive = true

@@ -67,7 +67,7 @@ extension Mcp {
             return done(got) { text(lines.isEmpty ? "No tabs." : lines.joined(separator: "\n")) }
         },
         McpTool("open", .change("Open Page", outside: true),
-                "Open a web page (URL) in an agent tab in Yab, signed in to the user's sites. Never reuses a user tab, even when its URL or domain matches. A disposable tab left by a finished agent may be reused. Never in front of the user: show puts it there when they asked to see it. To work in a user tab they explicitly named, use that tab's id instead. Waits for it to load and returns its id and an interactive snapshot. With urls, opens them all at once and returns each tab's id and title. With space, the tab is signed in where that space of the user's is (see spaces); without, where the user is signed in to the site, the space on screen first.",
+                "Open a web page (URL) in an agent tab in Yab, signed in to the user's sites. Never reuses a user tab, even when its URL or domain matches. A disposable tab left by a finished agent may be reused. Never in front of the user: show puts it there when they asked to see it. To work in a user tab they explicitly named, use that tab's id instead. Waits for it to load and returns its id and an interactive snapshot. With urls, opens them all at once and returns each tab's id and title: open only as many as you will read next, and close each once read. With space, the tab is signed in where that space of the user's is (see spaces); without, where the user is signed in to the site, the space on screen first.",
                 ["url": ["type": "string"], "urls": ["type": "array", "items": ["type": "string"]],
                   "space": ["type": "string", "description": "A space's name, as `spaces` lists it"]],
                 phone: true) { name, input, id in
@@ -107,6 +107,7 @@ extension Mcp {
                     }
                 }
                 if let tab = got["id"] as? String {
+                    held.insert(tab)
                     if let note = got["space_note"] as? String { notes[tab] = note }
                     if ask(["do": "agent-file", "id": tab])["unnamed"] as? Bool == true { unnamed = true }
                     opened.append((url, tab))
@@ -120,11 +121,12 @@ extension Mcp {
                 ? "\n\nThis task's tabs now sit in a folder in the user's tab list: call `name` once with two to four words for what the task is (e.g. Flights to Lisbon)."
                 : ""
             if !naming.isEmpty { named = true }
+            let tidy = Self.heldWords(held.count)
             if urls.count == 1 {
                 guard let tab = opened.first?.1 else { return text(Self.notOpened(urls[0], said: said[urls[0]]), error: true) }
                 if cancelled { return text("Stopped. Opened 1 tab: \(tab) · \(urls[0]). Read tabs before retrying.", error: true) }
                 _ = ask(["do": "wait", "id": tab, "seconds": 20])
-                return adding(naming, to: notes[tab].map { prefixing($0, to: snap(tab)) } ?? snap(tab))
+                return adding(naming + tidy, to: notes[tab].map { prefixing($0, to: snap(tab)) } ?? snap(tab))
             }
             // One wait for them all, not twenty seconds each: a batch of
             // twenty outlasted the client, which gave up and asked again
@@ -139,7 +141,7 @@ extension Mcp {
             let left = urls.count - opened.count
             let stopped = cancelled
             let rest = left > 0 ? "\nNot opened\(stopped ? " after cancellation" : ", past the first 20"), \(left): \(urls.suffix(left).joined(separator: " "))" : ""
-            return text("\(stopped ? "Stopped. " : "")Opened \(opened.filter { $0.1 != nil }.count) tabs; read each with snapshot or text.\n" + lines.joined(separator: "\n") + rest + naming, error: stopped)
+            return text("\(stopped ? "Stopped. " : "")Opened \(opened.filter { $0.1 != nil }.count) tabs; read each with snapshot or text.\n" + lines.joined(separator: "\n") + rest + naming + tidy, error: stopped)
         },
         McpTool("spaces", .read("List Spaces"),
                 "List the user's spaces: sets of tabs, some signed in as someone else, with cookies of their own. With site, says for each whether the user is signed in to that site there: ask it before ever telling the user they are signed out of a site. `open` and `fetch` without space already go where the site is signed in.",
@@ -316,6 +318,7 @@ extension Mcp {
                 required: ["tab"],
                 phone: true) { name, input, id in
             let got = ask(["do": "close", "id": id ?? ""])
+            if got["error"] == nil, let id { held.remove(id) }
             if got["handedBack"] as? Bool == true { return text("Done with the user's tab: handed back to them, still open, as it is.") }
             return done(got) { text("Closed.") }
         },
@@ -329,6 +332,13 @@ extension Mcp {
             return done(got) { text("In front of the user now, as their tab: \(got["title"] ?? "") · \(got["url"] ?? "")") }
         },
     ]
+
+    /// Said after `open` once the session holds more than a few tabs.
+    static func heldWords(_ count: Int) -> String {
+        count > heldEnough
+            ? "\n\nYou hold \(count) open tabs in the user's list. Close each one with close as soon as you have what you need from it, and send a tab you are done with to the next page with navigate instead of opening another."
+            : ""
+    }
 
     static func devtoolsCall(_ name: String, _ input: [String: Any], _ id: String?) -> [String: Any] {
         let got = ask(["do": "agent-devtools", "id": id ?? "", "kind": name, "limit": min(200, max(1, input["limit"] as? Int ?? 100))])

@@ -5,8 +5,8 @@ import SwiftUI
 // Settings › Agents: Claude Code and Codex, connected to yab, and what they
 // may do once they are.
 //
-// Until one is connected the page is a way in, in the middle of the pane
-// (AgentsIntro): the agents on this Mac first,
+// Until one is connected the page is a way in, in the middle of the pane, as
+// The earlier app connects Spotify (AgentsIntro): the agents on this Mac first,
 // one button. Connect signs the CLI in to your plan in a tab of yours and
 // puts yab where it looks (AgentSetup: the skill, the tools, the command and
 // its PATH line), and then shows how to ask for it once (AgentsTry). After

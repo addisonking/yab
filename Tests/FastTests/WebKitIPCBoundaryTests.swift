@@ -117,6 +117,27 @@ struct WebKitIPCBoundaryTests {
         #expect(WebKitIPCBoundary.fits(controller.userScripts.map { $0.source }))
     }
 
+    @Test func extensionContentScriptsLeaveYabsOwnScriptBudget() {
+        WebKitIPCBoundary.install()
+        func script(_ source: String) -> WKUserScript {
+            WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false)
+        }
+        // What a controller lists that Yab never sent: extensions' content
+        // scripts, which WebKit injects itself. More than the payload budget
+        // together, as SponsorBlock, 1Password and Enhancer were on YouTube.
+        let injected = (0..<20).map { script(String(repeating: " ", count: 512 * 1024) + ";void \($0)") }
+        #expect(!WebKitIPCBoundary.fits(injected.map { $0.source }))
+        #expect(WebKitIPCBoundary.admits(script("window.__yabFloat = {}"), into: injected))
+        // Yab's own sources still count, and alone still fill it.
+        let controller = WKUserContentController()
+        for item in injected { controller.addUserScript(item) }
+        #expect(controller.userScripts.count < 8)
+        #expect(!WebKitIPCBoundary.admits(script(String(repeating: " ", count: 512 * 1024)), into: controller.userScripts))
+        // The count is every script's, injected ones too.
+        let many = (0..<WebKitIPCBoundary.scriptLimit).map { script("void \($0)") }
+        #expect(!WebKitIPCBoundary.admits(script("void 0"), into: many))
+    }
+
     @Test func nativeExtensionCatalogIsBoundedBeforeLoading() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

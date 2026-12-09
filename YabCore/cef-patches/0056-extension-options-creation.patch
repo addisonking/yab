@@ -1,3 +1,5 @@
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index bc06518..a309c67 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -53,6 +53,7 @@
@@ -8,6 +10,8 @@
  #define CEF_YAB_EXTERNAL_TAB_GROUP_VERSION 1
  #define CEF_YAB_EXTERNAL_PAGE_VERSION 1
  #define CEF_YAB_NATIVE_PRINT_VERSION 1
+diff --git a/chrome/browser/extensions/browser_extension_window_controller.cc b/chrome/browser/extensions/browser_extension_window_controller.cc
+index 88728cf..8eec775 100644
 --- a/chrome/browser/extensions/browser_extension_window_controller.cc
 +++ b/chrome/browser/extensions/browser_extension_window_controller.cc
 @@ -13,12 +13,14 @@
@@ -25,7 +29,7 @@
  #include "chrome/common/extensions/api/tabs.h"
  #include "chrome/common/webui_url_constants.h"
  #include "components/sessions/core/session_id.h"
-@@ -342,6 +344,38 @@
+@@ -342,6 +344,38 @@ bool BrowserExtensionWindowController::OpenOptionsPage(
      browser_to_use = displayer->browser_window_interface();
    }
  
@@ -51,7 +55,7 @@
 +    auto owner_identity = owner->GetWeakPtr();
 +    ScopedExternalTabCreation creation(owner, nullptr, true, -1);
 +    NavigateParams params(GetSingletonTabNavigateParams(browser_to_use, url));
-+    params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
++    params.disposition = WindowOpenDisposition::kNewForegroundTab;
 +    Navigate(&params);
 +    auto* created = params.navigated_or_inserted_contents.get();
 +    if (!created || !owner_identity ||

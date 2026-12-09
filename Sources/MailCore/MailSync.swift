@@ -25,7 +25,7 @@ import Foundation
 // A store whose first sync took only sixty days (an older Yab's) gets the
 // rest of its inbox the same way, a page of Gmail's list at a time.
 //
-// Bodies are kept for reading offline (What is kept): every mail of the
+// Bodies are kept as a mail app keeps them (What is kept): every mail of the
 // last month, the newest 1,250 threads of each split, everything opened or
 // found by a search. What is missing of that comes in the background, a
 // share of the quota at a time and not on battery; a body past keeping is
@@ -236,7 +236,7 @@ public actor MailSync {
             // The inbox's newest whatever their age; sent mail of the sixty days.
             first += try await gmail.messages(query: label == "SENT" ? "newer_than:\(days)d " + kept : kept, labels: [label], max: ahead).ids
         }
-        // The last month whole: bodies kept for reading offline.
+        // The last month whole: bodies kept as a mail app keeps them.
         first += try await list("newer_than:\(bodyDays)d " + kept)
         let whole = store.messageIDs(withBodies: true)
         var seen = Set<String>()
@@ -468,7 +468,7 @@ public actor MailSync {
         MailOps.layOver(store)
     }
 
-    /// Bodies kept for reading offline, those still missing: every
+    /// Bodies kept as a mail app keeps them, those still missing: every
     /// mail of the last month, received and sent, then each split's newest
     /// `splitBodies` threads, newest first, as many as the time since the
     /// last ask allows at `bodiesPerMinute`; which of the splits' newest

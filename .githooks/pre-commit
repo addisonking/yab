@@ -5,6 +5,12 @@
 # Homebrew's python first: miniconda's python3 can hang in uninterruptible
 # I/O on main and would hold every commit (2026-10-25).
 root="$(git rev-parse --show-toplevel)"
+# The farm lives in the separate farm repository since 2026-11-17 (docs/farm.md): nothing new goes under
+# scripts/remote here, where it would never reach a farm Mac.
+if git diff --cached --name-only --diff-filter=ACMR -- scripts/remote | grep -q .; then
+  echo "pre-commit: the farm lives in the separate farm repository (~/Documents/GitHub/farm), not scripts/remote" >&2
+  exit 1
+fi
 "$root/scripts/swift-parse-check" || exit 1
 py=python3
 [ -x /opt/homebrew/bin/python3 ] && py=/opt/homebrew/bin/python3

@@ -1,8 +1,9 @@
 diff --git a/chrome/browser/ui/views/save_to_drive/account_chooser_controller.cc b/chrome/browser/ui/views/save_to_drive/account_chooser_controller.cc
+index 847bd49..32da638 100644
 --- a/chrome/browser/ui/views/save_to_drive/account_chooser_controller.cc
 +++ b/chrome/browser/ui/views/save_to_drive/account_chooser_controller.cc
 @@ -211,6 +211,13 @@ void AccountChooserController::ShowAddAccountDialog() {
-           WindowOpenDisposition::NEW_POPUP, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+           WindowOpenDisposition::kNewPopup, ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
    add_account_popup_ = source_window->GetDelegate()->OpenURLFromTab(
        source_window, params, /*navigation_handle_callback=*/{});
 +  if (!add_account_popup_) {

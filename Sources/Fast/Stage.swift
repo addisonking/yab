@@ -124,7 +124,7 @@ struct Page: View {
 
             if tab.floating {
                 // The tab is not empty, its page is simply elsewhere. Saying so
-                // is kinder than a white rectangle.
+                // is kinder than a white rectangle, and said as the system browser says it.
                 AwayPlacard(call: tab.onCall)
                     .transition(.opacity)
             }
@@ -1057,12 +1057,11 @@ final class StageView: NSView {
             // after each scroll (#243, evals/youtube-scroll). A still of a
             // playing video is out of date at once anyway; the one taken
             // as the page leaves its stage still is.
-            web.requestMediaPlaybackState { [weak self, weak web] state in
-                MainActor.assumeIsolated {
-                    guard let self, let web, state != .playing, self.owner == owner, self.wanted === web,
-                          self.awaitingPaint == nil, self.leaving == nil, self.still == nil else { return }
-                    self.picture(web, of: owner)
-                }
+            // Also learns media a page added after it loaded, a feed's videos.
+            SiteProcesses.ask(web) { [weak self, weak web] state in
+                guard let self, let web, state != .playing, self.owner == owner, self.wanted === web,
+                      self.awaitingPaint == nil, self.leaving == nil, self.still == nil else { return }
+                self.picture(web, of: owner)
             }
         }
     }
@@ -2311,6 +2310,14 @@ private struct Trouble: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.ground)
     }
+}
+
+/// The window a view is in, for that view's state. Held weakly: a view's
+/// `@State` or `Binding` keeps a copy of its value wherever SwiftUI keeps
+/// the view or one of its closures, and a copy holding the window strongly
+/// kept a closed window, and its browser, for as long as Yab ran (#1046).
+struct WeakWindow {
+    weak var window: NSWindow?
 }
 
 /// Hands back the NSWindow once there is one. SwiftUI has no opinion about

@@ -1,7 +1,7 @@
 # YabCore
 
 A macOS C++/Objective-C++ page helper, built against the verified prebuilt
-CEF 156 distribution. `Client/` is an independent Swift package with no CEF
+CEF 158 distribution. `Client/` is an independent Swift package with no CEF
 linkage. This is a development integration target, not a shipping browser.
 
 ## Process boundary
@@ -38,12 +38,12 @@ and sandbox validation belong to the packaging track.
 
 ## Build and checks
 
-Run builds and tests through the farm:
+Maintainers run builds and tests through the farm:
 
 ```sh
 mkdir -p "$HOME/.local/state/yab-farm/producer-objects"
 GIT_OBJECT_DIRECTORY="$HOME/.local/state/yab-farm/producer-objects" \
-GIT_ALTERNATE_OBJECT_DIRECTORIES="$MAIN_CHECKOUT/.git/objects" \
+GIT_ALTERNATE_OBJECT_DIRECTORIES=/Users/dev/Documents/GitHub/fast/.git/objects \
 ./farm exec --low --display --needs capture --host adhd --pin "keep off main" \
   --name "Page core check" --estimate 360 -- bash YabCore/tests/job.sh
 ```
@@ -79,7 +79,7 @@ for navigation or painting completion.
 
 ```json
 {"v":1,"id":"1","method":"hello","params":{}}
-{"v":1,"id":"1","result":{"version":1,"engine":"CEF 156 Chrome style","capabilities":[]}}
+{"v":1,"id":"1","result":{"version":1,"engine":"CEF 158 Chrome style","chromium":"158.0.8127.89","capabilities":[]}}
 {"v":1,"id":"2","method":"profile.open","params":{"profile":"space-123","private":false}}
 {"v":1,"id":"3","method":"tab.create","params":{"profile":"space-123","url":"https://example.com"}}
 {"v":1,"id":"3","result":{"tab":"tab-1"}}
@@ -207,7 +207,11 @@ let title = try await core.evaluate(tab: tab, world: "agent",
 `mouseDown`, `mouseUp`, `mouseMove`, `mouseDrag`, `rightDown`, `rightUp`, `rightDrag`;
 fields `x`, `y`, optional `clickCount`, `modifiers` (NSEvent flag bits).
 Keys: `keyDown`/`keyUp`, macOS `keyCode`, `characters`, `unmodified`, optional
-`repeat` and modifiers. `text` inserts committed Unicode through the page
+`repeat` and modifiers. A `keyDown` may carry `commands`, the editing commands
+Yab's input context read from the key as AppKit names them
+(`["moveToBeginningOfParagraph:"]`): the page view runs them in place of
+reading the key again (`key_commands.h`). Anything but a list of up to 64
+such names is refused. `text` inserts committed Unicode through the page
 view's `NSTextInputClient`. `wheel` takes `deltaX`, `deltaY`, AppKit/CG scroll
 phase and momentumPhase, location and modifiers. `magnify` takes `x`, `y`,
 NSEvent `phase`, `magnification`, `timestamp` and modifiers; `smartMagnify` the

@@ -72,7 +72,7 @@ struct SmallWindowHotkeyTests {
     }
 }
 
-/// Show Yab (a Yab Alpha tester): a key of your own that brings Yab to the
+/// Show Yab (Monty, Yab Alpha): a key of your own that brings Yab to the
 /// front from any app. None out of the box; any recorded key with a
 /// modifier is heard from every app and shared with nothing else.
 @MainActor

@@ -21,7 +21,7 @@ Yab is a browser with nothing in the way: a row of tabs, across the top or down 
 
 ![Reading mode in four themes](docs/images/readme/reading.jpg)
 
-What Yab keeps and sends, line by line: [docs/privacy.md](docs/privacy.md). Every shortcut: [docs/keyboard.md](docs/keyboard.md).
+What Yab keeps and sends, line by line: [docs/privacy.md](docs/privacy.md). Daily activity counts, on unless you turn them off, carry random IDs and nothing you browse: [what the IDs are](docs/privacy.md#daily-activity). A cloud assistant you link reaches your Mac through Yab's relay, which can read its calls and Yab's answers, unlike Sync: [what the relay sees and keeps](docs/privacy.md#assistants-in-the-cloud). Every shortcut: [docs/keyboard.md](docs/keyboard.md).
 
 ## Build it
 

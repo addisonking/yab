@@ -293,7 +293,7 @@ final class Userscripts: ObservableObject {
         }
     }
 
-    /// The file goes to Tampermonkey's own install page:
+    /// The file goes to Tampermonkey's own install page, as in a Chromium browser:
     /// straight there, as its rule would send it, since the rule's redirect
     /// would otherwise come back here as the install page (`takes`).
     /// Violentmonkey takes the file itself.

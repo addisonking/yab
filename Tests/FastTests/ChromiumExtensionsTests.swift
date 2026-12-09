@@ -104,7 +104,7 @@ struct ChromiumExtensionsTests {
 
     /// Chrome's "Allow User Scripts" (Chrome 138+) follows the one list's
     /// choice for an extension that asks for userScripts; one the list
-    /// hasn't chosen for is left as Chromium has it.
+    /// hasn't chosen for is left as a Chromium browser has it.
     @Test func userScriptsSwitchFollowsTheOneList() throws {
         func row(on: Bool, changeable: Bool) throws -> ChromiumExtensions.Item {
             try ChromiumExtensions.Item(.object(["id": .string(String(repeating: "d", count: 32)), "name": .string("Tampermonkey"),

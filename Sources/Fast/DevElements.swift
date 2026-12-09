@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Chrome's Elements in yab's card: the tree as Chromium writes it (the
+/// Chrome's Elements in yab's card: the tree as a Chromium browser writes it (the
 /// doctype, closing tags, a short text on its tag's line, tag, attribute
 /// and value in their own colors), the path under it, and the sidebar with
 /// Styles, Computed, Layout, Event Listeners, DOM Breakpoints, Properties
@@ -51,14 +51,14 @@ struct DevElementsPane: View {
             if model.axTreeShown { axTree } else { domTree }
             Divider()
             crumbs
-            // Under the path, as Chromium's: the path above shows where each
+            // Under the path, as a Chromium browser's: the path above shows where each
             // step led.
             if model.elementsFind, !model.axTreeShown { findBar }
         }
         .environment(\.openURL, OpenURLAction { url in follow(url); return .handled })
     }
 
-    /// Show accessibility tree: roles and names in place of the DOM, as Chromium's.
+    /// Show accessibility tree: roles and names in place of the DOM, as a Chromium browser's.
     private var axTree: some View {
         ThreadScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -80,7 +80,7 @@ struct DevElementsPane: View {
         .onAppear { browser.elementsAXTree() }
     }
 
-    /// As Chromium's: a deep tree scrolls sideways, each line's words keeping
+    /// As a Chromium browser's: a deep tree scrolls sideways, each line's words keeping
     /// room to wrap in; a node brought into view comes in from the side too.
     /// The lines are the model's, made once a change of the tree or of what
     /// is open (DevTree.swift), drawn by an AppKit table (DevTreeTable.swift).
@@ -270,7 +270,7 @@ struct DevElementsPane: View {
     /// From the index, not a walk of the whole tree on every redraw.
     private var path: [DevDOMNode] {
         let index = model.treeIndex
-        // The document and the text a node holds aren't steps of the path, as in Chromium.
+        // The document and the text a node holds aren't steps of the path, as in a Chromium browser.
         return index.path(to: model.selectedNode).compactMap { index.nodes[$0] }.filter { $0.type == 1 }
     }
     private func select(_ id: Int, close: Bool = false) { guard id != 0 else { return }; editingAttributes = nil; browser.elementsSelect(id, close: close) }
@@ -282,7 +282,7 @@ struct DevElementsPane: View {
         select(id)
         browser.workCall("elements.html", ["id": id]) { editingHTML = ($0 as? [String: Any])?["outerHTML"] as? String }
     }
-    /// As in Chromium, a closed node opens; on any other line the
+    /// As in a Chromium browser, a closed node opens; on any other line the
     /// attributes are edited (Edit Attributes in its menu too).
     private func doubleClick(_ line: DevTreeLine) {
         guard line.kind != .close else { return }
@@ -365,7 +365,7 @@ struct DevTreeLine: Identifiable {
         func walk(_ n: DevDOMNode, _ depth: Int) {
             switch n.type {
             case 3:
-                // Whitespace between tags isn't shown, as in Chromium.
+                // Whitespace between tags isn't shown, as in a Chromium browser.
                 guard !n.blank else { return }
                 out.append(DevTreeLine(node: n, depth: depth, kind: .whole, base: base))
             case 1:
@@ -412,7 +412,7 @@ struct DevTreeLine: Identifiable {
     /// Whether the line has a value that opens.
     var hasLink: Bool { node.type == 1 && kind != .close && (node.attrs ?? []).contains { $0.count > 1 && ($0[0] == "href" || $0[0] == "src") } }
 
-    /// The line as Chromium writes it, in its colors (DevTreeTable draws it).
+    /// The line as a Chromium browser writes it, in its colors (DevTreeTable draws it).
     func attributed(picked: Bool, lit: String? = nil) -> NSAttributedString {
         let s = NSMutableAttributedString()
         let font = DevTreeMetrics.font
@@ -455,7 +455,7 @@ struct DevTreeLine: Identifiable {
         case 11: add("#shadow-root" + (node.value.map { " (\($0))" } ?? ""), muted)
         default: add(node.tag, muted)
         }
-        // The row the find shows now, as Chromium's: the words lit where
+        // The row the find shows now, as a Chromium browser's: the words lit where
         // they are (a tag's name, an attribute, a text); found by a
         // selector or an XPath instead, its tag's name softly.
         if let lit {
@@ -479,7 +479,7 @@ struct DevTreeLine: Identifiable {
         return s
     }
 
-    /// A text short enough to stay on its tag's line, as Chromium keeps it.
+    /// A text short enough to stay on its tag's line, as a Chromium browser keeps it.
     var shortText: String? {
         let kids = node.children.filter { !$0.blank }
         guard kids.count == 1, kids[0].type == 3, (kids[0].value ?? "").count <= Self.inline, node.count <= 1 else { return nil }
@@ -597,7 +597,7 @@ extension Browser {
         if on { model.offClasses.removeAll { $0 == name } } else if !model.offClasses.contains(name) { model.offClasses.append(name) }
         workCall("elements.class", ["id": id, "name": name, "on": on]) { [weak self] _ in self?.elementsRefresh(); self?.elementsSelect(id) }
     }
-    /// +: a rule for the node in the page's inspector sheet, as Chromium's.
+    /// +: a rule for the node in the page's inspector sheet, as a Chromium browser's.
     func elementsAddRule() {
         guard let id = workbench?.selectedNode, id != 0 else { return }
         workCall("elements.addRule", ["id": id]) { [weak self] _ in self?.elementsSelect(id) }

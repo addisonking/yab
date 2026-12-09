@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Console's prompt, as Chromium's: one line that grows as it is written,
+// Console's prompt, as a Chromium browser's: one line that grows as it is written,
 // Return runs it, ⇧Return goes to a new line, ↑ and ↓ go back through what
 // was run, Tab and → take the completion shown, names completed from the
 // page's own objects and from history; under it what it would answer, when
@@ -251,7 +251,7 @@ struct ConsolePrompt: View {
         }
         .onAppear {
             // Made anew (the card back with its tab, Console picked again):
-            // what was typed and not run is still there, as in Chromium.
+            // what was typed and not run is still there, as in a Chromium browser.
             if text.isEmpty, !panel.draft.isEmpty { restored = true; text = panel.draft }
             DispatchQueue.main.async { ConsolePromptView.focusLatest(in: browser.devWindow) }
         }

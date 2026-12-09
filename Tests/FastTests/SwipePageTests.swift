@@ -30,7 +30,7 @@ struct SwipePageTests {
         config.userContentController.addUserScript(WKUserScript(source: Swipe.watch,
             injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Web.world))
         let web = PageView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         web.keepSeen = true
         web.seenOffscreen = true
         let window = NSWindow(contentRect: NSRect(x: -30000, y: 0, width: 800, height: 600),
@@ -145,7 +145,7 @@ struct SwipePageTests {
 
     @Test func pageCanCancelAfterInitiallyAllowingGesture() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -160,7 +160,7 @@ struct SwipePageTests {
 
     @Test func busyPageMustReplyBeforeBrowserNavigates() async throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -453,7 +453,7 @@ struct SwipePageTests {
 
     @Test func finalPermissionStillAllowsOrdinaryHistorySwipe() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -466,11 +466,36 @@ struct SwipePageTests {
         #expect(navigations == 1)
     }
 
+    /// The page's last reply comes with no wheel of the gesture current: it
+    /// is judged by the switch of the device the wheels came from, so a
+    /// Magic Mouse with the Trackpad's Swipe between pages off still goes
+    /// back, and a trackpad on that Mac still doesn't (alpha chat
+    /// 2026-11-19; register 536).
+    @Test(arguments: [(SwipeBetweenPages.Device.mouse, true), (.trackpad, false)])
+    func theLastReplyAsksTheGesturesOwnDevice(device: SwipeBetweenPages.Device, goes: Bool) throws {
+        let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
+        let reporter = SwipeBetweenPages(trackpad: false, mouse: true)
+        var asked: [SwipeBetweenPages.Device] = []
+        web.swipeTrackingEnabled = { asked.append($0); return reporter.allows($0) }
+        web.swipeDevice = { _ in device }
+        var navigations = 0
+        web.fromTitle = { "Previous tab" }
+        web.onFrom = { navigations += 1 }
+        web.scrollWheel(with: try wheel(x: 0, phase: 1))
+        web.scrollWheel(with: try wheel(x: 140, phase: 2))
+        web.answer(free: true, gesture: web.swipeGesture)
+        web.scrollWheel(with: try wheel(x: 0, phase: 4))
+        web.swipeDevice = { _ in Issue.record("Only wheels name the device"); return .unknown }
+        web.answer(free: true, gesture: web.swipeGesture, finished: true)
+        #expect(navigations == (goes ? 1 : 0))
+        #expect(asked.allSatisfy { $0 == device }, "asked for \(asked)")
+    }
+
     /// A Magic Mouse's finger, or a quick flick, lifts short of the arm and
     /// leaves the rest to the glide macOS sends after (feedback #1177, #1268).
     @Test func glideAfterAShortLiftCarriesTheSwipeBack() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -494,7 +519,7 @@ struct SwipePageTests {
     @Test func shortOrBackwardGlideStaysOnThePage() throws {
         for glide in [[10, 8, 5], [-30, -30, -20]] {
             let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-            web.swipeTrackingEnabled = { true }
+            web.swipeTrackingEnabled = { _ in true }
             var navigations = 0
             web.fromTitle = { "Previous tab" }
             web.onFrom = { navigations += 1 }
@@ -515,7 +540,7 @@ struct SwipePageTests {
 
     @Test func fingersDownAgainStopTheGlidingSwipe() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -534,7 +559,7 @@ struct SwipePageTests {
 
     @Test func pinchedInPagePansInsteadOfNavigating() throws {
         let web = PageView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         web.allowsMagnification = true
         web.magnification = 2
         #expect(web.magnification > 1.01)
@@ -551,7 +576,7 @@ struct SwipePageTests {
 
     @Test func lateDenialAfterFingerLiftPreventsNavigation() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -565,7 +590,7 @@ struct SwipePageTests {
 
     @Test func noFinalReplyCancelsAndIgnoresLatePermission() async throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -581,7 +606,7 @@ struct SwipePageTests {
 
     @Test func previousGestureAndDocumentRepliesAreIgnored() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -600,7 +625,7 @@ struct SwipePageTests {
 
     @Test func busyArticleCanConfirmAfterWheelHandlersFinish() async throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
         web.onFrom = { navigations += 1 }
@@ -620,7 +645,7 @@ struct SwipePageTests {
         for policy in ["auto", "none", "sibling", "vertical", "cancel", "table", "edge"] {
             let tab = Tab(bench: true, factory: .webKitOnly)
             let web = requireNativeWebKitFixture(tab, "SwipePageTests")
-            web.swipeTrackingEnabled = { true }
+            web.swipeTrackingEnabled = { _ in true }
             web.keepSeen = true
             web.seenOffscreen = true
             let window = NSWindow(contentRect: NSRect(x: -30000, y: 0, width: 800, height: 600),

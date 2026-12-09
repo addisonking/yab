@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The minus that takes a row out of a list: a
+/// The minus that takes a row out of a list, as a launcher's lists have it: a
 /// short round-ended line on a small square plate that lifts under the
 /// pointer, its tip saying Remove. One look for the field's places, the
 /// field's fallbacks and the awake sites.

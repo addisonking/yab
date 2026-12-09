@@ -25,8 +25,26 @@ enum GeminiModels {
 
     /// A row with its line under the name and its context, which `agy`
     /// doesn't say: "Gemini 3.8 Flash (High)" thinks longest.
-    nonisolated static func model(_ id: String, name: String) -> AgentModel {
+    nonisolated static func model(_ id: String, name: String, efforts: [String] = efforts) -> AgentModel {
         AgentModel(cli: "gemini", model: id, name: name, about: about(name), efforts: efforts, context: context)
+    }
+
+    nonisolated static func rows(from entries: [GeminiACPModels.Entry]) -> [AgentModel] {
+        entries.map { model($0.id, name: $0.name, efforts: $0.efforts) }
+    }
+
+    nonisolated static func encode(_ models: [AgentModel]) -> [[String]] {
+        models.map { [$0.model, $0.name, $0.efforts.joined(separator: ",")] }
+    }
+
+    nonisolated static func decode(_ saved: [[String]]) -> [AgentModel] {
+        saved.compactMap { row in
+            guard row.count >= 2 else { return nil }
+            let levels = row.count >= 3
+                ? (row[2].isEmpty ? [] : row[2].split(separator: ",").map(String.init))
+                : efforts
+            return model(row[0], name: row[1], efforts: levels)
+        }
     }
 
     nonisolated static func about(_ name: String) -> String {
@@ -47,6 +65,10 @@ final class GeminiAccount: ObservableObject {
 
     /// The CLI found on this Mac, nil when there is none.
     @Published private(set) var binary: String?
+    /// How a look finds the CLI when its caller names no way: the login
+    /// shell's (Shell.find). A test's sign-in is given its fixture here, so
+    /// what it waits for is the provider, not the host's shell startup.
+    var discovery: (Bool) async -> Shell.Found = { await Shell.find(fresh: $0) }
     /// Whether it answered in Yab's profile when last asked; nil before.
     @Published private(set) var signedIn: Bool?
     @Published private(set) var models: [AgentModel] = []
@@ -115,22 +137,28 @@ final class GeminiAccount: ObservableObject {
     /// Here and signed in: its models can be picked and its chats run.
     var ready: Bool { enabled && signedIn == true && (binary ?? Shell.cached?.gemini) != nil }
 
+    /// Ready, or connected and not yet found signed out on this launch:
+    /// keeps Auto and `Agents.preferred` on Gemini across restarts instead
+    /// of falling back to Claude before `look()` has checked the CLI.
+    var available: Bool {
+        if ready { return true }
+        guard enabled, signedIn == nil, AgentSetup.connected("gemini") else { return false }
+        return binary != nil || (AgentLaunch.here("gemini") ?? true)
+    }
+
     private convenience init() { self.init(binary: Shell.cached?.gemini) }
 
     init(binary: String?) {
         signedIn = nil // A saved model catalog is not a verified login on this launch.
         let kept = Store.settings.array(forKey: "gemini.models") as? [[String]] ?? []
-        models = kept.compactMap { pair in
-            guard pair.count == 2 else { return nil }
-            return GeminiModels.model(pair[0], name: pair[1])
-        }
+        models = GeminiModels.decode(kept)
         self.binary = binary
     }
 
     /// Asks the CLI once a minute at most, or now when `fresh`.
     /// `within`: seconds `agy models` may take (25 at most).
     func look(fresh: Bool = false, within: TimeInterval = 25, permit: ProviderLaunchPermit? = nil,
-              find: (Bool) async -> Shell.Found = { await Shell.find(fresh: $0) }, profile: URL = GeminiSupport.profile,
+              find: ((Bool) async -> Shell.Found)? = nil, profile: URL = GeminiSupport.profile,
               confirmed: ((Bool) -> Void)? = nil) async {
         var usable = false
         defer { confirmed?(usable) }
@@ -138,7 +166,7 @@ final class GeminiAccount: ObservableObject {
         let mine = attempt
         if !fresh, let lookedAt, lookedAt.timeIntervalSinceNow > -60 { return }
         lookedAt = Date()
-        let found = await find(fresh)
+        let found = await (find ?? discovery)(fresh)
         guard permit.valid, attempt == mine else { return }
         binary = found.gemini
         guard let binary else { return keep(signedIn: nil) }
@@ -149,23 +177,40 @@ final class GeminiAccount: ObservableObject {
         do { prepared = try config.prepare() }
         catch { lastSaid = error.localizedDescription; keep(signedIn: false); return }
         let deadline = Date().addingTimeInterval(min(25, max(1, within)))
-        let ran = await Shell.timed(binary, ["models"], env: prepared.env, limit: max(1, deadline.timeIntervalSinceNow),
-                                   in: prepared.cwd, permit: permit, captureErrors: true)
-        guard permit.valid, attempt == mine else { return }
-        guard !ran.late else {
-            lastSaid = "No answer from Antigravity CLI within \(Int(min(25, max(1, within)))) seconds."
-            keep(signedIn: false); return
-        }
-        if ran.code != 0 {
-            lastSaid = (ran.output + "\n" + ran.diagnostic).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-                .last { !$0.isEmpty && !$0.hasPrefix("Fetching") && !$0.contains("@") }.map { String($0.prefix(200)) }
-        } else { lastSaid = nil }
-        let listed = GeminiModels.rows(ran.output)
-        if ran.code == 0, !listed.isEmpty {
+        // Prefer ACP's structured `model` + `thought_level` configOptions so each
+        // model family appears once with its real supported efforts; fall back to
+        // `agy models` on older CLIs that don't expose ACP configOptions.
+        var modelsOK = false
+        if let acpEntries = await GeminiACPModels.probe(binary: binary, env: prepared.env, cwd: prepared.cwd,
+                                                        limit: min(10, max(1, deadline.timeIntervalSinceNow)), permit: permit),
+           !acpEntries.isEmpty {
+            guard permit.valid, attempt == mine else { return }
+            let listed = GeminiModels.rows(from: acpEntries)
             models = listed
-            Store.settings.set(listed.map { [$0.model, $0.name] }, forKey: "gemini.models")
+            Store.settings.set(GeminiModels.encode(listed), forKey: "gemini.models")
+            lastSaid = nil
+            modelsOK = true
+        } else {
+            guard permit.valid, attempt == mine else { return }
+            let ran = await Shell.timed(binary, ["models"], env: prepared.env, limit: max(1, deadline.timeIntervalSinceNow),
+                                       in: prepared.cwd, permit: permit, captureErrors: true)
+            guard permit.valid, attempt == mine else { return }
+            guard !ran.late else {
+                lastSaid = "No answer from Antigravity CLI within \(Int(min(25, max(1, within)))) seconds."
+                keep(signedIn: false); return
+            }
+            if ran.code != 0 {
+                lastSaid = (ran.output + "\n" + ran.diagnostic).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                    .last { !$0.isEmpty && !$0.hasPrefix("Fetching") && !$0.contains("@") }.map { String($0.prefix(200)) }
+            } else { lastSaid = nil }
+            let listed = GeminiModels.rows(ran.output)
+            if ran.code == 0, !listed.isEmpty {
+                models = listed
+                Store.settings.set(GeminiModels.encode(listed), forKey: "gemini.models")
+            }
+            modelsOK = ran.code == 0
         }
-        guard ran.code == 0, deadline.timeIntervalSinceNow > 0 else { keep(signedIn: false); return }
+        guard modelsOK, deadline.timeIntervalSinceNow > 0 else { keep(signedIn: false); return }
         // /usage refreshes quota from Google's backend without a model turn.
         // Unlike `models`, this must be able to use the keychain credential.
         // A login it can't use makes it start a sign-in of its own: it
@@ -244,7 +289,7 @@ final class GeminiAccount: ObservableObject {
 
     private func keep(signedIn: Bool?) {
         // A passive refresh during Switch Account must not accept the old
-        // shared login, or finish before its new public identity is read.
+        // shared login before this attempt completes authentication.
         if signedIn == true, let login, waiting == .signingIn, choice?.source != .mac {
             checkedLogin = login.opened || login.authenticated
             return
@@ -321,17 +366,22 @@ final class GeminiAccount: ObservableObject {
                             trouble = "Antigravity couldn't verify Google's sign-in. Try again."
                             return
                         }
-                        await identify(permit: permit, profile: profile, duringSignIn: true)
-                        guard permit.valid, attempt == mine else { return }
-                        guard identity != nil else {
-                            trouble = "Antigravity couldn't confirm the signed-in Google account. Try again."
-                            return
-                        }
+                        // ACP and the fresh backend check prove this sign-in.
+                        // The public TUI header is optional account metadata:
+                        // a fresh CLI may show theme/privacy setup instead of
+                        // that header, even after Google authenticated it.
+                        // Never keep Connect waiting for that unrelated UI or
+                        // label the login with the address the person picked.
                         waiting = nil
                         keep(signedIn: true)
-                        if let picked = selected.email, let actual = identity?.email,
-                           picked.lowercased() != actual.lowercased() {
-                            notice = "You picked \(picked); Google signed in \(actual)."
+                        Task { [weak self] in
+                            guard let self, permit.valid, attempt == mine, ready else { return }
+                            await identify(permit: permit, profile: profile, duringSignIn: true)
+                            guard permit.valid, attempt == mine, ready else { return }
+                            if let picked = selected.email, let actual = identity?.email,
+                               picked.lowercased() != actual.lowercased() {
+                                notice = "You picked \(picked); Google signed in \(actual)."
+                            }
                         }
                         if let settings = SettingsWindow.shared.window, settings.isVisible { settings.makeKeyAndOrderFront(nil) }
                         NSApp.activate()

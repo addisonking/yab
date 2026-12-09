@@ -2,7 +2,7 @@ import Foundation
 
 // A host is kept and sent in its xn-- form; this is how it is read. Each
 // xn-- label is decoded (RFC 3492) unless the name could pass for another
-// one, by the rules of Chromium's IDN spoof checker: one label that fails keeps
+// one, as a Chromium browser's IDN spoof checker decides it: one label that fails keeps
 // the whole host in xn-- form, so "аpple.com" with a Cyrillic а never reads
 // as Apple's.
 enum IDN {

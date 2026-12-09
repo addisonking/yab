@@ -30,6 +30,7 @@ struct PageSaveRoutingTests {
         var captureStatus = PageCaptureStatus(camera: .none, microphone: .none, screen: .none)
         var drawnCalls = 0
         var scripts = 0
+        var articleScripts = 0
         var drawn: Result<Data, Error> = .failure(PageSave.Failure("Drawn full-document PDF unavailable"))
         init(_ engine: PageEngineKind) { self.engine = engine; super.init(frame: .zero) }
         required init?(coder: NSCoder) { nil }
@@ -44,8 +45,21 @@ struct PageSaveRoutingTests {
         func snapshot(_ shot: PageShot, done: @escaping @MainActor (NSImage?, Error?) -> Void) { done(nil, nil) }
         func pdf(rect: CGRect?, done: @escaping @MainActor (Result<Data, Error>) -> Void) { drawnCalls += 1; done(drawn) }
         func evaluate(_ script: PageCode, in world: PageWorld, frame: PageFrame?, gesture: Bool,
-                      done: (@MainActor (Result<Any?, Error>) -> Void)?) { scripts += 1; done?(.success(nil)) }
-        func evaluate(_ script: PageCode, in world: PageWorld, frame: PageFrame?, gesture: Bool) async throws -> Any? { scripts += 1; return nil }
+                      done: (@MainActor (Result<Any?, Error>) -> Void)?) {
+            record(script)
+            done?(.success(nil))
+        }
+        func evaluate(_ script: PageCode, in world: PageWorld, frame: PageFrame?, gesture: Bool) async throws -> Any? {
+            record(script)
+            return nil
+        }
+        private func record(_ script: PageCode) {
+            scripts += 1
+            // The agent also evaluates its privacy guard before and after the article.
+            if case .function(let body, _) = script, body.contains(PageSave.readArticle) {
+                articleScripts += 1
+            }
+        }
         func agentClick(x: Double, y: Double, flags: NSEvent.ModifierFlags) -> Bool { false }
         func agentHover(x: Double, y: Double) -> Bool { false }
         func agentDrag(from: CGPoint, to: CGPoint, done: @escaping @MainActor (Bool) -> Void) { done(false) }
@@ -139,7 +153,7 @@ struct PageSaveRoutingTests {
         }
         let singleData = try Data(contentsOf: single), fallbackData = try Data(contentsOf: fallback)
         #expect(singleData == page.data && fallbackData == page.data)
-        #expect(page.printedCalls == 2 && page.drawnCalls == 0 && page.scripts == 1)
+        #expect(page.printedCalls == 2 && page.drawnCalls == 0 && page.articleScripts == 1)
     }
 
     @Test func nativePrintFailureNeverFallsBackToDrawnOrOriginalPDFBytes() async throws {

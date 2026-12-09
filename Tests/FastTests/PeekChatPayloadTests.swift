@@ -4,10 +4,28 @@ import Testing
 
 @MainActor @Suite(.serialized)
 struct PeekChatPayloadTests {
-    @Test func askCommandUsesPeekWhenTheNormalPagePrefersTheInlineField() {
-        let browser = Browser(windowID: UUID())
+    @Test func askCommandUsesPeekWhenTheNormalPagePrefersTheInlineField() throws {
+        let id = UUID(), browser = Browser(windowID: id)
         let previous = browser.prefs.askOpens
-        defer { browser.prefs.askOpens = previous; browser.letGo() }
+        let previousAI = browser.prefs.aiUse
+        let previousAISetting = Store.settings.object(forKey: AIUse.key)
+        let previousReady = Agents.assumedInTests
+        let previousConnected = Agents.connectedInTests
+        defer {
+            browser.prefs.askOpens = previous
+            browser.prefs.aiUse = previousAI
+            Store.settings.set(previousAISetting, forKey: AIUse.key)
+            Agents.assumedInTests = previousReady
+            Agents.connectedInTests = previousConnected
+            browser.letGo()
+            try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
+        }
+        // Asking about a page requires an available model with AI enabled.
+        // Use the same fixture hooks as AIUseTests, independent of this Mac's setup.
+        browser.prefs.aiUse = .asked
+        Agents.assumedInTests = true
+        Agents.connectedInTests = true
+        try #require(AIUse.offers, "The ask-command fixture needs enabled AI and an available model")
         browser.prefs.askOpens = .line
         let source = Tab(bench: true)
         source.restore(url: URL(string: "https://source.example.test/")!, title: "Underlying page")

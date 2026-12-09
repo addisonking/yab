@@ -1,10 +1,11 @@
 import Foundation
 import UIKit
 
-/// New Tab's field with the keyboard up as Yab opens (request 1086): on a
-/// cold launch and when Yab comes back with no tab open; back to a running
-/// app with a page in front, the page stays. Settings › General › Open
-/// Keyboard at Launch turns it off.
+/// New Tab's field with the keyboard up as Yab opens, as Arc Search does
+/// (request 1086). Arc Search lands in its search bar on a cold launch and
+/// when it comes back with no tab open; back to a running app with a page in
+/// front, the page stays. Settings › General › Open Keyboard at Launch turns
+/// it off, as Arc Search's auto-open keyboard switch does.
 ///
 /// Yab adds one thing: a cold launch right after iOS ended Yab in the
 /// background, into a page left scrolled down, keeps that page. The person

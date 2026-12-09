@@ -104,7 +104,7 @@ struct StreetAddress: Identifiable, Equatable, Codable {
     var found: String?
 
     var line1: String { street.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? "" }
-    /// "Sam R., 221 Mission St", how a list names it.
+    /// "Serena K., 221 Mission St", how a list names it.
     var title: String {
         [name, line1].filter { !$0.isEmpty }.joined(separator: ", ")
     }

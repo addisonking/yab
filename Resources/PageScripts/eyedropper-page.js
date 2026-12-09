@@ -4,7 +4,7 @@
   // and gives the color picked as "#rrggbb" (EyeDropper.swift). As
   // Chrome's: only in a secure context, only with a user's gesture, one
   // at a time, and a signal or Escape ends it with an AbortError.
-  // An extension's own pages count as secure, as in Chromium.
+  // An extension's own pages count as secure, as in Chrome.
   var extensionPage = /^(chrome|webkit)-extension:$/.test(location.protocol);
   if (typeof window === 'undefined' || 'EyeDropper' in window || !(window.isSecureContext || extensionPage)) return;
   var asked = '__YAB_ASKED__', answered = '__YAB_ANSWERED__';

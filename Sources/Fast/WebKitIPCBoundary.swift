@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import os
 
 /// Last UI-process boundary, including ordinary WKWebViews (mail, tools,
 /// extension popups) and QuietScript's private entry point. Checking just the
@@ -89,12 +90,35 @@ enum WebKitIPCBoundary {
         return values.allSatisfy { visit($0, 0) }
     }
 
+    /// Refusals in the unified log, readable there: NSLog's text shows as
+    /// <private>, so a page that lost Yab's scripts left no trace.
+    static let log = Logger(subsystem: "dev.serafim.fast", category: "WebKitIPC")
+
     @discardableResult static func allow(_ values: [Any], _ operation: String) -> Bool {
         guard fits(values) else {
-            NSLog("WebKit IPC refused %@: payload budget exceeded", operation)
+            log.error("refused \(operation, privacy: .public): payload budget exceeded")
             return false
         }
         return true
+    }
+
+    /// The scripts Yab sent through addUserScript. A controller also lists
+    /// the content scripts its extensions inject, which WebKit sends itself,
+    /// as shared-memory attachments, once per granted pattern; their budget
+    /// is the catalog's (`validateExtensions`), never the inline payload's.
+    /// Counted into the aggregate, a few extensions on one site filled it,
+    /// and every script of Yab's own for that page was refused: the float
+    /// script, forms, passkeys (YouTube with SponsorBlock, 1Password and
+    /// Enhancer: 103 extension scripts, 9.2 MB as UTF-16).
+    private static let sent = NSHashTable<WKUserScript>.weakObjects()
+
+    /// Whether `script` may join `existing` on a controller: within the
+    /// script count, all of them, and with Yab's own sources, the ones sent
+    /// through addUserScript, within the payload budget.
+    static func admits(_ script: WKUserScript, into existing: [WKUserScript]) -> Bool {
+        guard existing.count < scriptLimit else { return false }
+        let own = existing.filter { sent.contains($0) }
+        return allow(own.map { $0.source } + [script.source], "addUserScript aggregate")
     }
 
     /// Native WKWebExtension content scripts bypass addUserScript. Validate
@@ -313,12 +337,12 @@ enum WebKitIPCBoundary {
                 // Also stops every clear/re-add survivor loop, even a future
                 // caller that forgets that extension scripts survive a clear.
                 guard !existing.contains(where: { $0 === script }) else { return }
-                guard existing.count < scriptLimit,
-                      allow(existing.map { $0.source } + [script.source], "addUserScript aggregate") else {
-                    NSLog("WebKit IPC refused addUserScript: script count/aggregate budget exceeded")
+                guard admits(script, into: existing) else {
+                    log.error("refused addUserScript: \(existing.count, privacy: .public) scripts there, \(script.source.utf16.count, privacy: .public) characters new")
                     return
                 }
                 call(controller, sel, script)
+                sent.add(script)
             }
             return imp_implementationWithBlock(block)
         }

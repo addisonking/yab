@@ -18,7 +18,7 @@ struct TabDropChoice: Equatable {
 
 /// The row under the hand: New Folder's mark at its start, Split View's at
 /// its end, and between them the name of the one under the hand, the
-/// mark of that one on a plate. Its name fits
+/// mark of that one on a plate (design pick, 2026-11-02). Its name fits
 /// the narrowest column, as two names side by side did not.
 struct TabDropChoices: View {
     let choice: TabDropChoice

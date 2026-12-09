@@ -59,7 +59,7 @@ final class WebPool: NSObject {
     private var initialLoads: Set<Tab.ID> = []
     private var recoveries: [Tab.ID: Int] = [:]
     /// Pages whose process iOS ended while Yab was away: reloaded when Yab
-    /// is back, never shown as stopped.
+    /// is back, as the system browser does, never shown as stopped.
     private var stoppedAway: Set<Tab.ID> = []
     private var failures: [Tab.ID: String] = [:]
     private var loadFailures: [Tab.ID: PageLoadFailure] = [:]
@@ -220,11 +220,11 @@ final class WebPool: NSObject {
         // playing video goes on in it with Yab away (PagePlayback).
         configuration.allowsPictureInPictureMediaPlayback = true
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
-        // Every page zooms with two fingers, paying no mind to a page's
-        // user-scalable=no or maximum-scale: Google Images'
+        // Every page zooms with two fingers, as in the system browser, which pays no mind
+        // to a page's user-scalable=no or maximum-scale: Google Images'
         // viewer says both, so its picture could not be pinched larger.
         configuration.ignoresViewportScaleLimits = true
-        // Safari's own name after WebKit's, as Safari sends it: without it a
+        // Safari's own name after WebKit's, as the system browser sends it: without it a
         // site takes Yab for an app's built-in browser and sends it on to its
         // app (x.com, through redirect.x.com) instead of showing the page.
         configuration.applicationNameForUserAgent = Self.userAgentName
@@ -233,7 +233,7 @@ final class WebPool: NSObject {
         shy.websiteDataStore = .nonPersistent()
         privateConfiguration = shy
         // Extensions run in every ordinary page (Extensions/ExtensionHost);
-        // not in Private, where they stay out unless allowed.
+        // not in Private, as the system browser leaves them out unless allowed.
         if !fixturesEnabled, ExtensionHost.isAvailable { ExtensionHost.shared.attach(configuration, store: dataStore) }
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(appWillResignActive),
@@ -321,7 +321,7 @@ final class WebPool: NSObject {
 
     /// Back from the background: the page on screen whose process stopped
     /// meanwhile loads again at once, with no error pane between. The others
-    /// load when they are shown (view(for:)), so Yab coming
+    /// load when they are shown (view(for:)), as in the system browser, so Yab coming
     /// back with memory still short doesn't load them all at once (#350).
     private func reloadStoppedPages() {
         for (id, failure) in loadFailures where failure.kind == .process && !shown(id) {
@@ -726,14 +726,14 @@ final class WebPool: NSObject {
         fitShield(controller, for: tab.id, url: loadingURL(for: tab))
         view.navigationDelegate = self
         view.uiDelegate = self
-        // WebKit's own swipe from the screen's edges: its pictures
+        // WebKit's own swipe from the screen's edges, as the system browser's: its pictures
         // of the pages, their parallax and shadow. At a first page, where it
-        // can't start, the left edge is BackGestures' (Back/). The
+        // can't start, the left edge is BackGestures' (Back/). Arc Search's
         // swipe from anywhere on the page plays the same (SwipeAnywhere).
         view.allowsBackForwardNavigationGestures = true
         SwipeAnywhere.attach(to: view, host: swipeHost)
         // Opaque, a document with no background of its own is painted
-        // white. The view's own color shows only before the
+        // white, as in the system browser. The view's own color shows only before the
         // page has drawn: the app's ground, so a new tab in Dark doesn't flash.
         view.isOpaque = true
         view.backgroundColor = AppearanceColors.ui(0xFFFFFF, 0x121214)
@@ -2073,7 +2073,7 @@ extension WebPool: WKNavigationDelegate {
         }
         // iOS ends a page's process while Yab is in the background; a reload
         // now would only be ended again. It loads when Yab is back. A tab not
-        // on screen loads once it is shown.
+        // on screen loads once it is shown, as in the system browser.
         if appAway || UIApplication.shared.applicationState != .active || !shown(id) {
             stoppedAway.insert(id)
             invalidateReader(id)
@@ -2348,7 +2348,7 @@ extension WebPool: WKUIDelegate {
         }
     }
 
-    /// A tap on the link's preview opens it here, in the tab.
+    /// A tap on the link's preview opens it here, in the tab, as the system browser's does.
     func webView(_ webView: WKWebView, contextMenuForElement elementInfo: WKContextMenuElementInfo,
                  willCommitWithAnimator animator: UIContextMenuInteractionCommitAnimating) {
         guard let url = elementInfo.linkURL, opensAsTab(url), let id = tabsByView[ObjectIdentifier(webView)],

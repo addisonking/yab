@@ -3,8 +3,8 @@ import Testing
 import WebKit
 @testable import Fast
 
-// A hidden page's timers slow down the longer it stays hidden; an
-// agent's tab keeps WebKit's pace (Web.hiddenTimers).
+// A hidden page's timers slow down the longer it stays hidden, as the system browser's
+// do; an agent's tab keeps WebKit's pace (Web.hiddenTimers).
 @MainActor
 @Suite(.serialized)
 struct HiddenTimersTests {

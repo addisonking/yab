@@ -160,7 +160,7 @@ final class PageMenuTests: XCTestCase {
         XCTAssertFalse(app.fieldRows.contains { $0.action == .findOnPage }, "not counted yet")
         app.field.onThisPage = ("hours", 3)
         let row = app.fieldRows.last
-        XCTAssertEqual(row?.action, .findOnPage, "last, under the rest")
+        XCTAssertEqual(row?.action, .findOnPage, "last, under the rest, as the system browser has it")
         XCTAssertEqual(row?.title, "On This Page · 3 matches")
         XCTAssertNotEqual(app.fieldRows.first?.action, .findOnPage, "never the key's row")
         app.field.onThisPage = ("hours", 1)

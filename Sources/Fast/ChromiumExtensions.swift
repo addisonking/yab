@@ -88,7 +88,7 @@ final class ChromiumExtensions: ObservableObject {
         /// Its manifest's commands, each with the key Chrome gave it.
         var commands: [Command] = []
 
-        /// One of an extension's commands as Chromium keeps it: the key is
+        /// One of an extension's commands as a Chromium browser keeps it: the key is
         /// Chrome's own record of it (CommandService), set from the
         /// manifest's suggestion at install or by chrome://extensions/shortcuts.
         struct Command: Equatable {
@@ -165,7 +165,7 @@ final class ChromiumExtensions: ObservableObject {
     /// its order, with Chrome's facts where this profile has them
     /// (ChromiumExtensionSync).
     @Published private(set) var items: [Item] = []
-    /// This profile's own list, as Chromium last said.
+    /// This profile's own list, as a Chromium browser last said.
     private(set) var rows: [Item] = []
     @Published var failure: String?
     @Published var busy = false
@@ -242,7 +242,7 @@ final class ChromiumExtensions: ObservableObject {
             _ = try await self.request("extension.setEnabled", params: ["extension": .string(id), "enabled": .bool(false)], connectedTo: core)
             self.markOffInWebKitList(id)
         }
-        // "Allow in private tabs", as Chromium's own per-extension switch: what
+        // "Allow in private tabs", as a Chromium browser's own per-extension switch: what
         // a private tab made as this profile's private side runs. Chrome
         // reloads an enabled extension once to apply it.
         let privateTabs = ChromiumPrivateProfiles.extensionsAllowed
@@ -435,7 +435,7 @@ final class ChromiumExtensions: ObservableObject {
         let folder = try await Task.detached(priority: .userInitiated) {
             try ChromiumExtensionPackages.prepare(crx, id: id, root: root)
         }.value
-        // Workers may connect to a desktop host as soon as Chromium loads them.
+        // Workers may connect to a desktop host as soon as a Chromium browser loads them.
         // Place its approved host before loading, rather than racing list().
         let nativeRoot = Store.file("Chromium")
         let nativeFolders = ChromiumNativeHosts.folders()

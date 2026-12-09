@@ -242,7 +242,7 @@ struct ShortcutCatalogTests {
     @MainActor
     @Test func functionKeysAloneAreShortcuts() {
         // Nothing is typed with an F key, so one alone may be a shortcut,
-        // a letter alone still may not.
+        // as in a Chromium browser and Dia; a letter alone still may not.
         #expect(Hotkey("f5", []).isFunctionKey)
         #expect(!Hotkey("f", []).isFunctionKey)
         #expect(!Hotkey("keycode10", []).isFunctionKey)
@@ -250,7 +250,7 @@ struct ShortcutCatalogTests {
         #expect(Keymap.valid(Hotkey("f1", []), for: .newTab))
         #expect(!Keymap.valid(Hotkey("r", []), for: .reload))
         #expect(Hotkey.readings(code: 111, flags: .function, on: .current) == [Hotkey("f12", [])])
-        // F12 is Developer Tools too, while nothing else has it.
+        // F12 is Developer Tools too, as in a Chromium browser, while nothing else has it.
         #expect(Shortcut.also[Hotkey("f12", [])] == .inspector)
         #expect(Shortcut.byAction[.inspector]?.key?.isFunctionKey == false)
     }

@@ -6,7 +6,7 @@ import SwiftUI
 enum When {
     /// The words' language: Yab is English, so "2 days ago" and "5 October"
     /// are said in English on a German or French Mac too, not "vor 2 Tagen"
-    /// beside "Moved or deleted" (a tester's downloads, 2026-10-12). Times of
+    /// beside "Moved or deleted" (Torsten's downloads, 2026-10-12). Times of
     /// day keep the Mac's own format.
     static let words = Locale(identifier: "en_US")
 

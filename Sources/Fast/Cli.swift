@@ -414,7 +414,7 @@ enum Cli {
         case "path":
             print(Memory.folder.path)
         case "setup":
-            // What the new tab offers first: an agent that looks you up
+            // What an agent browser's new tab offers first: an agent that looks you up
             // everywhere it can and files what it finds.
             MainActor.assumeIsolated {
                 AgentCLI.run(["--effort", "high", "--access", "browser", Agents.setUpMemoryPrompt] + args.dropFirst())

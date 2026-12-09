@@ -1,6 +1,8 @@
---- a/chrome/browser/extensions/api/tabs/tabs_api.cc
-+++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
-@@ -1012,12 +1012,27 @@ content::WebContents* ExternalExtensionWindowOwner(
+diff --git a/chrome/browser/extensions/api/tabs/windows_api.cc b/chrome/browser/extensions/api/tabs/windows_api.cc
+index fafb55b..04c191e 100644
+--- a/chrome/browser/extensions/api/tabs/windows_api.cc
++++ b/chrome/browser/extensions/api/tabs/windows_api.cc
+@@ -528,12 +528,27 @@ content::WebContents* ExternalExtensionWindowOwner(
    } else if (!sender) {
      owner = ExternalTabFocus::Get(context);
    }

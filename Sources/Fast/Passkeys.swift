@@ -15,7 +15,8 @@ import WebKit
 // on every site, until the agent restarts with the Mac. Found 24 Sep 2026 on
 // an agent that had held one for a day.
 //
-// So yab carries the ceremony itself, and never opens that operation: it takes the request from the page, checks
+// So yab carries the ceremony itself, as a Chromium browser and Firefox do on the Mac,
+// and never opens that operation: it takes the request from the page, checks
 // it against the frame it came from, and hands it to AuthenticationServices
 // through the API made for browsers, with client data it writes, the origin
 // in it is the one WebKit reports for the frame, never one the page states.
@@ -25,7 +26,7 @@ import WebKit
 // What comes back goes to the page as the credential WebKit would have made.
 //
 // On Chromium tabs with CEF 0127 the Mac's passkeys are offered under the
-// name field, in Yab's own rows, as Chromium offers them
+// name field, in Yab's own rows, as a Chromium browser offers them
 // (ChromiumWebAuthn+Conditional.swift). Not yet on WebKit tabs: pages are
 // told the field has none to offer, so they show their own
 // passkey button, unless a password manager extension that keeps passkeys
@@ -114,8 +115,8 @@ final class Passkeys: NSObject {
         let pageHost: String?
         let window: NSWindow?
         /// An extension's own page, its popup or a window of its own: the
-        /// extension's chrome-extension:// origin, and which sites it may
-        /// ask for: the sites it was given.
+        /// extension's origin as a Chromium browser writes it, and which sites it may
+        /// ask for, as a Chromium browser lets an extension use the sites it was given.
         var extensionPage: ExtensionPage? = nil
         /// A Chromium request, checked by Chromium itself (CEF patch 0113):
         /// the RP ID against the origin and related origins, the frame's
@@ -215,7 +216,7 @@ final class Passkeys: NSObject {
         }
         var clientData = ASPublicKeyCredentialClientData(challenge: challenge, origin: origin)
         // Another site's frame: clientDataJSON says so, with the page it is
-        // in, as Chromium writes it.
+        // in, as a Chromium browser writes it.
         if let verified = caller.chromium {
             clientData.crossOrigin = verified.crossOrigin ? .crossOrigin : .sameOriginWithAncestors
             if verified.crossOrigin { clientData.topOrigin = verified.topOrigin }
@@ -300,13 +301,13 @@ final class Passkeys: NSObject {
         platform.userVerificationPreference = verification
         let prf = Passkeys.prfAssertion(body["prf"])
         platform.prf = prf
-        // A passkey's blob, read or written, as Chromium does through iCloud
+        // A passkey's blob, read or written, as a Chromium browser does through iCloud
         // Keychain (device/fido/mac/icloud_keychain.mm). macOS keeps it for
         // its own passkeys only; a security key's answer says nothing of it.
         platform.largeBlob = Passkeys.largeBlobAssertion(body["largeBlob"])
         var requests: [ASAuthorizationRequest] = [platform]
         // A passkey picked under the box (ChromiumWebAuthn+Conditional) is
-        // the Mac's: no security key is offered beside it, as Chromium sends a
+        // the Mac's: no security key is offered beside it, as a Chromium browser sends a
         // picked iCloud Keychain passkey to iCloud Keychain alone.
         if #available(macOS 14.4, *), body["platformOnly"] as? Bool != true {
             let key = ASAuthorizationSecurityKeyPublicKeyCredentialProvider(relyingPartyIdentifier: rp)
@@ -318,7 +319,8 @@ final class Passkeys: NSObject {
             // A key registered through U2F signs for its AppID, not the RP ID
             // (GitHub's and Google's older security keys).
             if let appid = body["appid"] as? String, !appid.isEmpty { key.appID = appid }
-            if #available(macOS 26.4, *) { key.prf = prf }
+            // Security-key PRF is weak-linked; an OS check alone cannot prove its accessors exist.
+            if #available(macOS 26.4, *), #_hasSymbol(key.prf) { key.prf = prf }
             requests.append(key)
         }
         return requests
@@ -371,7 +373,9 @@ final class Passkeys: NSObject {
             key.excludedCredentials = excluded.map {
                 ASAuthorizationSecurityKeyPublicKeyCredentialDescriptor(credentialID: $0.id, transports: $0.transports)
             }
-            if #available(macOS 26.4, *) { key.prf = Passkeys.prfRegistration(body["prf"]) }
+            if #available(macOS 26.4, *), #_hasSymbol(key.prf) {
+                key.prf = Passkeys.prfRegistration(body["prf"])
+            }
             requests.append(key)
         }
         return requests
@@ -675,7 +679,9 @@ extension Passkeys: ASAuthorizationControllerDelegate, ASAuthorizationController
                 attachment: attachment == .platform ? "platform" : "cross-platform"
             )
             var prf = (credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion)?.prf
-            if #available(macOS 26.4, *), prf == nil { prf = (credential as? ASAuthorizationSecurityKeyPublicKeyCredentialAssertion)?.prf }
+            if #available(macOS 26.4, *), prf == nil,
+               let key = credential as? ASAuthorizationSecurityKeyPublicKeyCredentialAssertion,
+               #_hasSymbol(key.prf) { prf = key.prf }
             if let prf { reply["prf"] = Passkeys.prfReply(first: prf.first, second: prf.second, enabled: nil) }
             if let blob = (credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion)?.largeBlob {
                 reply["largeBlob"] = Passkeys.largeBlobReply(blob)
@@ -692,7 +698,9 @@ extension Passkeys: ASAuthorizationControllerDelegate, ASAuthorizationController
                 attachment: platform?.attachment == .platform ? "platform" : "cross-platform"
             )
             var prf = platform?.prf
-            if #available(macOS 26.4, *), prf == nil { prf = (credential as? ASAuthorizationSecurityKeyPublicKeyCredentialRegistration)?.prf }
+            if #available(macOS 26.4, *), prf == nil,
+               let key = credential as? ASAuthorizationSecurityKeyPublicKeyCredentialRegistration,
+               #_hasSymbol(key.prf) { prf = key.prf }
             if let prf { reply["prf"] = Passkeys.prfReply(first: prf.first, second: prf.second, enabled: prf.isSupported) }
             if let blob = platform?.largeBlob { reply["largeBlob"] = ["supported": blob.isSupported] }
             finish(reply)
@@ -908,7 +916,7 @@ final class PasskeyRelay: NSObject, WKScriptMessageHandlerWithReply, PageScriptR
 
     /// An extension's own pages, its popup, a window of its own, share one
     /// configuration: the patch and its bridge both in the page's world,
-    /// which is the extension's own, where its WebAuthn is answered.
+    /// which is the extension's own, as a Chromium browser answers its WebAuthn there.
     /// Bitwarden unlocks its vault from its popup with a passkey's PRF.
     ///
     /// By a name of its own: a tab showing an extension's page shares this

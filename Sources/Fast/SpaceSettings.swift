@@ -280,7 +280,7 @@ private struct SpaceListRow: View {
             }
         }
         .overlay(alignment: .top) {
-            // From the mark on, not under the grip.
+            // From the mark on, as a launcher's: not under the grip.
             if rule { Divider().padding(.leading, 22).offset(y: -0.5) } // design: the grip's 14 and the row's gap of 8
         }
         .accessibilityElement(children: .combine)

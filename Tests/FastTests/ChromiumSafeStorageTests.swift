@@ -50,6 +50,78 @@ struct ChromiumSafeStorageTests {
     }
 }
 
+/// Register 3241: Deny at the Keychain prompt came back with every helper
+/// start, prompt after prompt. One answer per launch, refusal included.
+struct ChromiumSafeStorageOnceTests {
+    final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+        func next() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value }
+        var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+    }
+
+    @Test func aRefusalIsAskedOnceAndStandsForTheLaunch() {
+        for status in [errSecAuthFailed, errSecUserCanceled] {
+            let once = ChromiumSafeStorage.Once()
+            let asks = Counter()
+            #expect(once.refused == nil)
+            for _ in 0..<5 {
+                #expect(throws: ChromiumSafeStorage.Failure.self) {
+                    try once.value { _ = asks.next(); throw ChromiumSafeStorage.Failure(status: status) }
+                }
+            }
+            #expect(asks.count == 1)
+            #expect(once.refused?.status == status)
+        }
+    }
+
+    @Test func aTransientFailureIsReadAgainAndThenSucceeds() throws {
+        for status in [errSecInteractionNotAllowed, errSecNotAvailable, errSecIO] {
+            let once = ChromiumSafeStorage.Once()
+            let asks = Counter()
+            let secret = Data("synthetic-key".utf8)
+            let read: () throws -> Data = {
+                if asks.next() == 1 { throw ChromiumSafeStorage.Failure(status: status) }
+                return secret
+            }
+            #expect(throws: ChromiumSafeStorage.Failure.self) { try once.value(read) }
+            #expect(once.refused == nil)
+            #expect(try once.value(read) == secret)
+            #expect(try once.value(read) == secret)
+            #expect(asks.count == 2)
+        }
+    }
+
+    @Test func anAllowedReadIsNotRepeatedForARestartedHelper() throws {
+        let once = ChromiumSafeStorage.Once()
+        let asks = Counter()
+        let secret = Data("synthetic-key".utf8)
+        for _ in 0..<3 { #expect(try once.value { _ = asks.next(); return secret } == secret) }
+        #expect(asks.count == 1)
+        #expect(once.refused == nil)
+    }
+
+    @Test func concurrentAskersWaitForTheFirstAnswer() {
+        let once = ChromiumSafeStorage.Once()
+        let asks = Counter()
+        DispatchQueue.concurrentPerform(iterations: 8) { _ in
+            _ = try? once.value {
+                _ = asks.next()
+                Thread.sleep(forTimeInterval: 0.05)
+                throw ChromiumSafeStorage.Failure(status: errSecUserCanceled)
+            }
+        }
+        #expect(asks.count == 1)
+    }
+
+    @Test func anOtherErrorIsNotARefusal() {
+        let once = ChromiumSafeStorage.Once()
+        struct Other: Error {}
+        #expect(throws: ChromiumSafeStorage.Failure.self) { try once.value { throw Other() } }
+        #expect(once.refused == nil)
+    }
+}
+
 struct ChromiumSafeStorageBrokerTests {
     private func exchange(expectedChild: Bool, authorized: Bool = true, provide: @escaping @Sendable () throws -> Data) throws -> Data {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ys-" + UUID().uuidString.prefix(8))

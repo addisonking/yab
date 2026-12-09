@@ -104,7 +104,7 @@ struct SplitPinCommandTests {
             #expect(row.active == right.id)
             #expect(browser.gridPins.count == 1 && browser.pinnedCount == 2)
             let square = try #require(browser.tab(id: restored.first))
-            browser.tapTab(square)
+            try plainTabClick(square, in: browser)
             #expect(browser.stagePair == restored)
             #expect(browser.pinMate(of: square)?.address == right.address)
             Command.unpinTab.run(in: browser)

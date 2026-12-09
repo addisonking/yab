@@ -117,7 +117,7 @@ struct SiteNoticesTests {
         #expect(content.subtitle == "Focus Timer · Work block")
         #expect(content.categoryIdentifier == SiteNotices.extensionCategory)
         #expect(content.threadIdentifier == SiteNotices.thread(origin))
-        // Shown over its own page too.
+        // Shown over its own page too, as a Chromium browser shows it.
         #expect(SiteNotices.presenting(content.userInfo).contains(.banner))
         note.title = ""
         note.chromium?.subtitle = ""

@@ -121,7 +121,12 @@ struct PrivateNamesTests {
                            // macOS 15 only: 26 sets obscuredContentInsets instead (PageFullScreenMove).
                            "_setTopContentInset:",
                            // Download Audio asks only when the page answers it (PageView.audioDocument).
-                           "_isDisplayingStandaloneMediaDocument"]
+                           "_isDisplayingStandaloneMediaDocument",
+                           // An extension's file access; without it there is no file:// pass (WebKitIPCBoundary).
+                           "_hasAccessToFileURLs",
+                           // Chromium DRM resources: the task's frame and its handle, and a
+                           // reported redirect to the canonical origin (ChromiumDRMResources).
+                           "_frame", "_handle", "_didPerformRedirection:newRequest:"]
 
     /// WebKit replaced the CALayer PDF HUD with NSButtons in macOS 27.
     /// The bench must still be able to show it through one real interface.

@@ -9,6 +9,8 @@ struct PinPreviewReadyTests {
 
     private func world(_ body: (Browser, TabGlance, Tab, Tab) -> Void) {
         let id = UUID(), browser = Browser(windowID: id)
+        let savedHover = Store.settings.object(forKey: PinList.recentHoverKey)
+        browser.prefs.pinRecentHover = true
         let tabs = ["one", "two"].map { name in
             let tab = Tab()
             tab.restore(url: URL(string: "https://\(name).test/")!, title: name)
@@ -21,6 +23,8 @@ struct PinPreviewReadyTests {
         defer {
             glance.drop()
             glance.pinLoader = PinList.items
+            browser.prefs.pinRecentHover = savedHover as? Bool ?? false
+            Store.settings.set(savedHover, forKey: PinList.recentHoverKey)
             browser.dozing?.invalidate()
             browser.stuck.timer?.invalidate()
             browser.pressure?.cancel()

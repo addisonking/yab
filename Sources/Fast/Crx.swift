@@ -218,7 +218,7 @@ enum Crx {
         return out
     }
 
-    /// An RSA public key as Chromium writes it (SubjectPublicKeyInfo DER),
+    /// An RSA public key as a Chromium browser writes it (SubjectPublicKeyInfo DER),
     /// checked against a PKCS#1 v1.5 SHA-256 signature.
     private static func verify(rsaSPKI: Data, signature: Data, message: Data) -> Bool {
         var format = SecExternalFormat.formatOpenSSL

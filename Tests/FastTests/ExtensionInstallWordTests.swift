@@ -30,7 +30,7 @@ import Testing
         #expect(word() == nil)                                      // a real install
         #expect(word(broughtIn: true) == "reload")                  // installed in Chrome long ago
         #expect(word(launch: true) == "launch")                     // a later launch: nothing
-        #expect(word(loadedBefore: true, unpacked: true) == "reload") // a folder's Reload, for an unpacked extension
+        #expect(word(loadedBefore: true, unpacked: true) == "reload") // a folder's Reload, as a Chromium browser's unpacked
     }
 
     @Test func fiveFastReloadsInARowThenNoMore() {

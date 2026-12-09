@@ -155,7 +155,7 @@ struct DevStylesPane: View {
     }
 }
 
-/// A rule as Chromium writes it: `selector {`, the declarations a step in,
+/// A rule as a Chromium browser writes it: `selector {`, the declarations a step in,
 /// `}`; where it comes from at the right, a link into Sources.
 struct DevRuleView: View {
     let browser: Browser
@@ -227,7 +227,7 @@ struct DevDeclarationRow: View {
     @State private var editing: Part?
     @State private var draft = ""
     @State private var before: String?
-    /// What the words typed may become, as Chromium's Styles offers it: the
+    /// What the words typed may become, as a Chromium browser's Styles offers it: the
     /// property names, or the keywords of the property, starting so.
     @State private var completions: [String] = []
     @State private var picked = 0
@@ -261,7 +261,7 @@ struct DevDeclarationRow: View {
                     .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Palette.ink.opacity(0.2), lineWidth: 1)) // design: a 9-point color swatch with Chrome's square corner
                     .frame(width: 9, height: 9).padding(.trailing, 4).padding(.top, 3) // design: the swatch on the words' x-height
                     .contentShape(Rectangle())
-                    // A press opens the color picker, as Chromium's swatch does.
+                    // A press opens the color picker, as a Chromium browser's swatch does.
                     .onTapGesture { pickColor(color) }
                     .keyTip(style.editable && !longhand ? "Pick a color" : "")
                     .benchSpot("style \(style.selector) \(property.name) swatch")
@@ -385,7 +385,7 @@ struct DevDeclarationRow: View {
         editing = which
         browser.workbench?.styleEditing = true
     }
-    /// esc: the value as it was before ↑ and ↓ changed it, as Chromium's.
+    /// esc: the value as it was before ↑ and ↓ changed it, as a Chromium browser's.
     private func leave(_ which: Part) {
         // The focus let go of while the field is still there to give it up.
         focused = false
@@ -445,7 +445,7 @@ struct DevCompletionList: View {
     }
 }
 
-/// ↑ and ↓ in a value being edited, as Chromium's Styles: the first number
+/// ↑ and ↓ in a value being edited, as a Chromium browser's Styles: the first number
 /// in it up or down by 1, ⇧ 10, ⌥ 0.1, ⌘ 100, its unit kept, and applied
 /// at once.
 enum DevNudge {
@@ -583,7 +583,7 @@ enum DevSwatch {
     private static let named: [String: NSColor] = ["black": .black, "white": .white, "red": .red, "green": NSColor(srgbRed: 0, green: 0.5, blue: 0, alpha: 1), "blue": .blue, "transparent": .clear, "gray": .gray, "grey": .gray, "orange": .orange, "yellow": .yellow, "purple": .purple]
 }
 
-/// The box model, as Chromium draws it at the foot of Styles and the head
+/// The box model, as a Chromium browser draws it at the foot of Styles and the head
 /// of Computed: margin, border, padding round the content, each side's
 /// size where it stands.
 struct DevBoxModel: View {
@@ -633,7 +633,7 @@ struct DevBoxModel: View {
         DevBoxModel.number(css("\(prefix)-\(side)\(suffix)"))
     }
     private func css(_ name: String) -> String { model.computed.first { $0.name == name }?.value ?? "0" }
-    /// `20px` as 20, `416.5px` as 416.5, three places at most as Chromium.
+    /// `20px` as 20, `416.5px` as 416.5, three places at most as a Chromium browser.
     static func number(_ css: String) -> String {
         guard let value = Double(css.replacingOccurrences(of: "px", with: "")) else { return css }
         return value.formatted(.number.precision(.fractionLength(0...3)).grouping(.never))
@@ -733,7 +733,7 @@ struct DevComputedPane: View {
                         }.buttonStyle(.plain)
                     }
                 }
-                .padding(.leading, 28).padding(.trailing, 8) // design: the trace stands under the property's name, as Chromium's
+                .padding(.leading, 28).padding(.trailing, 8) // design: the trace stands under the property's name, as a Chromium browser's
             }
         }
         .font(DevMono.font(11))
@@ -1016,7 +1016,7 @@ struct DevAccessibilityPane: View {
                             HStack(spacing: 6) {
                                 Text(from + ":").foregroundStyle(Palette.muted)
                                 if let set { Text("\"\(set)\"").foregroundStyle(ConsoleInk.string) } else { Text("Not specified").italic().foregroundStyle(Palette.muted) }
-                            }.padding(.leading, 14) // design: aria-labelledby and aria-label a step in under Name, as Chromium's
+                            }.padding(.leading, 14) // design: aria-labelledby and aria-label a step in under Name, as a Chromium browser's
                         }
                         line("Role", model.ax["role"] as? String ?? "")
                         ForEach(DevAccessibilityPane.flags.indices, id: \.self) { at in

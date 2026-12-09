@@ -2,14 +2,14 @@ import Foundation
 import AppKit
 
 // A file a site starts sending on its own, from a timer or a redirect with
-// nobody's click behind it, is asked about first: "<site>
+// nobody's click behind it, is asked about first, as the system browser asks: "<site>
 // wants to download a file", Allow or Don't Allow, the answer kept for the
 // site until Yab quits. What you started goes ahead as before: a click, a
 // menu's Download, an address typed in the field (a load Yab made that
 // turned into a file before any page came up), an extension's, an agent's.
 //
 // A click gets one file. A page that starts more after it, three from one
-// press, is asked about the rest: "<site> wants to
+// press, is asked about the rest, as a Chromium browser and Arc ask: "<site> wants to
 // download multiple files", Allow or Don't Allow, the answer kept for the
 // site (Site Controls › Automatic downloads lets it go). The next click
 // gets one again.
@@ -26,7 +26,7 @@ import AppKit
 // none of its own (YabCore's AnswerDownloads), so what Site Controls lists
 // is all there is.
 //
-// And every file from the web is marked for quarantine, so macOS checks
+// And every file from the web is marked as the system browser marks it, so macOS checks
 // an app, a disk image or an installer from it before it first opens.
 
 @MainActor
@@ -83,7 +83,7 @@ enum SiteDownloads {
     }
 
     /// What the site was told about more files than a click asks for:
-    /// kept until it is let go in Site Controls.
+    /// kept, as a Chromium browser keeps it, until it is let go in Site Controls.
     static func many(for host: String) -> Bool? {
         Store.settings.object(forKey: manyKey(Browser.site(host))) as? Bool
     }
@@ -123,7 +123,7 @@ enum SiteDownloads {
 
     static func remember(_ host: String, _ yes: Bool) { said[Browser.site(host)] = yes }
 
-    /// Marked for quarantine, so Gatekeeper asks before an
+    /// Marked as the system browser marks a download, so Gatekeeper asks before an
     /// app or an installer from it opens. macOS 27 left the addresses
     /// given here out of its quarantine event (checked 2026-10-15); they
     /// are on the file anyway, as kMDItemWhereFroms. Yab's own updates

@@ -20,7 +20,7 @@ extension StateCatalog {
             app.chrome.setFolded(true)
         },
 
-        NamedState("page.folded", "Scrolling without Now", "The plate alone in a capsule: 158 wide, centered.") { app in
+        NamedState("page.folded", "Scrolling without Now", "The plate alone in a capsule, as in the system browser: 158 wide, centered.") { app in
             app.chrome.setFolded(true)
         },
 
@@ -43,7 +43,7 @@ extension StateCatalog {
             pager.hold(at: -170)
             if let after = app.surfaces.pageSwipe?.after { await app.pages.waitUntilPainted(after.id, timeout: .seconds(8)) }
         },
-        NamedState("page.4a", "Swipe started", "≡ and ↻ are gone, the pill shrank to the address and hugs the side it leaves toward.") { app in
+        NamedState("page.4a", "Swipe started", "As in the system browser: ≡ and ↻ are gone, the pill shrank to the address and hugs the side it leaves toward.") { app in
             Pager.of(app).hold(at: -60)
         },
         NamedState("page.4c", "Swipe past the middle", "The leaving pill faded out, the incoming one slid in from the other side with its address.") { app in

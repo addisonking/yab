@@ -312,7 +312,7 @@ public enum MailSense {
 
     /// The line of a mail that asks: its last question, not its greeting
     /// ("Would you like to schedule a consultation?" over "Hi good
-    /// morning, Sam. I apologize…"); its start when no sentence asks
+    /// morning, Serena. I apologize…"); its start when no sentence asks
     /// or the start shows the question already.
     static func question(_ words: String) -> String {
         let flat = words.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression) as NSString

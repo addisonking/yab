@@ -366,7 +366,7 @@ enum Glow {
     @MainActor static var hold: Double = 0.14
 }
 
-/// The card a key is recorded in, and an alias refused in:
+/// The card a key is recorded in, and an alias refused in, the earlier app's:
 /// what was pressed or typed at full size, a line under it, and how to
 /// close it. Its top lights green in the moment a key lands and red in the
 /// moment one is refused, up fast and out slowly, once.

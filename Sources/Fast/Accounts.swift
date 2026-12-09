@@ -38,7 +38,7 @@ struct AccountList: View {
                 list(upper, in: rows)
             }
             ForEach(Array(rows.enumerated()).filter { $0.element.footer }, id: \.element.id) { at, item in
-                // A hairline over another device's passkey, setting the footer apart.
+                // A hairline over another device's passkey, as a Chromium browser's footer has.
                 if case .otherPasskey = item.kind, !upper.isEmpty { FieldListSeparator() }
                 row(item, at: at)
             }
@@ -114,10 +114,10 @@ struct AccountList: View {
         case .email:
             FieldListWell(glyph: "envelope")
         case .passkey:
-            // The site's own mark: the page's icon on a passkey.
+            // The site's own mark, as a Chromium browser shows the page's icon on a passkey.
             LoginSiteMark(host: item.host, badge: nil)
         case .otherPasskey:
-            // The device icon.
+            // Chrome's device icon.
             FieldListWell(glyph: item.glyph ?? "iphone")
         }
     }

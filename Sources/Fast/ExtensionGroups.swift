@@ -102,7 +102,7 @@ final class ExtensionGroups {
 
     func run(_ api: String, _ args: [Any], context: WKWebExtensionContext) throws -> Any? {
         // chrome.tabGroups is the permission's; tabs.group and ungroup are
-        // any extension's, as in Chromium. The permission named in the
+        // any extension's, as in Chrome. The permission named in the
         // manifest, or optional and granted since: OneTab asks for it at its
         // button's first press (or it was ticked when it was added), and
         // every call it then made was refused as never asked for, which
@@ -257,7 +257,7 @@ final class ExtensionGroups {
 
     /// The tabs whose group changed, as [place in the row, new group id]. A
     /// tab not seen before was in none: one opened since and put in a
-    /// group is told, as Chromium tells a tab inserted into a group.
+    /// group is told, as Chrome tells a tab inserted into a group.
     nonisolated static func regrouped(from before: [UUID: Int], to row: [(UUID, Int)]) -> [[Int]] {
         row.enumerated().compactMap { place, entry in
             guard (before[entry.0] ?? -1) != entry.1 else { return nil }

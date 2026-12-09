@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// A row of ⌘T's list, right-clicked: the row chosen, and ⌘K's panel up
-/// with what it can have done to it, and not a menu of its own. A view over the row that takes
+/// with what it can have done to it, as a launcher's right-click opens its
+/// Action Panel and not a menu of its own. A view over the row that takes
 /// only a right-click or a control-click; every other press, and the
 /// pointer's hover, go through to the row.
 struct FieldRowMenu: NSViewRepresentable {

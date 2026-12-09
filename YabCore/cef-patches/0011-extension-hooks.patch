@@ -1,3 +1,5 @@
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index 66064c1..72e2357 100644
 --- a/cef/include/cef_display_handler.h
 +++ b/cef/include/cef_display_handler.h
 @@ -51,6 +51,7 @@
@@ -8,7 +10,7 @@
  
  ///
  /// Implement this interface to handle events related to browser display state.
-@@ -232,6 +233,26 @@
+@@ -232,6 +233,26 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual void OnExternalSelectMenuDismissed(CefRefPtr<CefBrowser> browser,
                                               int token) {}
@@ -35,9 +37,11 @@
  #endif
  
  #if CEF_API_ADDED(13700)
---- a/cef/libcef/browser/browser_contents_delegate.cc	2026-10-26 23:01:13
-+++ b/cef/libcef/browser/browser_contents_delegate.cc	2026-10-26 23:02:21
-@@ -38,6 +38,7 @@
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 5a918c2..d35ed63 100644
+--- a/cef/libcef/browser/browser_contents_delegate.cc
++++ b/cef/libcef/browser/browser_contents_delegate.cc
+@@ -39,6 +39,7 @@
  
  #if BUILDFLAG(IS_MAC)
  #include "base/functional/bind.h"
@@ -45,17 +49,19 @@
  #include "cef/libcef/browser/views/external_text_input.h"
  #include "cef/libcef/browser/views/external_text_value.h"
  #endif
-@@ -100,6 +101,7 @@
-     content::WebContents* new_contents) {
+@@ -102,6 +103,7 @@ void CefBrowserContentsDelegate::ObserveWebContents(
+   find_observation_.Reset();
  #if BUILDFLAG(IS_MAC)
    external_text_input_.reset();
 +  cef::external_host::InstallExtensionHooks();
  #endif
    WebContentsObserver::Observe(new_contents);
  #if BUILDFLAG(IS_MAC)
---- a/cef/libcef/browser/views/external_host_mac.h	2026-10-26 23:01:12
-+++ b/cef/libcef/browser/views/external_host_mac.h	2026-10-26 23:02:21
-@@ -10,5 +10,7 @@
+diff --git a/cef/libcef/browser/views/external_host_mac.h b/cef/libcef/browser/views/external_host_mac.h
+index a995bb3..9f4d566 100644
+--- a/cef/libcef/browser/views/external_host_mac.h
++++ b/cef/libcef/browser/views/external_host_mac.h
+@@ -10,5 +10,7 @@ bool SetFocus(views::Widget* widget, CefRefPtr<CefBrowserView> browser_view,
                bool focused);
  void Attach(views::Widget* widget, CefBrowserHostBase* browser);
  bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index);
@@ -63,8 +69,10 @@
 +void InstallExtensionHooks();
  }  // namespace cef::external_host
  #endif
---- a/cef/libcef/browser/views/external_host_mac.mm	2026-10-26 23:01:12
-+++ b/cef/libcef/browser/views/external_host_mac.mm	2026-10-26 23:02:21
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index 84a52cd..20a889e 100644
+--- a/cef/libcef/browser/views/external_host_mac.mm
++++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -21,6 +21,9 @@
  #include "cef/libcef/common/api_version_util.h"
  #include "cef/include/cef_values.h"
@@ -75,11 +83,10 @@
  
  namespace cef::external_host {
  namespace {
-@@ -352,6 +355,107 @@
- };
+@@ -353,6 +356,107 @@ class ExternalFocus : public content::WebContentsObserver,
  WEB_CONTENTS_USER_DATA_KEY_IMPL(ExternalFocus);
  }  // namespace
-+
+ 
 +namespace {
 +// The CEF browser and display handler whose page owns |contents|.
 +CefRefPtr<CefDisplayHandler> DisplayHandlerFor(
@@ -180,34 +187,39 @@
 +  hooks.popup_closed = &PopupClosed;
 +  hooks.tab_created = &TabCreated;
 +}
- 
++
  bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index) {
    auto browser = CefBrowserHostBase::FromBrowser(browser_view->GetBrowser());
---- a/chrome/browser/extensions/api/tabs/tabs_api.cc	2026-10-26 23:01:12
-+++ b/chrome/browser/extensions/api/tabs/tabs_api.cc	2026-10-26 23:02:21
+   auto* contents = browser ? browser->GetWebContents() : nullptr;
+diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/extensions/api/tabs/tabs_api.cc
+index fa19033..60b4ae8 100644
+--- a/chrome/browser/extensions/api/tabs/tabs_api.cc
++++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
 @@ -3,6 +3,7 @@
  // found in the LICENSE file.
  
  #include "chrome/browser/extensions/api/tabs/tabs_api.h"
 +#include "chrome/browser/extensions/external_action_origin.h"
  
+ #include "base/memory/weak_ptr.h"
  #include "base/metrics/histogram_functions.h"
- #include "base/metrics/histogram_macros.h"
-@@ -2400,6 +2401,12 @@
-   }
+@@ -1135,6 +1136,12 @@ void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
  
    content::WebContents* new_contents = result.value();
-+
+ 
 +  // Tell an embedder that keeps its own tab model what was asked for.
 +  if (auto hook = GetExternalExtensionHooks().tab_created) {
 +    hook(new_contents, opener_tab, active_.value_or(true), index_.value_or(-1),
 +         extension() ? extension()->id() : std::string());
 +  }
- 
++
  #if BUILDFLAG(FULL_SAFE_BROWSING)
-   tabs_internal::NotifyExtensionTelemetry(
---- a/chrome/browser/extensions/external_action_origin.h	2026-10-26 23:01:12
-+++ b/chrome/browser/extensions/external_action_origin.h	2026-10-26 23:02:21
+   NotifyExtensionTelemetry(Profile::FromBrowserContext(browser_context()),
+                            extension(), safe_browsing::TabsApiInfo::CREATE,
+diff --git a/chrome/browser/extensions/external_action_origin.h b/chrome/browser/extensions/external_action_origin.h
+index ba88d13..5564f92 100644
+--- a/chrome/browser/extensions/external_action_origin.h
++++ b/chrome/browser/extensions/external_action_origin.h
 @@ -12,7 +12,32 @@
  #include "content/public/browser/weak_document_ptr.h"
  #include "content/public/browser/web_contents.h"
@@ -241,8 +253,10 @@
  // UI sequence only. Owned by the actual action popup WebContents. Capture at
  // TriggerPopup, before asynchronous toolbar animation or document loading.
  // Neither a window title nor the currently active tab can recreate this owner.
---- a/chrome/browser/ui/views/extensions/extension_popup.cc	2026-10-26 23:01:12
-+++ b/chrome/browser/ui/views/extensions/extension_popup.cc	2026-10-26 23:02:21
+diff --git a/chrome/browser/ui/views/extensions/extension_popup.cc b/chrome/browser/ui/views/extensions/extension_popup.cc
+index b401483..9c83d13 100644
+--- a/chrome/browser/ui/views/extensions/extension_popup.cc
++++ b/chrome/browser/ui/views/extensions/extension_popup.cc
 @@ -3,6 +3,7 @@
  // found in the LICENSE file.
  
@@ -251,7 +265,7 @@
  #if BUILDFLAG(ENABLE_CEF)
  #include "chrome/browser/extensions/external_action_origin.h"
  #endif
-@@ -143,6 +144,12 @@
+@@ -144,6 +145,12 @@ void ExtensionPopup::OnWidgetDestroying(views::Widget* widget) {
    extension_registry_observation_.Reset();
    security_dialog_tracker_observation_.Reset();
    extension_view_ = nullptr;
@@ -264,7 +278,7 @@
    host_.reset();
    browser_ = nullptr;
  }
-@@ -345,6 +352,12 @@
+@@ -347,6 +354,12 @@ void ExtensionPopup::ShowBubble() {
  
    GetWidget()->Show();
    withheld_from_view_.reset();

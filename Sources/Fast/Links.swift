@@ -55,7 +55,8 @@ final class Links: NSObject, NSApplicationDelegate {
     /// shutting down arrives as an Apple event and goes without a word, and
     /// with the window closed there is nothing to ask it in.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // A page holding something typed asks first (LeavePage.swift), and its Leave is the quit's yes. Most pages
+        // A page holding something typed asks first, as in the system browser
+        // (LeavePage.swift), and its Leave is the quit's yes. Most pages
         // answer in this call; one that asks or is slow to answer quits
         // again once it has.
         var pagesAsked = false

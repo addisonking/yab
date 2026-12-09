@@ -107,7 +107,7 @@ struct ApprovalDetailTests {
     @Test func aCardKeptOnThePhoneIsWhatWalletKeeps() throws {
         let seal = Seal(key: SymmetricKey(size: .bits256))
         let cid = UUID().uuidString
-        let fields = try AssistantWallet.card(id: cid, number: "4242 4242 4242 4242", csc: "123", name: "Sam R", month: 8, year: 2029, seal: seal)
+        let fields = try AssistantWallet.card(id: cid, number: "4242 4242 4242 4242", csc: "123", name: "Serena K", month: 8, year: 2029, seal: seal)
         let opened = try #require(fields["secret"]?.string.flatMap { seal.reveal($0, in: .init(collection: SyncCollection.card, id: cid)) })
         let secret = try #require(JSONSerialization.jsonObject(with: opened) as? [String: String])
         #expect(secret == ["number": "4242424242424242", "csc": "123"])
@@ -116,7 +116,7 @@ struct ApprovalDetailTests {
             _ = try AssistantWallet.card(id: cid, number: "4242 4242 4242 4241", csc: "", name: "", month: 8, year: 2029, seal: seal)
         }
         let aid = UUID().uuidString
-        let place = try AssistantWallet.address(id: aid, name: "Sam", street: "1 Main St\nApt 4", city: "Brooklyn", postal: "11201", seal: seal)
+        let place = try AssistantWallet.address(id: aid, name: "Serena", street: "1 Main St\nApt 4", city: "Brooklyn", postal: "11201", seal: seal)
         let plain = try #require(place["secret"]?.string.flatMap { seal.reveal($0, in: .init(collection: SyncCollection.address, id: aid)) })
         // The Mac's Wallet reads it as a StreetAddress.
         let address = try JSONDecoder().decode(StreetAddress.self, from: plain)

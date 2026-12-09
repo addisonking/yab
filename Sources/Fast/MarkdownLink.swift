@@ -100,7 +100,7 @@ enum MarkdownLink {
         }
         board.clearContents()
         board.setString(text, forType: .string)
-        // Charset said: HTML on the clipboard with no charset is
+        // Said, as a Chromium browser says it: HTML on the clipboard with no charset is
         // read as Latin-1: Notes, Mail and TextEdit made "Café" into "CafÃ©".
         board.setString("<meta charset='utf-8'>" + html, forType: .html)
         if pages.count == 1 { board.setString(pages[0].url.absoluteString, forType: .URL) }

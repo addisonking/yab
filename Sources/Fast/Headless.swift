@@ -26,7 +26,7 @@ import AppKit
 // agents work can close the windows and let them finish (linger): the
 // menu bar mark stays, and it quits when the last task ends.
 //
-// PLAN-headless.md has why.
+// PLAN-headless.md has why, and what an agent browser does instead.
 @MainActor
 enum Headless {
     /// Started for agents, hidden. Read once: the flag the launch was given.

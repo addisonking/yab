@@ -62,8 +62,8 @@ final class HeadPeek: ObservableObject {
 /// inner corners squaring against the page, the shadow going
 /// while the page makes room in the same beat; putting the column away
 /// takes the same path back, into the card and then out past the edge. The
-/// way a tray grows into the full screen and back: one surface at two
-/// sizes.
+/// way a wallet app grows a tray into the full screen and back: one
+/// surface at two sizes.
 ///
 /// Coming in from the edge it arrives whole and already composed, and does
 /// nothing on the way but travel. Put away, it leaves as it was, flush,
@@ -502,7 +502,7 @@ final class ColumnView: NSView {
         // own layers hidden, a layer holding both kinds kept what it drew
         // itself: with glass or a see-through window (a shadow somewhere in
         // the head) the space's name, its pins or rows stood still over the
-        // row as it slid, the next space's drawn through them (a tester,
+        // row as it slid, the next space's drawn through them (Ganidhu,
         // 2026-10-10: "the tabs sort of overlap").
         var beside: CGImage?
         if !parts.casting.isEmpty {

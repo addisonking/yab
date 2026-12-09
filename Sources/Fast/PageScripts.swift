@@ -108,7 +108,7 @@ enum PageScripts {
             // The page's icons as its script changes them after load (Icons.swift).
             icons,
             // The page's EyeDropper, the Mac's color sampler, with its bridge
-            // (EyeDropper.swift), in every frame.
+            // (EyeDropper.swift), in every frame as a Chromium browser has it.
             eyeDropper, eyeDropperBridge,
         ]
         // A document that came as JSON, as a tree or as text (JSONView.swift);
@@ -264,8 +264,8 @@ enum PageScripts {
     private static let passkeyBridge = script(PasskeyRelay.bridge, .atDocumentStart, mainOnly: false)
     private static let share = script(ShareScript.page, .atDocumentStart, mainOnly: false, in: .page)
     /// RTCPeerConnection relay-only and without STUN servers: no address of
-    /// this Mac reaches a site past the proxy (Chromium's
-    /// disable_non_proxied_udp policy).
+    /// this Mac reaches a site past the proxy, as a Chromium browser's
+    /// disable_non_proxied_udp.
     private static let webrtcRelay = script(#"""
     (function () {
       var Own = window.RTCPeerConnection;

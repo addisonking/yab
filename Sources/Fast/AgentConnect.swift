@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 // Settings › Agents before an agent is connected, and just after: not a form
-// but a way in, in the middle of the pane, as Spaces and Extensions are.
-// Four providers in a fixed order, with
+// but a way in, in the middle of the pane, as Spaces and Extensions are and
+// as the earlier app connects Spotify. Four providers in a fixed order, with
 // one explicit choice. From the press on, the
 // agent's mark wears a ring round its square and the button says in its
 // own place what is under way; a failure is said under it until the next

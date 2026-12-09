@@ -1,6 +1,8 @@
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index 1c76db5..e80e1ec 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
-@@ -38,6 +38,8 @@
+@@ -39,6 +39,8 @@
  #include "base/no_destructor.h"
  #include <map>
  #include <cmath>
@@ -9,11 +11,10 @@
  #include "base/command_line.h"
  #include "cef/libcef/browser/chrome/chrome_browser_host_impl.h"
  #include "cef/libcef/browser/browser_platform_delegate.h"
-@@ -233,6 +235,21 @@
-   void WebContentsDestroyed() override {
+@@ -235,6 +237,21 @@ class ExternalVisibility
      observation_.Reset();
      Observe(nullptr);
-+  }
+   }
 +  // A discarded page draws nothing until it is shown and restored, so its
 +  // hidden producer window gives up its compositor's frame sink meanwhile:
 +  // a sleeping tab keeps no Display, frame resources or CALayer tree in the
@@ -28,12 +29,15 @@
 +    if (host) {
 +      host->ReleaseCompositorWhileHidden();
 +    }
-   }
++  }
   private:
    friend class content::WebContentsUserData<ExternalVisibility>;
+   explicit ExternalVisibility(content::WebContents* contents)
+diff --git a/components/viz/host/host_frame_sink_manager.cc b/components/viz/host/host_frame_sink_manager.cc
+index 0b89f0a..9251ad5 100644
 --- a/components/viz/host/host_frame_sink_manager.cc
 +++ b/components/viz/host/host_frame_sink_manager.cc
-@@ -137,6 +137,19 @@
+@@ -137,6 +137,19 @@ void HostFrameSinkManager::CancelNonEmptyFrameNotification(
    }
  }
  
@@ -53,9 +57,11 @@
  void HostFrameSinkManager::InvalidateFrameSinkId(
      const FrameSinkId& frame_sink_id,
      HostFrameSinkClient* client,
+diff --git a/components/viz/host/host_frame_sink_manager.h b/components/viz/host/host_frame_sink_manager.h
+index 891beb5..c82d6c4 100644
 --- a/components/viz/host/host_frame_sink_manager.h
 +++ b/components/viz/host/host_frame_sink_manager.h
-@@ -153,6 +153,13 @@
+@@ -153,6 +153,13 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
    // closed. `callback` if non-null is called after invalidation is done on
    // service side, or if there are errors before service side is able to
    // complete the invalidation. Thus it is safe use `callback` for clean up.
@@ -69,6 +75,8 @@
    void InvalidateFrameSinkId(const FrameSinkId& frame_sink_id,
                               HostFrameSinkClient* client,
                               base::OnceClosure callback);
+diff --git a/ui/compositor/recyclable_compositor_mac.cc b/ui/compositor/recyclable_compositor_mac.cc
+index 179a221..fdb97d8 100644
 --- a/ui/compositor/recyclable_compositor_mac.cc
 +++ b/ui/compositor/recyclable_compositor_mac.cc
 @@ -4,10 +4,15 @@
@@ -87,7 +95,7 @@
  #include "ui/accelerated_widget_mac/window_resize_helper_mac.h"
  #include "ui/base/ui_base_features.h"
  #include "ui/compositor/compositor.h"
-@@ -63,6 +68,32 @@
+@@ -63,6 +68,32 @@ void RecyclableCompositorMac::Unsuspend() {
    compositor_suspended_lock_ = nullptr;
  }
  
@@ -120,9 +128,11 @@
  void RecyclableCompositorMac::UpdateSurface(
      const gfx::Size& size_pixels,
      float scale_factor,
+diff --git a/ui/compositor/recyclable_compositor_mac.h b/ui/compositor/recyclable_compositor_mac.h
+index 4ad358d..a80ea59 100644
 --- a/ui/compositor/recyclable_compositor_mac.h
 +++ b/ui/compositor/recyclable_compositor_mac.h
-@@ -46,6 +46,14 @@
+@@ -46,6 +46,14 @@ class COMPOSITOR_EXPORT RecyclableCompositorMac
    void Suspend();
    void Unsuspend();
  
@@ -137,7 +147,7 @@
    // Update the compositor's surface information, if needed.
    void UpdateSurface(const gfx::Size& size_pixels,
                       float scale_factor,
-@@ -69,6 +77,7 @@
+@@ -69,6 +77,7 @@ class COMPOSITOR_EXPORT RecyclableCompositorMac
    std::unique_ptr<ui::AcceleratedWidgetMac> accelerated_widget_mac_;
    ui::Compositor compositor_;
    std::unique_ptr<ui::CompositorLock> compositor_suspended_lock_;
@@ -145,9 +155,11 @@
  };
  
  }  // namespace ui
+diff --git a/ui/views/cocoa/native_widget_mac_ns_window_host.h b/ui/views/cocoa/native_widget_mac_ns_window_host.h
+index f582fec..a5367d0 100644
 --- a/ui/views/cocoa/native_widget_mac_ns_window_host.h
 +++ b/ui/views/cocoa/native_widget_mac_ns_window_host.h
-@@ -280,6 +280,14 @@
+@@ -282,6 +282,14 @@ class VIEWS_EXPORT NativeWidgetMacNSWindowHost
    bool EnableExternalHosting();
    bool externally_hosted() const { return externally_hosted_; }
    bool SetExternalHostFocus(bool focused);
@@ -160,9 +172,9 @@
 +  // holding the window visible only defers it.
 +  void ReleaseCompositorWhileHidden();
  
-   void SetVisibilityState(remote_cocoa::mojom::WindowVisibilityState new_state);
- 
-@@ -576,6 +584,7 @@
+   // Exposes the timer that debounces becoming occluded, so tests can check
+   // whether a hide is pending and fire it without waiting.
+@@ -585,6 +593,7 @@ class VIEWS_EXPORT NativeWidgetMacNSWindowHost
    std::vector<uint8_t> state_restoration_data_;
    bool is_visible_ = false;
    bool externally_hosted_ = false;
@@ -170,6 +182,8 @@
    // This tracks -[NSWindow isOnActiveSpace].
    bool is_on_active_space_ = false;
    bool target_fullscreen_state_ = false;
+diff --git a/ui/views/cocoa/native_widget_mac_ns_window_host.mm b/ui/views/cocoa/native_widget_mac_ns_window_host.mm
+index d329f54..2ceedbb 100644
 --- a/ui/views/cocoa/native_widget_mac_ns_window_host.mm
 +++ b/ui/views/cocoa/native_widget_mac_ns_window_host.mm
 @@ -5,6 +5,8 @@
@@ -181,10 +195,11 @@
  #include <tuple>
  #include <utility>
  
-@@ -1169,6 +1171,17 @@
+@@ -1184,6 +1186,19 @@ void NativeWidgetMacNSWindowHost::UpdateCompositorVisibility() {
    const bool was_layer_visible = layer()->visible();
-   layer()->SetVisible(visible);
-   if (visible) {
+   const bool was_compositor_visible = compositor_->compositor()->IsVisible();
+   layer()->SetVisible(layer_visible);
++  if (layer_visible) {
 +    // Shown again (or captured): the frame sink comes back first
 +    // (ReleaseCompositorWhileHidden), and the compositor it was taken from was
 +    // made invisible for it. Only a show ends the release; a capture's end
@@ -196,12 +211,13 @@
 +      compositor_->RestoreFrameSink();
 +      compositor_->compositor()->SetVisible(true);
 +    }
-     if (base::FeatureList::IsEnabled(
-             views::features::kNotifyCompositorOfWindowVisibilityOnMacOs)) {
-       compositor_->compositor()->SetVisible(true);
-@@ -1185,6 +1198,28 @@
-             views::features::kNotifyCompositorOfWindowVisibilityOnMacOs)) {
-       compositor_->compositor()->SetVisible(false);
++  }
+ 
+   const bool is_headless = display::Screen::Get()->IsHeadless();
+   if (!is_headless && (notify_window || notify_space || notify_occlusion)) {
+@@ -1215,6 +1230,28 @@ void NativeWidgetMacNSWindowHost::UpdateCompositorVisibility() {
+     if (!is_headless) {
+       compositor_->Suspend();
      }
 +    if (release_compositor_while_hidden_) {
 +      compositor_->compositor()->SetVisible(false);

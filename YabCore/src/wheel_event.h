@@ -3,7 +3,7 @@
 #import <AppKit/AppKit.h>
 #include <cmath>
 
-// A wheel for a Chromium page's view, as Chromium has it from AppKit (R2566).
+// A wheel for a Chromium page's view, as a Chromium browser has it from AppKit (R2566).
 // The client sends the scroll's own CGEvent, whole (CGEventCreateData), so
 // WebMouseWheelEventBuilder reads what it reads in Chrome: the continuous bit,
 // a precise device's point deltas, a notch's accelerated lines and its ticks,

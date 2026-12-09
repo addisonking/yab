@@ -47,6 +47,6 @@ enum EntranceSamples {
         NowShelfRow(id: "mail.t2", title: "Chase card payment $1,240", detail: "Chase · today 12:00", who: "Chase",
                     host: "chase.com", web: nil, message: nil, order: 1),
         NowShelfRow(id: "mail.t3", title: "Mark is waiting on what you promised", detail: "Fri · Invite links for the team",
-                    who: "Mark", host: "example.com", web: nil, message: nil, order: 2),
+                    who: "Mark", host: "2labs.dev", web: nil, message: nil, order: 2),
     ]
 }

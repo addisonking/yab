@@ -268,13 +268,26 @@ final class ReleaseGuardsTests: XCTestCase {
 
     /// The limit an agent pays under without asking is in US dollars. Other
     /// dollars and pesos aren't US dollars, and a decimal comma is read as
-    /// one: R$ 1.234,56, about 220 US dollars, counted as $1.23.
+    /// one: R$ 1.234,56 counted as $1.23.
     func testOnlyUSDollarsCountTowardTheLimitAsWritten() {
         XCTAssertEqual(AgentRules.dollars("$42.10"), 42.10)
         XCTAssertEqual(AgentRules.dollars("US$42.10"), 42.10)
+        XCTAssertEqual(AgentRules.dollars("US $42.10"), 42.10)
         XCTAssertEqual(AgentRules.dollars("$1,234.56"), 1234.56)
         XCTAssertEqual(AgentRules.dollars("$1.234,56"), 1234.56)
-        for amount in ["R$1.234,56", "HK$780.00", "MX$1,000.00", "Mex$19.99", "CAD$5.00", "AR$19.99", "A$50.00", "CA$20", "€1.299,00", "$"] {
+        XCTAssertEqual(AgentRules.dollars("$1.23"), 1.23)
+        XCTAssertEqual(AgentRules.dollars("$1.2345"), 1.2345)
+        XCTAssertEqual(AgentRules.dollars("$1234.567"), 1234.567)
+        XCTAssertEqual(AgentRules.dollars("$1 234.56"), 1234.56)
+        XCTAssertEqual(AgentRules.dollars("$1\u{00a0}234.56"), 1234.56)
+        XCTAssertEqual(AgentRules.dollars("US$1\u{202f}234.56"), 1234.56)
+        for amount in ["US$1'234.56", "US$1’234.56", "$5 CAD", "$1_234.56", "$1-234.56", "$1/234.56"] {
+            XCTAssertNil(AgentRules.dollars(amount), "Unknown whole monetary token: " + amount)
+        }
+        for amount in ["$1.234", "US$1.234", "USD$1.234", "US$20.000", "$123.456"] {
+            XCTAssertNil(AgentRules.dollars(amount), "Ambiguous single-dot money: " + amount)
+        }
+        for amount in ["R$1.234,56", "HK$780.00", "MX$1,000.00", "Mex$19.99", "CAD$5.00", "CAD $5.00", "AR$19.99", "A$50.00", "CA$20", "€1.299,00", "$"] {
             XCTAssertNil(AgentRules.dollars(amount), amount)
         }
     }

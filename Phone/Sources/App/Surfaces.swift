@@ -139,8 +139,8 @@ final class Surfaces {
     // MARK: - the toast
 
     struct Toast: Equatable, Sendable {
-        /// Under the status bar, or at the bottom over the plate (the page
-        /// menu's Copy Link, where the finger just was).
+        /// Under the status bar, or at the bottom over the plate (Link
+        /// Copied from the page menu, where the finger just was).
         enum Place: Equatable, Sendable { case top, bottom }
         var id = UUID()
         var text: String

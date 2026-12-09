@@ -89,7 +89,7 @@
   async function documentRoot(){const root=await new Promise(resolve=>WI.domManager.requestDocument(resolve));if(!root)throw Error('WebKit has no document');return root;}
   function domChildren(n){const all=[...(n.children||[]),...(n.shadowRoots?.()||[]),...(n.pseudoElements?.().values?.()||[])];if(n._contentDocument)all.push(n._contentDocument);const template=n.templateContent?.();if(template)all.push(template);return [...new Map(all.filter(c=>!isOverlay(c)).map(n=>[n.id,n])).values()];}
   function domTree(n,depth=0){if(!n||depth>100)return null;const type=n.nodeType(),name=n.nodeName(),attributes=n.attributes()||[];let label=type===1?'<'+name.toLowerCase():name;for(const a of attributes)label+=' '+a.name+'="'+a.value+'"';if(type===1)label+='>';else if(n.nodeValue())label+=' '+n.nodeValue();const children=domChildren(n);return {id:n.id,type,label,count:n.childNodeCount||children.length,children:children.map(c=>domTree(c,depth+1)).filter(Boolean)};}
-  // Elements' find, as Chromium's: WebKit's own node finder (tag names,
+  // Elements' find, as Chrome's: WebKit's own node finder (tag names,
   // attributes, text, CSS selectors and XPath, through the page's frames),
   // its document asked for first so its node ids are the frontend's; the
   // results kept on WebKit's side and fetched one at a time, as a step
@@ -136,10 +136,10 @@
   // under the pointer is found as Blink's hit test finds it (an element,
   // pointer-events: none passed through), into frames and open shadow
   // roots; a cross-origin frame is looked into from its own document by
-  // the inspector (into). The press picks, as Chromium's mouse down does,
+  // the inspector (into). The press picks, as Chrome's mouse down does,
   // and the release and click that follow are the layer's too. The wheel
   // still scrolls what is under the pointer, the node pointed at let go
-  // until the pointer moves, as Chromium clears it on a scroll.
+  // until the pointer moves, as Chrome clears it on a scroll.
   // Shift (Chrome's HoveredNodeForEvent with kIgnorePointerEventsNone):
   // a node with pointer-events: none is hit too, for the hit test alone; a
   // sheet of Yab's in the document (or shadow root) for that one call, the
@@ -489,7 +489,7 @@
   // document itself in a frame), each by its path from the document
   // (children's places, "s" a shadow root's way in) and how far it was
   // scrolled: Yab's drawing finds them in its own world and moves the
-  // node's boxes with them on each scroll, at once, as Chromium's overlay
+  // node's boxes with them on each scroll, at once, as Chrome's overlay
   // follows the node. Not past a fixed box, which they don't move.
   const SCROLLERS=`function pathOf(a){
       const steps=[];
@@ -651,7 +651,7 @@
       const content=[Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];
       let layout=null;
       if(m.flex){
-        // Items in lines, as Chromium groups them: a new line where one wraps.
+        // Items in lines, as Chrome groups them: a new line where one wraps.
         const at=r=>[r[0]+ox,r[1]+oy,r[2],r[3]],lines=[];
         for(const r of m.flex.items.map(at)){
           const line=lines[lines.length-1],h=m.flex.horizontal;
@@ -685,7 +685,7 @@
   W.fn['elements.nodeOf']=async p=>{const n=WI.domManager.nodeForId(p.id);if(n&&p.children&&n.childNodeCount&&!n.children?.length)await new Promise(r=>n.getChildNodes(r));return json(n?{name:nodeName(n),idAttr:n.getAttribute?.('id')||'',type:n.nodeType(),children:(n.children||[]).map(c=>[c.id,c.nodeType(),c.nodeName()]),shadows:(n.shadowRoots?.()||[]).map(c=>c.id)}:null);};
   W.fn['elements.highlight']=async p=>{call('DOM.hideHighlight').catch(()=>{});B.hoverId=p.id||0;B.hoverAt=performance.now();return await highlight(p.id,false);};
   // Measured again while pointed at: a scroller inside the page, a
-  // layout that moved, as Chromium follows the node.
+  // layout that moved, as Chrome follows the node.
   W.beats.push(async()=>{
     if(!B.hoverId||B.picking||B.hoverBusy||performance.now()-(B.hoverAt||0)<250)return;
     B.hoverBusy=true;B.hoverAt=performance.now();
@@ -703,7 +703,7 @@
     if(result.wasThrown)throw new Error(result.result.description);return result.result.value;
   };
   // Where a paused frame is in the file a source map names, when its
-  // script has one: Sources shows that file, as Chromium does.
+  // script has one: Sources shows that file, as Chrome does.
   function mappedAt(location,target){
     try{
       const s=WI.debuggerManager.scriptForIdentifier(location.scriptId,target||WI.mainTarget);
@@ -715,7 +715,7 @@
   W.fn['sources.files']=async()=>{
     // A bundle's own files as its source map names them (WebKit's
     // inspector fetches the maps itself, WI.SourceMapManager), listed beside
-    // the bundle as Chromium's Sources lists them.
+    // the bundle as Chrome's Sources lists them.
     B.mapped=new Map();
     for(const t of WI.targets||[]){try{for(const s of WI.debuggerManager.dataForTarget(t).scripts){if(s.injected||s.sourceURL?.startsWith('__yab')){B.scripts.delete(t.identifier+':'+s.id);continue;}B.scripts.set(t.identifier+':'+s.id,{id:s.id,url:s.url||'',line:s.range?.startLine||0,target:t.identifier||'',injected:s.injected,sourceURL:s.sourceURL});for(const m of s.sourceMaps||[])for(const r of m.resources||[])if(r.url&&!B.mapped.has(r.url))B.mapped.set(r.url,{resource:r,target:t.identifier||''});}}catch(e){}}
     const r=await call('Page.getResourceTree');let files=[];
@@ -735,7 +735,7 @@
   };
   // A line of a file a source map names (src/app.ts) is a place in the
   // bundle the page runs: the breakpoint goes on the bundle's line and
-  // column the map gives for it, as Chromium sets it.
+  // column the map gives for it, as Chrome sets it.
   W.fn['sources.breakpoint']=async p=>{
     let url=p.url,line=p.line,column=p.column||0,target=p.target||'';
     if(!B.mapped)await W.fn['sources.files']();

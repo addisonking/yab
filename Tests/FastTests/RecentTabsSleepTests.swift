@@ -75,7 +75,8 @@ struct RecentTabsSleepTests {
         #expect(browser.relief(now: now)?.id == hidden[1].id)
     }
 
-    /// A pin is never memory's to take: nothing older left, nothing goes.
+    /// A pin is never memory's to take, as a Chromium browser and DuckDuckGo leave
+    /// theirs: nothing older left, nothing goes.
     @MainActor @Test func aPinNeverGoes() async throws {
         let (browser, hidden, front, done) = try await world(2)
         defer { done() }

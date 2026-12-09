@@ -48,7 +48,7 @@ static void PageMinimumFont(Tab& t, int size) {
   t.browser->GetHost()->GetRequestContext()->SetPreference("webkit.webprefs.minimum_font_size", value, error);
 }
 
-// Settings › Websites › Fonts as Chromium's own font settings, the profile's
+// Settings › Websites › Fonts as a Chromium browser's own font settings, the profile's
 // generic families: a page that asks for serif, sans-serif or monospace, or
 // says nothing, gets the face chosen with no script in the page looking at its
 // elements (#1889: that look cost 14% of Speedometer). An empty name puts

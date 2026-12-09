@@ -14,7 +14,7 @@ import WebKit
 // own". As a tab it was none of those: it had the browser's window id, an
 // address of yab's popup copy (Extensions.popupCopy), and WebKit wouldn't let
 // it close itself, so each passkey request left another Bitwarden tab, six
-// on one sign-in (a tester, 8 Oct 2026).
+// on one sign-in (Jakub Hašek, 8 Oct 2026).
 //
 // Its page's window.close() closes it, as Chrome lets an extension's page
 // close itself whatever its history (allow_scripts_to_close_windows).

@@ -508,7 +508,7 @@ struct MessageBubble: Shape {
 
 /// Words that change in place, as a state's words do: the letters the old
 /// and the new begin with stand still, the rest of the old goes up and out
-/// as the rest of the new comes up in. Only when the first
+/// as the rest of the new comes up in (a wallet app's P5). Only when the first
 /// word changes ("Working" to "Worked", "Thinking" to "Reading"): a clock's
 /// seconds just change.
 struct MorphWords: View {
@@ -566,7 +566,7 @@ extension Motion {
 /// Words still being written come in as ink soaking in: each new stretch
 /// at a third, a step darker when the next comes, then in full, so the
 /// newest words are always the lightest and the fade runs a beat behind
-/// the writing (never an empty frame, the old and the new at
+/// the writing (a wallet app's P2: never an empty frame, the old and the new at
 /// once). The steps ride the answer's own updates, ten a second
 /// (ChatFeed, SelectionCommands), so the fade costs no frame of its own;
 /// when the words stop coming, one more draw sets them in full. The ink is

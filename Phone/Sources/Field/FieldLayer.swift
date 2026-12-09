@@ -69,7 +69,7 @@ struct FieldGeometry {
         }
     }
 
-    /// ✕ in its own glass circle beside the field.
+    /// ✕ in its own glass circle beside the field, as the system browser's.
     /// As tall as the field, so the two always match (larger text grows both).
     var close: CGRect {
         let side = field.height

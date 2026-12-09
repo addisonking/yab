@@ -17,15 +17,18 @@ struct AssistantTabSpaceTests {
         let savedList = try? Data(contentsOf: Store.file("spaces.json"))
 
         init() {
-            // From the first space alone, whatever the Mac's test world was
-            // left with: without it the switch to Space.firstID went nowhere.
-            Spaces.write([Space(id: Space.firstID, name: "Personal", icon: "🏠", ownSignIns: false)])
+            // From the first space and these two alone, whatever the Mac's
+            // test world was left with: without the first the switch to
+            // Space.firstID went nowhere. The two are written to the list
+            // as Browser.addSpace writes a new space, not only added to this
+            // Browser and to Spaces.sharing: every Spaces.read() sets
+            // sharing from the list again, and a space missing from it then
+            // gets a website store of its own.
+            Spaces.write([Space(id: Space.firstID, name: "Personal", icon: "🏠", ownSignIns: false), home, other])
             browser = Browser(windowID: UUID())
             browser.lay([])
             browser.activeID = nil
             browser.prefs.usesSpaces = true
-            browser.spaces.append(contentsOf: [home, other])
-            Spaces.sharing.formUnion([home.id, other.id])
             session = Agents.shared.attach(name: "Grok Bot")
             grant = AssistantGrant(id: Assistants.newID(), name: "Grok Bot", client: "grok-bot", space: home.id, made: Date())
             Assistants.shared.keep(grant)

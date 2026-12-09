@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 // MailPace) and kept on this Mac in mail/<account>.noindex/files/<message>/<part>/,
 // under their own names, every account's together under 500 MB, the ones
 // opened longest ago going first. Those of the last thirty days under 10 MB
-// are fetched ahead in the background, a little of the
+// are fetched ahead in the background, as a mail app does, a little of the
 // quota at a time, so a chip opens and a picture in a mail draws without
 // waiting. Disconnect deletes them with the store. Mail kept by its headers
 // has no parts to read: one search (has:attachment) says which of it carries

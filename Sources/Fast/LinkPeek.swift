@@ -379,7 +379,7 @@ extension Browser {
             routePageLink(url, from: source, foreground: true)
             return
         }
-        // Down from the press on, as Chromium's tab strip takes a WebContents
+        // Down from the press on, as a Chromium browser's tab strip takes a WebContents
         // the moment it is moved: the picture's flight only shows it. A peek
         // still up while that picture was coming took a second press, an
         // Escape or a new peek for its own, and the flight's end then put a
@@ -1719,7 +1719,8 @@ struct PeekOrigin {
         if (a) return address(a) ? { el: a, url: address(a) } : null;
         return written(x, y);
       };
-      // ⇧-click on a link ends a selection there (feedback #204): WebKit itself drops the selection on a press on a link, and
+      // ⇧-click on a link ends a selection there, as in a Chromium browser (feedback
+      // #204): WebKit itself drops the selection on a press on a link, and
       // the click would peek. A selection already made, or a caret a click
       // put in the last minute, is where it starts; the click is the
       // selection's, so the link isn't followed and nothing peeks.

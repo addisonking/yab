@@ -114,8 +114,8 @@ struct WrappedTests {
     }
 
     @Test func initials() {
-        #expect(WrappedTally.initials("Samuel") == "SAM")
-        #expect(WrappedTally.initials("Sam Rivera").count == 3)
+        #expect(WrappedTally.initials("Serena") == "SER")
+        #expect(WrappedTally.initials("Serena Kirkwood").count == 3)
         #expect(WrappedTally.initials("さくら") == "YOU")
         #expect(WrappedTally.initials("Al") == "ALA")
     }

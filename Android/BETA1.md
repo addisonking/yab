@@ -876,7 +876,7 @@ dd6ee1337 also uses canonical BCP47 codes for legacy locale aliases. The two
 new language JVM tests and unchanged real host assertion still need after
 acceptance. The active after job is 1f00641ef857458e, snapshot 4c3ee988c48a.
 
-Retaining was approved for the already implemented Extensions screen if it
+The team approved retaining the already implemented Extensions screen if it
 works. Its previously null callback is restored by a565d8ea8, with existing
 foreground/private guards and existing Settings search. Real owner install,
 content script, Private exclusion and uninstall still require the new APK.

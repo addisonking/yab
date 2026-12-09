@@ -28,6 +28,20 @@ struct PinItem: Identifiable, Equatable {
 
 @MainActor
 enum PinList {
+    static let recentHoverKey = "pins.recentHover"
+
+    /// Only the history fallback is optional; a pin's live content keeps
+    /// its own preview, including pairs, calendars, mail and live folders.
+    static func usesRecentItems(_ tab: Tab, in browser: Browser) -> Bool {
+        wanted(tab) && browser.pinMate(of: tab) == nil && !Meetings.isCalendar(tab.address)
+            && !MailPage.isMail(tab.address) && tab.address?.host() != "mail.google.com"
+            && liveNest(for: tab, in: browser) == nil
+    }
+
+    static func allowsHover(_ tab: Tab, in browser: Browser) -> Bool {
+        !usesRecentItems(tab, in: browser) || browser.prefs.pinRecentHover
+    }
+
     /// Whether this pin's card is a list: every pin with a page has at
     /// least its site's recent pages, once it has any.
     static func wanted(_ tab: Tab) -> Bool {

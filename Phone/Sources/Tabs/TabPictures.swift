@@ -8,7 +8,7 @@ import os
 /// (TabStack.picture), kept past the pool's own (WebPool.snapshots, which
 /// last only this run and only while it holds them): small, written to disk
 /// off the main thread, read back lazily into a memory cache of limited size,
-/// so the cards show real pages after a launch too.
+/// so the cards show real pages after a launch too, as Arc Search's do.
 ///
 /// A picture is the page from the screen's top down to the chrome's row (a
 /// card's content area and the strip under the status bar, which the cards

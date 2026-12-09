@@ -1,7 +1,7 @@
 import AppKit
 import MetalKit
 
-// A Ray/Flow light renderer, adapted to one noninteractive carrier.
+// The earlier app's Ray/Flow renderer, adapted to one noninteractive carrier.
 // No browser or page is captured. All textures are released after the reveal.
 enum LaunchLightError: Error { case unavailable, missingSource, missingFunction, renderFailed }
 

@@ -84,7 +84,7 @@ extension AppModel {
     }
 
     /// The rest of the best row's address, written on after the words in
-    /// the field ("net" + "flix.com"): only when the best row
+    /// the field as the system browser does ("net" + "flix.com"): only when the best row
     /// is a site, a tab or a page and the words are the start of its host.
     /// A search or Ask Claude is never written in the field.
     var fieldCompletion: String? {

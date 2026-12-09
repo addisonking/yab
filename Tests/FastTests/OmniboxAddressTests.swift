@@ -8,14 +8,14 @@ struct OmniboxAddressTests {
         let id = UUID(), browser = Browser(windowID: id)
         defer { try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json")) }
         browser.query.offers = [
-            Suggestion(key: "Analytics · Money · Admin | Acme", title: "acme.example", url: URL(string: "https://acme.example/admin/analytics/revenue"), kind: .open),
+            Suggestion(key: "Analytics · Money · Admin | 2labs", title: "2labs.dev", url: URL(string: "https://2labs.dev/admin/analytics/revenue"), kind: .open),
             Suggestion(key: "Yab: yet another browser.", title: "localhost", url: URL(string: "http://localhost:4317/measure?mode=fast#results"), kind: .visited),
             Suggestion(key: "New document", title: "notion.new", url: URL(string: "https://notion.new"), kind: .quickAction("document"))
         ]
         browser.query.lead = nil
 
         browser.walk(1)
-        #expect(browser.completed == "acme.example/admin/analytics/revenue")
+        #expect(browser.completed == "2labs.dev/admin/analytics/revenue")
         browser.walk(1)
         #expect(browser.completed == "localhost:4317/measure?mode=fast#results")
         browser.walk(1)
@@ -30,7 +30,7 @@ struct OmniboxAddressTests {
         #expect(browser.completed.isEmpty)
         browser.walk(1)
         #expect(browser.query.picked == 0)
-        #expect(browser.completed == "acme.example/admin/analytics/revenue")
+        #expect(browser.completed == "2labs.dev/admin/analytics/revenue")
     }
 
     /// The list made again for the same words, as history, suggestions or a
@@ -63,7 +63,7 @@ struct OmniboxAddressTests {
         browser.query.typed = "analytics"
         browser.query.offers = [
             Suggestion(key: "analytics", title: "Search", url: URL(string: "https://example.test/?q=analytics"), kind: .search),
-            Suggestion(key: "Analytics · Money · Admin | Acme", title: "acme.example", url: URL(string: "https://acme.example/admin/analytics/revenue"), kind: .open),
+            Suggestion(key: "Analytics · Money · Admin | 2labs", title: "2labs.dev", url: URL(string: "https://2labs.dev/admin/analytics/revenue"), kind: .open),
             Suggestion(key: "Yab: yet another browser.", title: "localhost", url: URL(string: "http://localhost:4317/measure?mode=fast#results"), kind: .visited)
         ]
         browser.query.lead = 0
@@ -91,7 +91,7 @@ struct OmniboxAddressTests {
         defer { try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json")) }
         browser.query.typed = "analytics"
         browser.query.offers = [
-            Suggestion(key: "Analytics · Money · Admin | Acme", title: "acme.example", url: URL(string: "https://acme.example/admin/analytics/revenue"), kind: .open),
+            Suggestion(key: "Analytics · Money · Admin | 2labs", title: "2labs.dev", url: URL(string: "https://2labs.dev/admin/analytics/revenue"), kind: .open),
             Suggestion(key: "analytics", title: "Search", url: URL(string: "https://example.test/?q=analytics"), kind: .search)
         ]
         browser.query.lead = nil
@@ -99,7 +99,7 @@ struct OmniboxAddressTests {
         #expect(browser.completed == "analytics")
         browser.query.pointed = nil
         browser.walk(1)
-        #expect(browser.completed == "acme.example/admin/analytics/revenue")
+        #expect(browser.completed == "2labs.dev/admin/analytics/revenue")
         #expect(browser.typed == "analytics")
         browser.walk(1)
         #expect(browser.completed == "analytics")

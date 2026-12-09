@@ -1,6 +1,8 @@
+diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/extensions/api/tabs/tabs_api.cc
+index 9899097..e70d3c6 100644
 --- a/chrome/browser/extensions/api/tabs/tabs_api.cc
 +++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
-@@ -2348,6 +2348,21 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
+@@ -1070,6 +1070,21 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
    if (opener) {
      BrowserWindowInterface* opener_browser =
          browser_window_util::GetBrowserForTabContents(*opener);
@@ -20,5 +22,5 @@
 +      }
 +    }
      if (!opener_browser || opener_browser != browser) {
-       return RespondNow(
-           Error("Tab opener must be in the same window as the updated tab."));
+       return RespondNow(Error(kTabOpenerMustBeInSameWindowError));
+     }

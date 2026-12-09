@@ -148,8 +148,8 @@ final class StuckWatch {
         return ProcessInfo.processInfo.physicalMemory <= 8 << 30 ? 1536 << 20 : 2 << 30
     }
 
-    /// How long a page has to keep a core busy. Five minutes, a common
-    /// wait before freezing a page out of sight, or `stuck.after` in
+    /// How long a page has to keep a core busy. Five minutes, as a Chromium browser
+    /// waits before freezing a page out of sight, or `stuck.after` in
     /// seconds for the bench.
     static var window: TimeInterval {
         let set = Store.settings.double(forKey: "stuck.after")
@@ -531,7 +531,7 @@ extension Browser {
     /// its own script in a loop never reads them: the cross did nothing and
     /// the arrow came back with the page still frozen. So the page is asked
     /// something that takes it no time; not answered in `nudge`, its process
-    /// is ended, as browsers end a page that won't let go. A reload
+    /// is ended, as the system browser and Chrome end a page that won't let go. A reload
     /// then loads it again at once; a stop leaves it stopped, saying so,
     /// with Reload on it. Nothing is asked while the page's own dialog or
     /// Developer Tools may be what holds it.
@@ -540,6 +540,19 @@ extension Browser {
               !tab.asks.contains(where: { [.alert, .confirm, .prompt].contains($0.kind) }),
               let pid = web.contentProcess, let born = PageProcessLife.started(pid)
         else { return }
+        // A Chromium page can't be asked "1" the way a WebKit one is: its
+        // script waits for the document Reload or Stop has just replaced
+        // (ChromiumPage.evaluate, YabCore's tab.readiness), so it measures
+        // the network and the load, not the page's main thread. Every
+        // reload the server took over two seconds to answer, and every Stop
+        // before a new address arrived, ended a live renderer, and the tab
+        // showed Chrome's "Error code: 9" (register 2961, 3266). Reload and
+        // Stop go to Chrome's browser process, which takes them while the
+        // page is busy; whether its main thread answers is told by YabCore's
+        // own challenge and Chrome's hang monitor (page.responsive,
+        // Deaf.swift). Only a page they found deaf is ended here; one still
+        // answering is left to load.
+        if web.engine == .chromium, tab.deaf == nil { return }
         stuck.nudged[tab.id] = reload
         var answered = false
         web.run("1", gesture: false) { _ in MainActor.assumeIsolated { answered = true } }

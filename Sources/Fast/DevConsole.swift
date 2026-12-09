@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Console as Chromium's, on what WebKit's console says (DevConsoleBridge.swift):
+// Console as a Chromium browser's, on what WebKit's console says (DevConsoleBridge.swift):
 // every message of the page, its workers and frames, with its values as the
 // protocol gives them; what is typed run in the context picked, its answer
 // a value that opens; groups, repeats, a table, a trace; the filter's words
@@ -395,7 +395,7 @@ final class ConsolePrefs: ObservableObject {
             case .repeated(let count, let target):
                 if let last = lastPage[target], let index = out.lastIndex(where: { $0.id == last }) { out[index].count = max(1, count) }
             case .cleared(let why, let url):
-                // A new page, kept as Chromium keeps it: a line saying so.
+                // A new page, kept as a Chromium browser keeps it: a line saying so.
                 if why.contains("navigation") || why.contains("main-frame"), ConsolePrefs.shared.keepLog {
                     openGroups = [:]
                     lastPage = [:]
@@ -459,7 +459,7 @@ final class ConsolePrefs: ObservableObject {
     }
 
     /// Back on the document its inspector was put away on: every line
-    /// stays, what was typed and answered with them, as in Chromium. The new
+    /// stays, what was typed and answered with them, as in a Chromium browser. The new
     /// inspector hands over again what the page said; each of those found
     /// here takes its line's place (its objects live again) and isn't
     /// shown twice.
@@ -698,7 +698,7 @@ extension Browser {
         return panel
     }
 
-    /// What was typed at the prompt, run as Chromium runs it: in the context
+    /// What was typed at the prompt, run as a Chromium browser runs it: in the context
     /// picked, or on the frame the debugger is paused on.
     func consoleRun(_ expression: String) {
         guard let tab = toolsFront else { return }
@@ -787,7 +787,7 @@ extension Browser {
         }
     }
 
-    /// Store as global variable: temp1, temp2…, as Chromium names them.
+    /// Store as global variable: temp1, temp2…, as a Chromium browser names them.
     func consoleStore(_ value: ConsoleValue) {
         guard let id = value.objectId else { return }
         let log = toolsFront?.devModel(ConsoleLog.self)
@@ -801,7 +801,7 @@ extension Browser {
 
     static var consoleTemps = 0
 
-    /// Copy object: as JSON, as Chromium copies it.
+    /// Copy object: as JSON, as a Chromium browser copies it.
     func consoleCopyObject(_ value: ConsoleValue) {
         guard let id = value.objectId else {
             copyForAgent(ConsoleFormat.plainValue(value, top: true), "Copied")
@@ -898,7 +898,7 @@ extension Browser {
         askInChat(about: tab, selection: ConsoleFormat.text(messages, detail: .lines))
     }
 
-    /// The console's lines saved to a file, as Chromium's Save as….
+    /// The console's lines saved to a file, as a Chromium browser's Save as….
     func consoleSave(_ messages: [ConsoleMessage]) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = (toolsFront?.address?.host() ?? "console") + "-\(Int(Date().timeIntervalSince1970)).log"
@@ -1017,7 +1017,7 @@ enum ConsoleFormat {
         return String(n)
     }
 
-    /// A value in words, as Chromium writes it inline.
+    /// A value in words, as a Chromium browser writes it inline.
     static func plainValue(_ value: ConsoleValue, top: Bool) -> String {
         switch value.type {
         case "string": return top ? (value.string ?? "") : "'" + (value.string ?? "") + "'"

@@ -373,6 +373,26 @@ extension PasswordAutofillTests {
         }
     }
 
+    @Test @MainActor func aPickedUsernameSurvivesOnlyAnAuthenticationBlur() async throws {
+        let (web, messages) = try await Self.page("<input id='username' autocomplete='username'><input id='other'>")
+        for action in ["blur", "edit", "switch", "replace"] {
+            let state = try await Self.focus("username", in: web, messages: messages)
+            let document = try #require(state["document"] as? String)
+            let field = try #require(state["field"] as? String)
+            #expect(await Self.inYab("window.__yabForms.prepareName('pick','\(document)','\(field)')", web: web))
+            let script: String
+            switch action {
+            case "edit": script = "username.value='changed'; username.dispatchEvent(new Event('input', {bubbles:true})); username.blur()"
+            case "switch": script = "other.focus(); other.blur()"
+            case "replace": script = "username.replaceWith(username.cloneNode())"
+            default: script = "username.blur()"
+            }
+            _ = try await web.evaluateJavaScript(script + "; true")
+            let filled = await Self.inYab("window.__yabForms.fillPickedName('pick','selected')", web: web)
+            #expect(filled == (action == "blur"))
+        }
+    }
+
     @Test @MainActor func unrelatedDOMChangesDoNotScanTheDocument() async throws {
         let (web, _) = try await Self.page("<main id='feed'></main>", first: """
         window.formScans = 0;

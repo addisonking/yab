@@ -227,7 +227,7 @@ extension Metrics.Settings {
     static let dim: Double = 0.18
 }
 
-/// Settings' own movements (the review of R49 and P1), on the
+/// Settings' own movements (the review of R49, wallet-app study ex-06 and P1), on the
 /// prototype's cubic curves: ease-out 1 - (1 - t)^3, ease-in t^3.
 extension Motion {
     /// The whole screen up from below as Settings opens, as iOS presents a

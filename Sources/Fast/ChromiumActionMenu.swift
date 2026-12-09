@@ -4,13 +4,13 @@ import YabCoreClient
 
 /// The extension's own rows of its button's right-click menu on a Chromium
 /// tab: chrome.contextMenus items of context "action" (or MV2's
-/// "browser_action" / "page_action", or "all"), as Chromium lists them under
+/// "browser_action" / "page_action", or "all"), as a Chromium browser lists them under
 /// the extension's name in its toolbar button's menu
 /// (ExtensionContextMenuModel::AppendExtensionItems). Chrome keeps them in
 /// its MenuManager; YabCore reads them for the page (`extension.actionMenu`,
 /// CEF patch 0124) and runs one (`extension.actionMenu.run`): Chrome's
 /// MenuManager::ExecuteCommand, so contextMenus.onClicked comes with the tab,
-/// activeTab granted, a checkbox or radio flipped as in Chromium.
+/// activeTab granted, a checkbox or radio flipped as in a Chromium browser.
 ///
 /// A menu is drawn the moment it is asked for, so the rows are read ahead:
 /// when the pointer comes onto the button, and again after each run.

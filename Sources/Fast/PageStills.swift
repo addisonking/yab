@@ -13,7 +13,7 @@ import WebKit
 /// a second or more when its scripts are busy. Until then the stage kept
 /// the page just left in its place, another tab's page. Now it shows this
 /// page's own last frame (a still), and the live page takes its place on
-/// the first frame WebKit has drawn.
+/// the first frame WebKit has drawn, as the system browser and Arc do.
 ///
 /// A still is pictured by the page's own process (`takeSnapshot`) when the
 /// page leaves the stage and when it settles while on it, drawn off the

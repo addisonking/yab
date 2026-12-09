@@ -1,7 +1,7 @@
 import Foundation
 
-// Network's words: the filter as Chromium reads it, the request copied as
-// cURL, PowerShell, fetch and HAR as Chromium writes them, a HAR brought back
+// Network's words: the filter as a Chromium browser reads it, the request copied as
+// cURL, PowerShell, fetch and HAR as a Chromium browser writes them, a HAR brought back
 // in, and the request for an agent, its secrets out (DevNet.swift).
 
 // MARK: - the filter
@@ -258,7 +258,7 @@ struct NetCookie: Equatable {
     }
 }
 
-// MARK: - copied as Chromium copies
+// MARK: - copied as a Chromium browser copies
 
 enum NetCopy {
     /// The pseudo headers HTTP/2 shows, which no one sends by hand.

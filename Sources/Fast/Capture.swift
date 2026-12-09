@@ -10,7 +10,7 @@ import AVFoundation
 // ⇧⌘2: a part of the page, the page as it shows, or all of it, framed and
 // on the clipboard (docs/capture.md).
 //
-// Motion as the prototype set it
+// The wallet-app way (papers/family-values-motion), as the prototype set it
 // out (work/visualizations/yab-capture-morph.html). What was taken is one
 // object from the page to the corner, to the editor and into Downloads:
 // the picture lifts off where it was, and the card grows out of it (P3,

@@ -616,7 +616,7 @@ struct SyncAddonsTests {
         let record = try #require(a.plugin("calm-feed-store"))
         #expect(record["store"] == "calm-feed-store" && record["revision"] == .string(revision) && record["parts"] == nil)
         #expect(a.journal.all(SyncAddons.part).isEmpty)
-        let reviewed = StoreCatalog.Reviewed(by: "samrivera", date: "2026-10-01", commit: "abc1234")
+        let reviewed = StoreCatalog.Reviewed(by: "serenacloud", date: "2026-10-01", commit: "abc1234")
         let listed = String(repeating: "a", count: 64), older = String(repeating: "b", count: 64)
         let listing = StoreCatalog.Item(id: "sponsor-skip", name: "Sponsor skip", intent: "Skip", sites: ["youtube.com"], host: "youtube.com",
                                         rung: "Page", rights: "", revision: listed, commit: nil, by: "Yab", picks: nil, added: nil, fixed: nil,

@@ -302,7 +302,7 @@ extension PlaceTileView {
     }
 }
 
-/// A bookmark's mark in its row, the
+/// A bookmark's mark in its row, as a Chromium browser's bookmarks manager puts each
 /// page's favicon beside its title: the icon the page last wore, its
 /// site's for one never open here (Favicons.cached(page:)). With neither
 /// kept, as for bookmarks brought from another browser and never opened,
@@ -400,7 +400,7 @@ struct PlacePreview: View {
         }
     }
 
-    /// A snippet: its words filling the top, scrolled
+    /// A snippet as a launcher shows one: its words filling the top, scrolled
     /// on their own when long, and Information held at the foot, its lines
     /// on a wash every other one.
     private func snippetPreview(_ snippet: MailSnippet, item: PlaceItem) -> some View {
@@ -613,7 +613,7 @@ struct PlacePreview: View {
         }
     }
 
-    /// A snippet: its words alone, as they go in.
+    /// A snippet, as a launcher shows one: its words alone, as they go in.
     private func snippetHead(_ snippet: MailSnippet, item: PlaceItem) -> some View {
         Text(snippet.body)
             .font(.system(size: 13.5))

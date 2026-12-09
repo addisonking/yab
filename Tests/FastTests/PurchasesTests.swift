@@ -128,12 +128,22 @@ struct PurchasesTests {
     }
 
     @Test func thePlaceListsSubscriptionsWithTheTotalAndUnusedOnesSaySo() {
-        Purchases.shared.testing = Self.world
+        // Opening the actual place refreshes with the wall clock. Keep the
+        // receipts' ages, renewals and visits relative to that same clock.
+        let now = Date(), shift = now.timeIntervalSince(Self.now)
+        Purchases.shared.testing = Self.world.map { item in
+            var purchase = item.purchase
+            purchase.date = purchase.date.addingTimeInterval(shift)
+            purchase.renews = purchase.renews?.addingTimeInterval(shift)
+            purchase.ends = purchase.ends?.addingTimeInterval(shift)
+            purchase.arrives = purchase.arrives?.addingTimeInterval(shift)
+            return (purchase, item.account, item.opened?.addingTimeInterval(shift))
+        }
         defer {
             Purchases.shared.testing = nil
             Browser.placeMemo = nil
         }
-        Purchases.shared.refresh(force: true, now: Self.now)
+        Purchases.shared.refresh(force: true, now: now)
         let id = UUID()
         let browser = Browser(windowID: id)
         defer { try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json")) }

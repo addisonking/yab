@@ -1,7 +1,7 @@
 import QuartzCore
 import SwiftUI
 
-/// All Tabs over the page, a gallery (TabGalleryLayout,
+/// All Tabs over the page, as Arc Search's gallery (TabGalleryLayout,
 /// TabGalleryMotion): the cards on the space's own ground, each with its
 /// site's icon over it and the focus card's title. The phone's bottom bar
 /// has New Tab, spaces and Done, with Settings at the top; the tablet
@@ -64,7 +64,7 @@ struct TabGalleryLayer: View {
         let leaveOpacity: Double = leaving ? 0 : 1
         let foot = phonePicker ? TabGalleryLayout(screen: size, count: 0, verticalControls: false) : layout
         let seated = stack.seatedCards(g, layout: layout)
-        // Spaces as tab groups: the cards follow the capsule's lens
+        // Spaces as the system browser's tab groups: the cards follow the capsule's lens
         // a page at a time, and the next space's come in from that side.
         let paged = phonePicker && at && !leaving ? pageShift(stack, g, size) : 0
         // The circle shows + when there is no tab at all; one tab stands in it
@@ -248,7 +248,7 @@ struct TabGalleryLayer: View {
         .accessibilityHidden(!accessible)
     }
 
-    /// Settings' gear on its glass, at the bar's right; Settings
+    /// Settings' gear on its glass, at the bar's right as Arc's is; Settings
     /// opens over All Tabs and closes back to it.
     private func gear(_ stack: TabStack, layout: TabGalleryLayout, shown: CGFloat, accessible: Bool, ink: Color, glyph: Double) -> some View {
         let rect = layout.gear
@@ -456,7 +456,7 @@ struct TabGalleryLayer: View {
 
 /// All Tabs' ground: the space's own wash, as its card in the spaces has it
 /// (SpacePagesCard: the tint, lighter at the top, darker in dark mode);
-/// Private's dark one.
+/// Private's dark one. Arc's is its theme's gradient.
 struct TabGalleryGround: View {
     let space: Space
     let dark: Bool

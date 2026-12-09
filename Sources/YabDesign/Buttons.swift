@@ -10,8 +10,8 @@ import SwiftUI
 // from `ButtonCSS`, so a Save is the same Save in a panel, a page and a pill.
 //
 // Onboarding's buttons are glass, large: Liquid Glass in the window's own
-// look, light in the light and dark in the dark. The system's alerts
-// stay the system's.
+// look, light in the light and dark in the dark, as a launcher's welcome has
+// them. The system's alerts stay the system's.
 
 public enum ButtonKind {
     case primary, secondary, quiet, danger, raised

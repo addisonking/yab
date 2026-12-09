@@ -2040,7 +2040,7 @@ private struct MailTaskRows: View {
 }
 
 /// New Mail, at the far end of the lights' row where reload stands in the
-/// other spaces: a rounded square on glass, a pen
+/// other spaces, as an issue tracker has New Issue: a rounded square on glass, a pen
 /// in a square. C does the same.
 struct MailNewButton: View {
     @ObservedObject private var shortcut = Keymap.shared.slot(.mailNew)

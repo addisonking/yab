@@ -151,12 +151,9 @@ struct PinHomePeekTests {
             source.customMark = "icon:star"
             browser.lay([source]); browser.activeID = source.id
             attach(preview, to: source, in: browser)
-            // Only the keys a row click reads (Browser.rowClick); a farm Mac
-            // can report Control held, which the click never looks at.
-            try #require(NSEvent.modifierFlags.intersection([.command, .option, .shift]).isEmpty)
-            browser.tapTab(source)
+            try plainTabClick(source, in: browser)
             try #require(source.awayFromHome && source.peek === preview, "One click selects; it does not reset home")
-            browser.tapTab(source)
+            try plainTabClick(source, in: browser, at: 1.1)
             expectClosed(preview, from: source, in: browser)
             #expect(browser.peeking == nil && browser.peekFrom == nil)
             #expect((source.pending ?? source.address) == home && browser.activeID == source.id)

@@ -863,7 +863,7 @@ final class FieldModel {
     }
 
     /// A finger put the cursor inside the selected address: it is words to
-    /// edit in place now.
+    /// edit in place now, the way the system browser's field does it.
     func editAddress() {
         guard showsAddress else { return }
         showsAddress = false

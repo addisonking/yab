@@ -9,7 +9,7 @@ import UIKit
 final class SettingsUI {
     static let shared = SettingsUI()
 
-    /// The Settings sheet: a plain sheet from below, never
+    /// The Settings sheet: a plain sheet from below (wallet-app study ex-06), never
     /// grown out of what opened it.
     let sheet = GrowingSurface(plain: .init(up: .settingsOpen, down: .settingsClose))
     /// Joining a Mac: sync's join (Join/JoinContent) in this sheet.

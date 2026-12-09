@@ -695,7 +695,7 @@ struct KeyTipView: View {
     private var keyed: Bool { !(keys ?? "").isEmpty || title.contains("\t") || title.contains(Self.how) }
 
     /// Between a line's name and how it's done, and between that and its
-    /// keys: "Hide\u{1F}Click or\u{1F}⌘S", the
+    /// keys: "Hide\u{1F}Click or\u{1F}⌘S", as a notes app's tips set them, the
     /// name in ink, the rest quieter (KeyTipHows).
     static let how: Character = "\u{1F}"
 
@@ -786,8 +786,8 @@ private struct KeyTipRows: View {
     }
 }
 
-/// A tip that names what a thing does and how, a line each, as a sidebar
-/// edge has it: "Hide Click or ⌘S", "Resize Drag", the name in
+/// A tip that names what a thing does and how, a line each, as a notes app's
+/// sidebar edge has it: "Hide Click or ⌘S", "Resize Drag", the name in
 /// ink, the how quieter, its keys on plates after it.
 private struct KeyTipHows: View {
     let title: String

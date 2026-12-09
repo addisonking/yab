@@ -3021,7 +3021,7 @@ public final class MailStore: @unchecked Sendable {
         }
     }
 
-    /// Bodies kept for reading offline: mail of the last month, the
+    /// Bodies kept as a mail app keeps them: mail of the last month, the
     /// threads given (each split's newest), every thread opened, found by a
     /// search or snoozed. Older bodies of the rest go, the oldest first and
     /// at most `limit` of them, so the store is held a moment, not the

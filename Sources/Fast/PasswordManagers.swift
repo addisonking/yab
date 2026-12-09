@@ -3,7 +3,8 @@ import Combine
 import os
 import SwiftUI
 
-/// Password managers connected to Yab (docs/password-managers.md). Two sources, each on its
+/// Password managers connected to Yab, the way an agent browser connects them (its code
+/// read 2026-10-12; docs/password-managers.md). Two sources, each on its
 /// own: Yab's passwords on a switch (`passwords.yab`), and the managers you
 /// connect (`passwords.managers`). Both kept on this Mac only: extensions
 /// differ from Mac to Mac, and an unlock password stays on the Mac it was
@@ -313,7 +314,7 @@ enum PasswordManagers {
     /// The manager extension that has this tab's sign-in boxes: fieldOwner,
     /// where extensions run. On a private tab they don't unless Settings ›
     /// Extensions › Allow in private tabs lets them (Web.configuration), so
-    /// there none has the box and Yab's own list is the one, as Chromium's own
+    /// there none has the box and Yab's own list is the one, as a Chromium browser's own
     /// passwords fill in Incognito. Stepping aside there for an extension
     /// that wasn't on the page left nothing at all to fill (#1303).
     @MainActor static func fieldOwner(on tab: Tab) -> Installed? {
@@ -376,11 +377,11 @@ enum PasswordManagers {
         /// Yab puts a recent login in by itself, with no manager beside it.
         var yabFillsAlone: Bool { yab && saver == nil }
 
-        /// Settings › Passwords › Offer to save passwords, as Chromium draws
+        /// Settings › Passwords › Offer to save passwords, as a Chromium browser draws
         /// its own (credentials_enable_service): the person's switch while
         /// Yab is the one asking, into its keychain or into Apple Passwords,
         /// and held, off, only while a manager's extension asks on its own,
-        /// as Chromium holds a pref an extension controls. Apple Passwords
+        /// as a Chromium browser holds a pref an extension controls. Apple Passwords
         /// connected used to hold it off too, though Yab's card still asked
         /// (register 2497).
         func offerSwitch(saves: Bool) -> (on: Bool, enabled: Bool) {

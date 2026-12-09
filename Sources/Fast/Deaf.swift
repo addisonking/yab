@@ -11,7 +11,7 @@ import AppKit
 // WebKit notices first: an input, or a load, that the page's process hasn't
 // taken in three seconds makes it call `_webViewWebProcessDidBecomeUnresponsive`,
 // and `...DidBecomeResponsive` when it takes them again. So a page is only
-// ever found deaf after you reached for it, and a
+// ever found deaf after you reached for it, as in a Chromium browser and Safari, and a
 // page busy while you read something else is left to be busy.
 //
 // Twelve seconds on, fifteen after the click, if it still hasn't answered

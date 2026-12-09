@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Ray/Flow pacing, in shader seconds. Audio remains at its
+/// The earlier app's Ray/Flow pacing, in shader seconds. Audio remains at its
 /// original speed. The approved 300 ms handoff straddles its 5.56 s cue.
 enum LaunchArrivalTiming {
     static let windowCue = 5.56

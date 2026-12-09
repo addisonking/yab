@@ -326,9 +326,22 @@ struct IconsTests {
         #expect(await Favicons.square(svg) != nil)
     }
 
-    /// Every change is told once it settles, as Chromium's tab follows each
+    /// Every change is told once it settles, as a Chromium browser's tab follows each
     /// one its page makes: a timer's or a count's icon each second, not
     /// once in half a minute (register R2573).
+    /// Row 3104: a google.com search reloads itself into a document that
+    /// may never finish loading, so the icon is asked for once the head is
+    /// parsed (0, the page's own icons), not only at the finish.
+    @MainActor @Test func theIconIsAskedForOnceThePageHasNamedIt() throws {
+        #expect(!IconRelay.changed(by: NSNumber(value: 0)))
+        #expect(IconRelay.changed(by: NSNumber(value: 1)))
+        let script = IconRelay.script
+        let first = try #require(script.range(of: "h.postMessage(0);"))
+        let change = try #require(script.range(of: "h.postMessage(1);"))
+        #expect(first.lowerBound < change.lowerBound)
+        #expect(script.components(separatedBy: "h.postMessage(0);").count == 2)
+    }
+
     @MainActor @Test func everyIconChangeIsTold() {
         #expect(IconRelay.settle <= 250)
         #expect(IconRelay.script.contains("timer = setTimeout(tell, \(IconRelay.settle));"))

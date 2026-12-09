@@ -72,7 +72,7 @@ struct WheelInputTests {
     @Test(arguments: [false, true])
     func horizontalWheelsNeverNavigate(precise: Bool) throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         defer { web.cancelSwipe() }
         var navigations = 0
         var pulls = 0
@@ -93,7 +93,7 @@ struct WheelInputTests {
 
     @Test func momentumOnlyNeverStartsHistoryGesture() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         defer { web.cancelSwipe() }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
@@ -110,7 +110,7 @@ struct WheelInputTests {
     @Test(arguments: [false, true])
     func systemPermissionControlsTrackpadHistory(enabled: Bool) throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { enabled }
+        web.swipeTrackingEnabled = { _ in enabled }
         defer { web.cancelSwipe() }
         var navigations = 0
         var pulls = 0
@@ -128,9 +128,9 @@ struct WheelInputTests {
 
     @Test func disablingSystemPermissionInvalidatesPendingNavigation() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         var enabled = true
-        web.swipeTrackingEnabled = { enabled }
+        web.swipeTrackingEnabled = { _ in enabled }
         defer { web.cancelSwipe() }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
@@ -157,7 +157,7 @@ struct WheelInputTests {
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let web = PageView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         window.contentView = web
         defer {
             web.glide.stop()
@@ -179,7 +179,7 @@ struct WheelInputTests {
 
     @Test func nonPrecisePhasesDoNotNavigateHistory() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         defer { web.cancelSwipe() }
         var navigations = 0
         web.fromTitle = { "Previous tab" }
@@ -198,7 +198,7 @@ struct WheelInputTests {
     @Test func wheelsDoNotAddTravelToATrackpadSwipe() throws {
         for precise in [false, true] {
             let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-            web.swipeTrackingEnabled = { true }
+            web.swipeTrackingEnabled = { _ in true }
             defer { web.cancelSwipe() }
             var navigations = 0
             web.fromTitle = { "Previous tab" }
@@ -218,7 +218,7 @@ struct WheelInputTests {
 
     @Test func wheelsAfterBlockedTrackpadMomentumStillReachTheGlide() throws {
         let web = PageView(frame: .zero, configuration: WKWebViewConfiguration())
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         defer { web.cancelSwipe() }
         web.scrollWheel(with: try wheel(precise: true, phase: 1, y: 0))
         web.scrollWheel(with: try wheel(precise: true, phase: 2, x: 40, y: 0))

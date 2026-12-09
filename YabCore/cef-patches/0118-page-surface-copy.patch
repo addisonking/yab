@@ -1,4 +1,5 @@
-
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index a9cb0c2..b344a9f 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -68,6 +68,7 @@
@@ -33,7 +34,7 @@
  ///
  /// Class used to represent the browser process aspects of a browser. The
  /// methods of this class can only be called in the browser process. They may be
-@@ -1416,6 +1434,19 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+@@ -1448,6 +1466,19 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual bool RunExtensionCommand(const CefString& extension_id,
                                     const CefString& command_name) = 0;
@@ -51,8 +52,10 @@
 +                               int height,
 +                               CefRefPtr<CefPageSurfaceCallback> callback) = 0;
  #endif
- };
  
+ #if CEF_API_ADDED(15800)
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 170480a..aa49ce5 100644
 --- a/cef/libcef/browser/browser_host_base.cc
 +++ b/cef/libcef/browser/browser_host_base.cc
 @@ -47,6 +47,8 @@
@@ -64,7 +67,7 @@
  #include "content/public/browser/render_widget_host.h"
  #include "ui/base/resource/resource_scale_factor.h"
  #include "ui/gfx/image/image_skia.h"
-@@ -1295,6 +1297,54 @@ bool CefBrowserHostBase::RunExtensionCommand(const CefString& extension_id,
+@@ -1305,6 +1307,54 @@ bool CefBrowserHostBase::RunExtensionCommand(const CefString& extension_id,
  #endif
  }
  
@@ -119,9 +122,11 @@
  void CefBrowserHostBase::ReplaceMisspelling(const CefString& word) {
    if (!CEF_CURRENTLY_ON_UIT()) {
      CEF_POST_TASK(
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index a685aaf..0562382 100644
 --- a/cef/libcef/browser/browser_host_base.h
 +++ b/cef/libcef/browser/browser_host_base.h
-@@ -321,6 +321,8 @@ class CefBrowserHostBase : public CefBrowserHost,
+@@ -326,6 +326,8 @@ class CefBrowserHostBase : public CefBrowserHost,
        const CefString& extension_id) override;
    bool RunExtensionCommand(const CefString& extension_id,
                             const CefString& command_name) override;

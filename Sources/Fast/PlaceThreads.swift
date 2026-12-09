@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // History's By Thread (docs/day-threads.md): History stays a list of pages,
-// and its filter has one more row, By Thread,
+// as in the system browser, Firefox and Arc, and its filter has one more row, By Thread,
 // under All Time, Today and This Week. There the rows are the day's threads:
 // three sites' icons, the name, "6 pages", the time under it; the preview
 // pictures four of its pages and lists what you did. ↩ reopens its pages as

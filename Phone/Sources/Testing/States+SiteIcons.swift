@@ -7,7 +7,7 @@ import SyncKit
 extension StateCatalog {
     /// Real public icon bytes, isolated from the person's profile and network.
     static let siteIcons: [NamedState] = ["pins", "folder", "tabs", "field", "history", "mac"].map { mode in
-        NamedState("icons." + mode, "Site icons: " + mode, "Six real public site icons from the icon-proof world.") { app in
+        NamedState("icons." + mode, "Site icons: " + mode, "Six real site icons from the Mac cache and Sketchpad's inline SVG.") { app in
             guard app.world.name == "icon-proof" else { return }
             struct Fixture: Decodable {
                 struct Icon: Decodable { let host: String; let data: Data }
@@ -64,7 +64,7 @@ extension StateCatalog {
                 app.surfaces.openField(.newTab)
             case "field":
                 app.surfaces.openField(.newTab)
-                app.field.typed("yo")
+                app.field.typed("ov")
             default:
                 app.surfaces.openField(.newTab)
             }

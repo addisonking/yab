@@ -120,6 +120,19 @@ struct GeminiRunnerTests {
         }
     }
 
+    @Test func aLaterSuccessfulYabToolRecoversAStructuredMCPError() throws {
+        var stream = GeminiStream(yabTools: true)
+        _ = try stream.prompt("do the task"); _ = try Self.initialize(&stream, tools: [Self.yabTool])
+        let failed = stream.receive(try Self.line(["event": "step_update", "step_update": ["conversation_id": "G1", "step_index": 1,
+            "state": "DONE", "step_type": "tool", "tool_name": Self.yabTool, "tool_info": ["output": ["isError": true, "content": []]]]]))
+        #expect(failed.contains { if case .step(let item) = $0 { return item.state == .failed }; return false })
+        let retry = stream.receive(try Self.line(["event": "step_update", "step_update": ["conversation_id": "G1", "step_index": 2,
+            "state": "DONE", "step_type": "tool", "tool_name": Self.yabTool, "tool_info": ["output": "Page opened"]]]))
+        #expect(retry.contains { if case .step(let item) = $0 { return item.state == .done }; return false })
+        #expect(try Self.result(&stream)?.succeeded == true)
+        #expect(stream.end(code: 0).isEmpty)
+    }
+
     @Test func interruptedStatusesNeverCountAsDone() throws {
         for status in ["CANCELED", "INTERRUPTED", "ERROR", "WAITING", "INVALID", "RUNNING", "future-status"] {
             var stream = GeminiStream()

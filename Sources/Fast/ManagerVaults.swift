@@ -133,6 +133,8 @@ enum ManagerVaults {
         return a.scheme?.lowercased() == b.scheme?.lowercased() && a.host()?.lowercased() == b.host()?.lowercased() && a.port == b.port
     }
 
+    private static var fillIntents: [Tab.ID: UUID] = [:]
+
     /// One login read from its manager and put into the page: Touch ID
     /// first when Settings asks for it (Tab.fill), unless the manager just
     /// asked the person for it itself (Secret.proven), only into the site it
@@ -149,20 +151,48 @@ enum ManagerVaults {
               let host = target?.host()?.lowercased(),
               ManagerVault.matches(login.urls, host: host) || login.urls.isEmpty
         else { done(.gone); return }
+        let intent = UUID(), page = tab.builtPage, revision = tab.engineNavigationRevision
+        let profile = tab.chromiumProfile, document = tab.fieldDocument, field = tab.fieldIdentity
+        let guarded = adapter is AppleVault
+        if guarded { fillIntents[tab.id] = intent }
+        let current: @MainActor @Sendable () -> Bool = { [weak tab, weak page] in
+            guard guarded else { return true }
+            guard let tab, !tab.gone, fillIntents[tab.id] == intent,
+                  tab.builtPage === page, tab.engineNavigationRevision == revision, tab.chromiumProfile == profile,
+                  (caret ? tab.fieldAddress : tab.address) == target else { return false }
+            return !caret || (tab.fieldFrame?.token === frame?.token && tab.fieldDocument == document && tab.fieldIdentity == field)
+        }
+        let selected: any ManagerAdapter
+        if var apple = adapter as? AppleVault {
+            apple.mayReadSecret = { await current() }
+            selected = apple
+        } else {
+            selected = adapter
+        }
         Task { @MainActor in
-            guard let secret = try? await adapter.secret(login) else { done(.gone); return }
+            defer { if guarded, fillIntents[tab.id] == intent { fillIntents[tab.id] = nil } }
+            var pickedName: UUID?
+            if guarded, caret, frame == nil, let document, let field, let page {
+                let arguments = [intent.uuidString, document, field]
+                guard let data = try? JSONEncoder().encode(arguments),
+                      let literal = String(data: data, encoding: .utf8),
+                      let isName = try? await page.run("window.__yabForms.prepareName(...\(literal))", in: .yab) as? Bool
+                else { done(.gone); return }
+                if isName { pickedName = intent }
+            }
+            guard current(), let secret = try? await selected.secret(login) else { done(.gone); return }
             // The manager may take a while (Touch ID, an app's approval):
             // the caret has to be where the login was matched still, the
             // same frame, or the page at the same origin, never wherever
             // it has gone since.
             let now = caret ? tab.fieldAddress : tab.address
-            guard sameOrigin(now, target), !caret || tab.fieldFrame?.token === frame?.token
+            guard current(), sameOrigin(now, target), !caret || tab.fieldFrame?.token === frame?.token
             else { done(.gone); return }
             if login.provider == PasswordManagers.apple {
                 PasswordSaveDecision.remember(host: host, user: secret.user.isEmpty ? login.user : secret.user, password: secret.password)
             }
             tab.fill(user: secret.user.isEmpty ? login.user : secret.user, password: secret.password, agent: agent,
-                     caret: caret, proven: secret.proven) { done($0) }
+                     caret: caret, proven: secret.proven, pickedName: pickedName) { done($0) }
         }
     }
 }

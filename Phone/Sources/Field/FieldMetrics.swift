@@ -59,7 +59,7 @@ extension Metrics.FieldCard {
     static let rowSubtitleLine: CGFloat = 15.6
     static let rowLineGap: CGFloat = 3
     static let hairline: CGFloat = 0.5
-    /// Rows on one line: 46 high, 10 at the sides, rounded 14
+    /// Rows on one line (Arc Search's): 46 high, 10 at the sides, rounded 14
     /// on a card 8 around them and rounded 22.
     static let line: CGFloat = 46
     static let linePadding = EdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)

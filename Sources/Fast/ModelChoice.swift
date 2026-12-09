@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Which model does a piece of work: one list you
+// Which model does a piece of work, the way a launcher has it: one list you
 // can search, the models grouped by the plan they come from and each saying
 // which agent runs it, so picking a model picks Claude Code or Codex too.
 // Claude's are Claude Code's aliases, each following the newest release;
@@ -93,7 +93,7 @@ enum AgentModels {
         return title(model.split(separator: "-").enumerated().map { $0.offset == 0 ? $0.element.uppercased() : $0.element.capitalized }.joined(separator: "-"))
     }
 
-    /// "GPT-6-Astra" written for people: "GPT-6 Astra".
+    /// "GPT-6-Astra" as a launcher writes it: "GPT-6 Astra".
     static func title(_ name: String) -> String {
         let parts = name.split(separator: "-").map(String.init)
         guard parts.count > 2 else { return name }
@@ -106,15 +106,25 @@ enum AgentModels {
         // Cursor with no model of its own runs on Auto, its plan's default.
         if cli == "cursor" { return CursorRunner.models.first { $0.model == (model.flatMap { $0.isEmpty ? nil : $0 } ?? "auto") } }
         guard let model else { return nil }
-        return AgentPlan.of(cli)?.models.first { $0.model == model }
+        let list = AgentPlan.of(cli)?.models ?? []
+        if let exact = list.first(where: { $0.model == model }) { return exact }
+        // Legacy Gemini choices saved effort-pinned IDs (e.g. "gemini-4-neon-high")
+        // before ACP split models from thinking levels. Match their base family.
+        if cli == "gemini",
+           let pinned = ["low", "medium", "high", "xhigh", "max"].first(where: { model.hasSuffix("-" + $0) }) {
+            let base = String(model.dropLast(pinned.count + 1))
+            if let family = list.first(where: { $0.model == base }) { return family }
+        }
+        return nil
     }
 
     /// Whether this Mac has the agent; not looked for yet counts as yes.
     static func here(_ cli: String) -> Bool {
         guard let plan = AgentPlan.of(cli) else { return true }
-        // Gemini is here once signed in (GeminiAccount); Cursor once
-        // connected: their models are their account's.
-        if cli == "gemini" { return GeminiAccount.shared.ready }
+        // Gemini is here once signed in (or connected before this launch has
+        // checked the CLI); Cursor once connected: their models are their
+        // account's.
+        if cli == "gemini" { return GeminiAccount.shared.available }
         // Before the login shell has been asked (just after launch), a
         // connected Cursor counts as here, as the others do: else the first
         // task after a restart fell to Claude (evals/agent-providers).
@@ -303,7 +313,7 @@ final class ModelDefaults: ObservableObject {
     func automatic(_ work: Work) -> String {
         if work == .tasks { return tasksRoute.cli }
         if work == .chats || work == .commands,
-           GeminiAccount.shared.ready,
+           GeminiAccount.shared.available,
            !AgentPlan.all.contains(where: { $0.cli != "gemini" && AgentSetupModel.shared.connected($0.cli) }) {
             return "gemini"
         }
@@ -389,10 +399,11 @@ final class ModelDefaults: ObservableObject {
         let pick = pick(work)
         let plans = PlanAccounts.shared
         guard pick.cli == "claude" || pick.cli == "codex",
-              Agents.startsOnOther(pick.cli, room: { plans.hasRoom($0) }, here: AgentModels.here, connected: AgentSetup.connected)
+              let other = Agents.standIn(for: pick.cli, room: { plans.hasRoom($0) }, here: AgentModels.here, connected: AgentSetup.connected,
+                                         takes: { $0 != "gemini" || work.refusal("gemini") == nil })
         else { return pick }
         let effort = pick.effort.flatMap { ["low", "medium", "high"].contains($0) ? $0 : nil }
-        return (Agents.other(pick.cli), nil, effort)
+        return (other, nil, effort)
     }
 
     /// "Claude Haiku", or "Auto" when yours picks.
@@ -598,7 +609,7 @@ private struct ModelList: View {
     @State private var query = ""
     @State private var hovered: AgentModel?
     /// The row the keys are on, among `rows`; the pointer moves it too, so
-    /// one row is lit at a time.
+    /// one row is lit at a time, as in a launcher.
     @State private var spot = 0
     /// Set by the keys, so the list scrolls to them; never by the pointer.
     @State private var scrollTo: String?
@@ -861,6 +872,8 @@ private struct ModelRow: View {
 struct DefaultModels: View {
     @ObservedObject private var defaults = ModelDefaults.shared
     @ObservedObject private var keys = APIKeys.shared
+    @ObservedObject private var gemini = GeminiAccount.shared
+    @ObservedObject private var setup = AgentSetupModel.shared
     @State private var reader = FieldReader.chosen
 
     /// Who reads now: Jev chosen without a key on is this Mac's model.
@@ -1085,7 +1098,7 @@ private struct GeminiPlanRow: View {
 }
 
 
-/// One plan account: whose plan it is in
+/// One plan account, as an agent browser lists its providers: whose plan it is in
 /// its mark and name, who it is signed in as, how much room it has left in
 /// words, and the rest behind ···. Tasks try them top to bottom.
 private struct PlanAccountRow: View {
@@ -1279,7 +1292,7 @@ struct Renewal: Equatable {
     }
 }
 
-/// How full the account's plan is: a ring, the fullest
+/// How full the account's plan is, as an agent browser shows it: a ring, the fullest
 /// window's share drawn round it, and each window in words in a popover on
 /// a click. An empty ring until the plan has said.
 private struct QuotaRing: View {
@@ -1374,7 +1387,7 @@ struct QuotaDetails: View {
     }
 }
 
-/// + Add Account: the plans there are, each connected,
+/// + Add Account, an agent browser's + Connect: the plans there are, each connected,
 /// installed or signed in to again as it needs. Another account's sign-in
 /// opens in a private tab.
 private struct AddAccountRow: View {

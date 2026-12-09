@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // Mail's screens changing as one thing rather than two (docs/mail.md,
-// Motion): what is on both screens
+// Motion), as a wallet app's do, read off its frames: what is on both screens
 // travels, and everything else gets out of its way.
 //
 // Between every list and a letter, only the list name travels between
@@ -108,7 +108,7 @@ final class MailMorph {
     /// length times this.
     static var pace: Double = 1
 
-    // The travel: 95% of the way in about 170 ms,
+    // A wallet app's travel, read off its frames: 95% of the way in about 170 ms,
     // at rest by 400, a trace of overshoot. Quicker for what repeats.
     static let travel = (response: 0.30, damping: 0.86)
     static let quick = (response: 0.24, damping: 0.90)

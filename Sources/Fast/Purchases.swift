@@ -86,7 +86,7 @@ final class Purchases: ObservableObject {
 
     /// `known` kept between launches, so a launch reads only the mail that
     /// came since the last one: reading all of it again was minutes of a
-    /// core at every launch on a large mailbox.
+    /// core at every launch on a developer's Mac.
     nonisolated static var knownFile: URL { Store.file("purchases-read.json") }
 
     nonisolated static func loadKnown() -> Known {

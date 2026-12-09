@@ -4,7 +4,8 @@ import Foundation
 //
 // A tab you ask for, ⌘T, the plus, a link from another app, a bookmark,
 // goes to the top of today's tabs, under the line; with the tabs across
-// the top, to the end of the strip, beside the plus. A tab a page opens, a ⌘-click, a middle click, a link that opens
+// the top, to the end of the strip, beside the plus, as a Chromium browser and Safari
+// put it. A tab a page opens, a ⌘-click, a middle click, a link that opens
 // in a new tab, window.open, goes right after that page, after the tabs it
 // already opened there, so a page's links stack below it in the order they
 // were opened. From a pin or a kept tab, which stay above the line, they

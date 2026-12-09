@@ -180,7 +180,7 @@ final class SharedBottomToolbarTests: XCTestCase {
     /// Check the actual mounted UIButton and its drawn glyph, beyond identity.
     /// Up on the plate (PlateSwipe), through the recognizer's own state
     /// machine: a quick flick is the spaces sidebar; a slower drag is All
-    /// Tabs, the page held under the finger from its first point.
+    /// Tabs, the page held under the finger from its first point, as the system browser's.
     func testPlateFlickIsTheSidebarAndADragIsAllTabs() async throws {
         let (app, _, _, plus) = try await host(size: Metrics.screen)
         let owned = try XCTUnwrap(window)

@@ -79,6 +79,19 @@ struct ChromiumDownloadsTests {
         resumable.restartDownload(from: Data("webkit".utf8), fallback: page) { #expect($0 == nil); foreign = true }
         #expect(foreign)
     }
+    @Test func interruptedItemCanResumeAfterItsSourcePageDisappears() throws {
+        let tab = Tab(shy: true)
+        let page = ChromiumPage(tab: tab)
+        defer { page.retire(call: false, pictureInPicture: false); tab.close() }
+        let file = URL(string: "https://files.example/archive.zip")!
+        let download = ChromiumDownload(page: page, id: "item", tab: "original", source: file)
+        download.receive(["interrupted": .bool(true), "resumable": .bool(true), "received": .number(40)])
+        download.page = nil
+        let next = try #require(download.resumedItem(from: ChromiumDownload.resumeMark))
+        #expect(next.page == nil && next.remoteID == "item" && next.tabID == "original")
+        #expect(next.originalRequest?.url == file && next.progress.completedUnitCount == 40)
+        #expect(download.resumedItem(from: ChromiumDownload.resumeMark) == nil)
+    }
     @Test func onlyYabsOwnRequestCountsAsUserInitiated() {
         _ = NSApplication.shared
         let tab = Tab(shy: true)

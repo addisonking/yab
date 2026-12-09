@@ -99,7 +99,7 @@ struct ChromiumMenuRow: Equatable {
         case image(ImageAct, URL)
         case search(String), goTo(URL), lookUp(String), replace(String)
         case back, forward, reload
-        case inspect
+        case inspect, viewSource
         case selectionCommand(String?), hide, capture, saveMedia(URL), share(URL)
     }
     let title: String
@@ -245,6 +245,11 @@ struct ChromiumMenuRow: Equatable {
             tools.append(ChromiumMenuRow(title: "Hide Element", id: "YabHideElement", action: .hide))
         }
         if !c.devToolsFrontend {
+            // The plain page's menu, as a Chromium browser's has it (RenderViewContextMenu
+            // AppendPageItems): its source in a tab beside this one.
+            if website, out.contains(where: { $0?.id == "WKMenuItemIdentifierReload" }) {
+                tools.append(ChromiumMenuRow(title: "View Page Source", id: "YabViewPageSource", action: .viewSource))
+            }
             tools.append(ChromiumMenuRow(title: "Inspect Element", id: "WKMenuItemIdentifierInspectElement", action: .inspect))
         }
         section(tools)
@@ -255,7 +260,7 @@ struct ChromiumMenuRow: Equatable {
     /// same press (its words, order and pictures), each Chrome's own row run
     /// by Chrome on the element pressed: Show all controls, Loop and Picture
     /// in picture (RenderViewContextMenu::AppendMediaItems, AppendVideoItems).
-    /// Only the rows Chromium's menu has, enabled and checked as Chromium's are.
+    /// Only the rows Chrome's menu has, enabled and checked as a Chromium browser's are.
     static func playerRows(_ c: ChromiumMenuContext) -> [ChromiumMenuRow] {
         var rows: [ChromiumMenuRow] = []
         if let controls = c.mediaRows[ChromiumMenuContext.controls] {
@@ -426,6 +431,12 @@ extension ChromiumPage {
         case .chrome: break
         case .inspect:
             browser?.inspectChromium(tab, at: point)
+        case .viewSource:
+            // In front, beside this tab, as a Chromium browser opens it. view-source:
+            // is Chromium's own page (ChromePages.needsChromium).
+            guard let page = url, ["http", "https"].contains(page.scheme?.lowercased() ?? ""),
+                  let source = URL(string: "view-source:" + page.absoluteString) else { return }
+            browser?.open(source, foreground: true, from: tab, linked: true)
         case .share(let url):
             NSSharingServicePicker(items: [url]).show(relativeTo: NSRect(x: point.x, y: bounds.height - point.y, width: 1, height: 1), of: self, preferredEdge: .minY)
         case .openTab(let url):

@@ -1,7 +1,7 @@
 import XCTest
 @testable import YabPhone
 
-/// The best row's address written on after the words.
+/// The best row's address written on after the words, as the system browser does.
 final class FieldCompletionTests: XCTestCase {
     private func site(_ host: String?) -> WordRow {
         WordRow(action: .site(key: "k"), icon: .favicon(key: "k", host: host), title: "Netflix", subtitle: "",

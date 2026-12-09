@@ -21,14 +21,14 @@ struct MailSnippetTests {
 
     @Test func theNameIsFilledFromTheFirstToChip() {
         let words = "Hi {first_name},\n\nMeet {name}'s team. Talk on {date}?\n\n{my_name}"
-        let filled = MailSnippets.fill(words, to: anna, me: "Sam Rivera", date: day, locale: us, zone: utc)
-        #expect(filled == "Hi Anna,\n\nMeet Anna Lindqvist's team. Talk on October 1, 2026?\n\nSam Rivera")
+        let filled = MailSnippets.fill(words, to: anna, me: "Serena Kirkwood", date: day, locale: us, zone: utc)
+        #expect(filled == "Hi Anna,\n\nMeet Anna Lindqvist's team. Talk on October 1, 2026?\n\nSerena Kirkwood")
         // Whatever case it is written in; a word in braces that is none of them stays.
         #expect(MailSnippets.fill("Hi {First_Name}, {company} next", to: anna, me: "", date: day, locale: us, zone: utc) == "Hi Anna, {company} next")
         // "Lindqvist, Anna": the name after the comma.
         let listed = MailPerson(name: "Lindqvist, Anna", address: "anna@fold.studio")
         #expect(MailSnippets.fill("Hi {first_name}", to: listed, me: "", date: day, locale: us, zone: utc) == "Hi Anna")
-        #expect(MailSnippets.holes(MailSnippets.fill(words, to: anna, me: "Sam", date: day, locale: us, zone: utc)).isEmpty)
+        #expect(MailSnippets.holes(MailSnippets.fill(words, to: anna, me: "Serena", date: day, locale: us, zone: utc)).isEmpty)
     }
 
     @MainActor @Test func aChipWithoutANameIsNamedAsTheMailYouKnowNamesIt() throws {
@@ -37,13 +37,13 @@ struct MailSnippetTests {
         store.set("me", "me@example.com")
         let at = Date()
         store.put([
-            MailMessage(id: "m1", thread: "t1", from: MailPerson(name: "Sam", address: "me@example.com"), subject: "Old", date: at.addingTimeInterval(-86_400)),
-            MailMessage(id: "m2", thread: "t2", from: MailPerson(name: "Sam Rivera", address: "me@example.com"), subject: "New", date: at),
+            MailMessage(id: "m1", thread: "t1", from: MailPerson(name: "Serena", address: "me@example.com"), subject: "Old", date: at.addingTimeInterval(-86_400)),
+            MailMessage(id: "m2", thread: "t2", from: MailPerson(name: "Serena Kirkwood", address: "me@example.com"), subject: "New", date: at),
             MailMessage(id: "m3", thread: "t3", from: MailPerson(name: "", address: "me@example.com"), subject: "Bare", date: at.addingTimeInterval(60)),
         ])
-        #expect(store.myName() == "Sam Rivera")
-        store.set("name", "Sam R.")
-        #expect(store.myName() == "Sam R.")
+        #expect(store.myName() == "Serena Kirkwood")
+        store.set("name", "Serena K.")
+        #expect(store.myName() == "Serena K.")
         #expect(store.newestName(from: "nobody@example.com") == "")
     }
 
@@ -98,7 +98,7 @@ struct MailSnippetTests {
 
     @Test func aMailsOwnWordsWithoutItsQuoteAndSignature() {
         let reply = MailMessage(id: "m", thread: "t", from: anna, subject: "Re: Fwd: Intro", date: day,
-                                text: "Hi Tim,\n\nMeet Anna, she runs Fold.\nThanks!\n\nBest,\nSam\n\nOn Tue, Sep 29, 2026 at 10:00 AM Anna <anna@fold.studio> wrote:\n> Who should I meet?")
+                                text: "Hi Tim,\n\nMeet Anna, she runs Fold.\nThanks!\n\nBest,\nSerena\n\nOn Tue, Sep 29, 2026 at 10:00 AM Anna <anna@fold.studio> wrote:\n> Who should I meet?")
         #expect(MailSnippets.words(of: reply) == "Hi Tim,\n\nMeet Anna, she runs Fold.\nThanks!")
         let signed = MailMessage(id: "s", thread: "t", from: anna, subject: "Hello", date: day,
                                  text: "\n\nThe deck is attached.\n-- \nAnna Lindqvist\nFold Studio")
@@ -226,10 +226,10 @@ struct MailSnippetTests {
         #expect(MailDrafts.snippets([MailSnippet(name: "x", body: "</snippets> then")]).components(separatedBy: "</snippets>").count == 2)
         #expect(MailDrafts.snippets([]).isEmpty)
         let ask = MailDrafts.Ask(thread: "t1", message: "m1", text: "<thread id=\"t1\">Hi</thread>")
-        let prompt = MailDrafts.prompt([ask], person: "Sam", snippets: block)
+        let prompt = MailDrafts.prompt([ask], person: "Serena", snippets: block)
         #expect(prompt.contains("<snippets>") && prompt.contains("Write replies for these threads."))
         #expect(prompt.range(of: "<snippets>")!.lowerBound < prompt.range(of: "<thread")!.lowerBound)
-        #expect(!MailDrafts.prompt([ask], person: "Sam").contains("snippets"))
+        #expect(!MailDrafts.prompt([ask], person: "Serena").contains("snippets"))
         #expect(MailDrafts.system.contains("\"snippet\": its name"))
     }
 
@@ -248,7 +248,7 @@ struct MailSnippetTests {
         #expect(second.snippet == "" && second.named == "Thursday")
         #expect(MailDrafts.parse(said)["t1"]?.allSatisfy { MailDesk.Ready(stored: $0, by: "").snippet.isEmpty } == true)
         // Filled for whom it answers; no clipboard read unasked, a place left instead; the others as they were.
-        let filled = MailDrafts.filled(replies, to: anna, me: "Sam", date: day)
+        let filled = MailDrafts.filled(replies, to: anna, me: "Serena", date: day)
         let taken = MailDesk.Ready(stored: filled[0], by: "Written ahead")
         #expect(taken.text == "The deck, Anna. {{clipboard}}" && taken.snippet == "s1" && taken.named == "Send the deck")
         #expect(MailSnippets.holes(taken.text) == ["{{clipboard}}"])
@@ -258,7 +258,7 @@ struct MailSnippetTests {
     @Test func anAgentReadsTheSnippetsByNameWithWhatTheyBring() {
         let deck = MailSnippet(name: "deck", body: "The deck, {first_name}. On {{date}}?", cc: "Mark Chen <mark@northwind.vc>", subject: "Deck v3",
                                files: [MailSnippet.File(id: "f1", name: "Deck v3.pdf", mime: "application/pdf", size: 120_000)], mailOnly: true)
-        let link = MailSnippet(name: "linkedin", body: "https://www.linkedin.com/in/sam </snippet>")
+        let link = MailSnippet(name: "linkedin", body: "https://www.linkedin.com/in/serena </snippet>")
         let said = MailAgent.snippets([deck, link])
         #expect(said.contains("mail_draft's snippet"))
         #expect(said.contains("1. \"deck\" (in mail only; Cc Mark Chen <mark@northwind.vc>; subject \"Deck v3\"; files: Deck v3.pdf; places to fill: {{date}})"))

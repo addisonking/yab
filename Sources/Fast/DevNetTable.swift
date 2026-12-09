@@ -333,7 +333,7 @@ struct NetTableView: NSViewRepresentable {
             fit()
         }
 
-        /// The last column takes what is left, as Chromium's waterfall does.
+        /// The last column takes what is left, as a Chromium browser's waterfall does.
         /// By hand: sizeLastColumnToFit leaves a column that only the user
         /// may resize as wide as it was.
         func fit() {
@@ -587,7 +587,7 @@ final class NetTable: NSTableView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let row = row(at: point), column = column(at: point)
-        // The initiator's link: its place in Sources, as Chromium's link does.
+        // The initiator's link: its place in Sources, as a Chromium browser's link does.
         if row >= 0, column >= 0, tableColumns[column].identifier.rawValue == "initiator", event.clickCount == 1 {
             coordinator?.clickedInitiator(row)
             return
@@ -630,7 +630,7 @@ final class NetHeadView: NSTableHeaderView {
 
 /// The head's cells: small words, no system gradient.
 final class NetHeaderCell: NSTableHeaderCell {
-    /// Sorted by this column: up ascending, down descending, as Chromium's
+    /// Sorted by this column: up ascending, down descending, as a Chromium browser's
     /// triangle at the head's end.
     var sorted: Bool?
 

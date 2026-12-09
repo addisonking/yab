@@ -66,7 +66,7 @@ struct PayOffer: Equatable, Identifiable {
 struct KnownPhone: Equatable, Identifiable {
     /// As it is kept, "+1 (415) 555-0100".
     let number: String
-    /// Where it is kept: "Contact card · mobile", "Sam R., 221 Mission St".
+    /// Where it is kept: "Contact card · mobile", "Serena K., 221 Mission St".
     let from: String
     var id: String { KnownPhone.key(number) }
 

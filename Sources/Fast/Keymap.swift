@@ -23,7 +23,7 @@ struct Hotkey: Hashable {
     static let carried: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
 
     /// F1 to F20: nothing is typed with them, so one alone may be a
-    /// shortcut.
+    /// shortcut, as in a Chromium browser and Dia.
     var isFunctionKey: Bool { key.count > 1 && key.hasPrefix("f") && Int(key.dropFirst()) != nil }
 
     /// Held with ⌘, ⌃ or ⌥, or an F key: a press that never types.
@@ -760,7 +760,7 @@ enum Shortcut {
             Item(.findNext, "Find next", "finds the next one", k("g")),
             Item(.findPrevious, "Find previous", "finds the one before", k("g", [.shift, .command])),
             Item(.reader, "Reading mode", "opens reading mode", k("r", [.option, .command])),
-            // No key out of the box.
+            // No key out of the box, as in the system browser, Chrome and Arc.
             Item(.translatePage, "Translate the page, or show the original", "translates the page", nil),
             // Dark Reader's own keys for "this site" (DarkPages.swift).
             Item(.darkPage, "Dark page, or the site kept light", "darkens the page", k("d", [.option, .shift])),
@@ -798,7 +798,7 @@ enum Shortcut {
             Item(.closeChat, "Show or hide the chat column", "shows or hides the chat", Hotkey("esc", .shift)),
             // Raycast's is ⌃⌘M, which is Mute Call here.
             Item(.moveToProject, "Move the chat in the column to a project", "moves the chat to a project", k("p", [.control, .command])),
-            // ⇧⌘B (feedback #160); ⌃⌘B, its
+            // ⇧⌘B, as in a Chromium browser, Dia and Safari (feedback #160); ⌃⌘B, its
             // key before, still answers (Shortcut.also). In a draft ⇧⌘B is
             // Bcc: mail hears it first.
             Item(.bookmarksBar, "Show or hide the bookmarks bar", "shows or hides the bookmarks bar", k("b", [.shift, .command])),
@@ -951,7 +951,7 @@ enum Shortcut {
             Item(.fieldForget, "Delete the selected history item", "deletes it from history", Hotkey("⌫", .shift)),
             Item(.fieldDone, "Mark the selected suggestion done", "marks it done", Hotkey("⌫", [])),
             Item(.fieldDo, "Have the agent do the selected Now row", "hands it to the agent", k("j")),
-            // Kept in the field's root (FieldFavorites); ⇧⌘F is Mail's
+            // As a launcher's root keeps them (FieldFavorites); ⇧⌘F is Mail's
             // From only in Mail's own place, never in the plain field.
             Item(.fieldFavorite, "Add the selected row to Favorites, or remove it", "adds to Favorites", k("f", [.shift, .command])),
             Item(.fieldFavoriteUp, "Move the selected favorite up", "moves a favorite up", k("↑", [.option, .command])),
@@ -1010,7 +1010,7 @@ enum Shortcut {
 
     /// What stays yab's before a page has its turn at the key, whatever
     /// key it has now (ContentView.pageFirst): what makes, closes and moves
-    /// between tabs, reload, wanted most on a
+    /// between tabs, as a Chromium browser keeps them its own, reload, wanted most on a
     /// page too busy or too stuck to hand anything back, ⇧⌘V, which no page
     /// has a use for, Copy URL and Copy Markdown Link, which Arc and Dia
     /// keep over Docs' word count and Gmail's Cc (register #376), and
@@ -1043,7 +1043,8 @@ enum Shortcut {
 
     /// A second key an action answers to unless its key was taken away
     /// on purpose, and while nothing else was given this one (`Keymap.alias`):
-    /// F12 for the inspector, the page having it first (github.dev and web IDEs go to a definition on F12);
+    /// F12 for the inspector, as in a Chromium browser, the page having it first, as
+    /// Chrome gives it (github.dev and web IDEs go to a definition on F12);
     /// ⌃⌘B for the bookmarks bar, its key until ⇧⌘B took over (feedback
     /// #160), so the hands that learned it keep it.
     static let also: [Hotkey: Action] = [Hotkey("f12", []): .inspector, Hotkey("b", [.control, .command]): .bookmarksBar]

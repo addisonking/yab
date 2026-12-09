@@ -865,8 +865,8 @@ struct ChatColumn: View {
         removal: .opacity.animation(Motion.leave)
     )
 
-    /// The chats kept and a chat's turns trading places, as screens
-    /// should: what goes is washed out in a strong blur within a few frames, so
+    /// The chats kept and a chat's turns trading places, as a wallet app's screens
+    /// do: what goes is washed out in a strong blur within a few frames, so
     /// only what comes reads sharp. The chats sit behind (they go back a
     /// little as they go), the chat in front (it comes from a little nearer).
     /// What the browser says about the sheet and the open project, both at
@@ -1308,7 +1308,7 @@ struct ChatHead: View {
         // column's glass by its own mask (ChatTranscript, ChatHistory).
     }
 
-    /// The scrolling words disappear softly
+    /// Like the earlier app's profile: the scrolling words disappear softly
     /// beneath the floating controls, without a hard edge. Under the field
     /// from the foot.
     static func veil(from start: UnitPoint, to end: UnitPoint) -> some View {
@@ -2180,6 +2180,9 @@ struct ChatModelLine: View {
     let browser: Browser
     let chat: Chat?
     @ObservedObject private var defaults = ModelDefaults.shared
+    @ObservedObject private var gemini = GeminiAccount.shared
+    @ObservedObject private var setup = AgentSetupModel.shared
+    @ObservedObject private var accounts = PlanAccounts.shared
 
     private var cli: String { chat?.cli ?? browser.chatAgent }
     private var model: String? { chat.map { Agents.shared.session($0.id)?.model ?? $0.model } ?? browser.chatChoice.model }

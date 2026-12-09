@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// The two cards in the right button's glass circle, a stack made small: the tab used before this one in front, a little up and to the
+/// The two cards in the right button's glass circle, as Arc Search's stack
+/// made small: the tab used before this one in front, a little up and to the
 /// right, turned 8° clockwise, and the one before that behind it, down and
-/// to the left, turned 12° the other way, a shade darker. Each has a
+/// to the left, turned 12° the other way, a shade darker. Each has Arc's
 /// faint rim inside its edge, its own light shadow and no icon on it: the
 /// top of its page (from under the status bar, as wide as the card), from
 /// its last picture (TabStack.picture, kept across launches); a tab never pictured shows its icon until it is.

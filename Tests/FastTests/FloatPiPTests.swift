@@ -328,10 +328,13 @@ struct FloatPiPTests {
         fixture.browser.select(tab)
         try await wait { !tab.pictureInPicture && fixture.browser.floating == nil }
         #expect(web.window === fixture.window && web.frame == frame && !tab.floating)
+        // Browser bookkeeping precedes WebKit's queued pipDidClose delivery.
+        // Wait for the same DOM endpoint as the other native close controls.
+        try await wait { try await gone(tab) }
         #expect(try await gone(tab))
     }
 
-    /// ⇧⌘P on a paused video puts it out too, as the button does:
+    /// ⇧⌘P on a paused video puts it out too, as the system browser's button does:
     /// until register 899 it said "Nothing playing".
     @Test func shortcutPutsAPausedVideoOut() async throws {
         let fixture = try await make()

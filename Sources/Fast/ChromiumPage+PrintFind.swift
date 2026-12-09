@@ -50,7 +50,7 @@ extension ChromiumPage {
     }
 
     /// Printed pages, including content outside the viewport and print
-    /// styles, as Chromium prints them: on the sheet's paper, 1 cm margins,
+    /// styles, as a Chromium browser prints them: on the sheet's paper, 1 cm margins,
     /// 100% (YabCore's page.printPDF). A stream keeps large documents below
     /// the wire's frame limit.
     func printedPDF(printSource: String? = nil) async throws -> Data {
@@ -123,7 +123,7 @@ extension ChromiumPage {
     }
 
     /// The sheet for Chromium's printed pages. They already carry Chrome's
-    /// margins, so each goes on the paper as Chromium puts it there
+    /// margins, so each goes on the paper as a Chromium browser puts it there
     /// (PrintingContextMac::PrintDocument): at 100%, from the paper's top
     /// left corner. PDFKit's sheet fitted the page inside the sheet's own
     /// margins and the printer's area, a second frame over an inch at the
@@ -194,7 +194,7 @@ extension ChromiumPage {
 
 /// Chromium's printed PDF as the sheet prints it: a page of the PDF on each
 /// sheet of paper, unscaled, from the paper's top left corner, turned a quarter when
-/// the paper is turned the other way from the page, as Chromium's
+/// the paper is turned the other way from the page, as a Chromium browser's
 /// PdfMetafileCg::RenderPage does with autorotate and no fit to page.
 final class PrintedPages: NSView {
     let document: PDFDocument
@@ -245,7 +245,7 @@ final class PrintedPages: NSView {
             context.clip(to: slot)
             context.translateBy(x: -edge.x, y: -edge.y)
             if turn {
-                // A quarter to the left, as Chromium's RotatePage turns it: the
+                // A quarter to the left, as a Chromium browser's RotatePage turns it: the
                 // page's top along the paper's left edge.
                 context.concatenate(CGAffineTransform(a: 0, b: -1, c: -1, d: 0, tx: slot.minX + size.height, ty: slot.minY + size.width))
             } else {

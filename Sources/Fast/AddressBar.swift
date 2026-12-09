@@ -156,7 +156,7 @@ struct AddressBar: View {
                         .bandControl()
                 }
                 // Reading mode's book on an article, at the band's end beside
-                // the camera, and Aa beside
+                // the camera, as a Chromium browser and Safari keep theirs, and Aa beside
                 // it while the page is read, as the Oct 21 prototype draws
                 // them: whichever side the tabs are on, since the column's
                 // head no longer has the book. On a feed it is away and

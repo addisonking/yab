@@ -16,7 +16,7 @@ import Combine
 // an edge that seems to stand round the row. The tab the walk is on
 // stands on a plate of its own that slides to the next in 0.06 s; its
 // title turns at once. The film's row fades out in 0.07 s; this one is
-// gone the moment ⌃ is let go of, blur and all: any
+// gone the moment ⌃ is let go of, blur and all, as asked: any
 // fade read as lag.
 //
 // Nothing of it waits on the main thread once it moves: coming in, the

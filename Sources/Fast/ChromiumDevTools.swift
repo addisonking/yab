@@ -7,7 +7,7 @@ import YabCoreClient
 /// head. The frontend is a page like any other to the helper (devtools.inc):
 /// a ChromiumPage of a Tab no window lists, so pixels, resizing, keys and
 /// menus come as a page's do. Its own row of tabs is put away, the head says
-/// which panel shows. One for each tab that had the card, as Chromium's.
+/// which panel shows. One for each tab that had the card, as a Chromium browser's.
 @MainActor
 final class ChromiumDevFrontend {
     weak var owner: Tab?

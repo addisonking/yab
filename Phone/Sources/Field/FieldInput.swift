@@ -21,7 +21,7 @@ struct FieldInput: UIViewRepresentable {
     /// The address shows: selected whole, the way ⌘L shows it.
     let selected: Bool
     /// The best row's address after the words, written on in the field
-    /// selected ("net" + "flix.com"); nil for none.
+    /// selected, as the system browser does ("net" + "flix.com"); nil for none.
     var completion: String? = nil
     let placeholder: String
     var style: FieldInputStyle? = nil
@@ -351,7 +351,7 @@ struct FieldInput: UIViewRepresentable {
         }
 
         /// A finger put the cursor somewhere in the selected address (a tap,
-        /// an arrow key): the address is words to edit there.
+        /// an arrow key): the address is words to edit there, as in the system browser.
         /// The system moving the caret on its own (the keyboard rising, the
         /// field taking focus) leaves the address selected.
         func textFieldDidChangeSelection(_ field: UITextField) {

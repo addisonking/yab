@@ -38,7 +38,7 @@ struct MailPeopleTests {
                                         date: at, labels: ["INBOX"],
                                         text: "Can you send Sep numbers?\n\nBest,\nMark Chen\nPartner, North Ventures"))
             messages.append(MailMessage(id: "r\(n)", thread: "t\(n)", from: Self.me, to: [Self.mark], subject: "Re: Q3", snippet: "",
-                                        date: at.addingTimeInterval(1800), labels: ["SENT"], text: "Hi Mark,\nSending them Friday.\nSam"))
+                                        date: at.addingTimeInterval(1800), labels: ["SENT"], text: "Hi Mark,\nSending them Friday.\nSerena"))
         }
         store.put(messages)
         let facts = MailPeople.facts(store, name: "Mark Chen", address: "mark@north.vc", threads: 3, last: Self.now)

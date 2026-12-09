@@ -17,7 +17,7 @@
 //   address, as a MediaSource's (YouTube's) can't be told from a file's.
 //
 // While captured, the taps send what they hear to Yab and let nothing
-// through, as Chromium mutes a captured tab (the extension plays it back if
+// through, as Chrome mutes a captured tab (the extension plays it back if
 // it wants it heard). When the capture ends, everything they took goes
 // straight to the speakers again and the taps stop: nothing of this runs
 // in a tab that isn't captured. A call's voices aren't muted: their

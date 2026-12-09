@@ -48,7 +48,7 @@ enum PlacePicks {
     }
 
     /// The word its single rows' own act uses: a page is deleted from the
-    /// history; a download or a bookmark is
+    /// history, as the system browser and Chrome say it; a download or a bookmark is
     /// removed from the list; the rest forgotten.
     static func verb(_ place: FieldPlace) -> String {
         switch place {

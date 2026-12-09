@@ -25,7 +25,7 @@ struct DiaScriptTests {
     @Test func spacesOfOneProfileStayApart() throws {
         let text = "P\(f)MonChron\(f)1\(r)T\(f)true\(f)https://linear.app/\(f)Linear\(r)"
             + "P\(f)Personal\(f)2\(r)T\(f)false\(f)https://x.com/\(f)X\(r)"
-        let places = try #require(DiaScript.parse(text, names: ["Default": "Sam"]))
+        let places = try #require(DiaScript.parse(text, names: ["Default": "Serena"]))
         #expect(places.map(\.name) == ["MonChron", "Personal"])
         #expect(places.map(\.profile) == ["Default", "Default"])
         #expect(places.allSatisfy { $0.shared && !$0.isProfile })

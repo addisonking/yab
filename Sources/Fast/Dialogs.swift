@@ -297,8 +297,9 @@ extension Browser {
         guard let tab = tab(owning: page) else { return }
         if page.engine == .chromium { dropAsks(tab) }
         if !tab.shy { FeedbackDiagnostics.shared.record(.webProcessTerminated, reason: reason) }
-        // Where it was, for when it is loaded again.
+        // Where it was, and what was typed in it, for when it is loaded again.
         tab.notePlace()
+        tab.noteTyped()
         // Out in the little window, it would sit there black.
         if floating == tab.id { land() }
         // The system's Picture-in-Picture window went with the process.
@@ -311,6 +312,18 @@ extension Browser {
         // CEF view. Keep its sad tab visible until the person reloads. The
         // WebKit recovery policy below must not navigate that view away.
         if page.engine == .chromium {
+            // Ended by Yab itself to load it again (a deaf page reloaded,
+            // an agent's page grown too big, a page whose events the helper
+            // had to drop, ChromiumPage's page.eventsShed): it comes back at
+            // once, as a WebKit page does, never left on "Error code: 9".
+            if stuck.ending.remove(tab.id) != nil || reason == .requested {
+                stuck.outgrown.remove(tab.id)
+                stuck.halting.remove(tab.id)
+                tab.stale = false
+                tab.staleReason = nil
+                tab.recoverFromCrash(reason: reason)
+                return
+            }
             stuck.ending.remove(tab.id)
             stuck.outgrown.remove(tab.id)
             stuck.halting.remove(tab.id)

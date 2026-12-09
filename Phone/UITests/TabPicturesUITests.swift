@@ -1,6 +1,6 @@
 import XCTest
 
-/// All Tabs right after a launch shows real pages, not
+/// All Tabs right after a launch shows real pages, as Arc Search's does, not
 /// icons on blank cards: the pictures kept as the tabs were left come back
 /// from the disk (with the warm-up off, so they can come only from there),
 /// and cards never pictured load out of sight and cross-fade from their

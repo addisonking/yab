@@ -314,7 +314,7 @@ final class PageView: QuietWebView, NSTextContent {
         translation.forEach(menu.addItem)
     }
 
-    /// WebKit's own reading of the page's pictures:
+    /// WebKit's own reading of the page's pictures, as the system browser asks for it:
     /// the words in them become text a person can select by hand, as Live
     /// Text does in Photos. False where this WebKit has no such ask.
     @discardableResult
@@ -500,6 +500,7 @@ final class PageView: QuietWebView, NSTextContent {
         "WKMenuItemIdentifierGoForward": "yab.forward",
         "WKMenuItemIdentifierReload": "yab.reload",
         "WKMenuItemIdentifierInspectElement": "yab.code",
+        "YabViewPageSource": "yab.page",
         "YabMeasure": "yab.ruler",
         "YabCaptureImage": "camera",
         "YabCapturePage": "camera",
@@ -517,7 +518,7 @@ final class PageView: QuietWebView, NSTextContent {
     /// keeps WebKit's symbol; one with no picture at all, Services, keeps
     /// the titles' column too.
     static func dress(_ menu: NSMenu) {
-        // A link's new tab row first: a plain click
+        // A link's new tab row first, as in a Chromium browser and Arc: a plain click
         // already opens the link here (feedback #201).
         let row = { (id: String) in menu.items.first { $0.identifier?.rawValue == "WKMenuItemIdentifier" + id } }
         if let open = row("OpenLink"), let tab = row("OpenLinkInNewWindow"), menu.index(of: tab) > menu.index(of: open) {
@@ -819,7 +820,7 @@ final class PageView: QuietWebView, NSTextContent {
         menu.insertItem(item, at: copy + 1)
     }
 
-    /// What Copy Email Address copies: no "mailto:", and
+    /// What Copy Email Address copies, as a Chromium browser does: no "mailto:", and
     /// nothing from "?" on (a subject, a Cc); escapes undone. Nil for a
     /// link that names nobody.
     static func emailAddress(_ url: URL) -> String? {
@@ -1309,7 +1310,7 @@ final class PageView: QuietWebView, NSTextContent {
     }
 
     /// The same buttons under Logi Options+, which sends them as a swipe
-    /// rather than as buttons: deltaX 1 back, -1 forward.
+    /// rather than as buttons: deltaX 1 back, -1 forward, as the system browser reads it.
     override func swipe(with event: NSEvent) {
         if event.deltaX > 0 {
             if canGoBack || canBackToSource?() == true { step(forward: false, swipe: true, at: event.timestamp) }
@@ -1365,7 +1366,13 @@ final class PageView: QuietWebView, NSTextContent {
     /// The page's word on whether this swipe is its own. Nil until it says.
     private var free: Bool?
     private(set) var swipeGesture = 0
-    var swipeTrackingEnabled: () -> Bool = { NSEvent.isSwipeTrackingFromScrollEventsEnabled }
+    /// Swipe between pages for the device the gesture's wheels come from
+    /// (`SwipeBetweenPages`): the lift's glide timers and the page's last
+    /// reply arrive with another event current, where AppKit's own answer
+    /// would be the trackpad's for a Magic Mouse.
+    var swipeTrackingEnabled: (SwipeBetweenPages.Device) -> Bool = { SwipeBetweenPages.current.allows($0) }
+    var swipeDevice: (NSEvent) -> SwipeBetweenPages.Device = { SwipeBetweenPages.device(of: $0) }
+    private var swipeFrom: SwipeBetweenPages.Device = .unknown
     /// Already went somewhere, or was refused: nothing more this gesture.
     private var spent = false
     /// Pages the swipe would go if let go now (`Swipe.steps`).
@@ -1439,7 +1446,7 @@ final class PageView: QuietWebView, NSTextContent {
 
     // MARK: - two fingers together
 
-    // Both gestures of two fingers together are WebKit's own.
+    // Both gestures of two fingers together are WebKit's own, as in the system browser.
     // The pinch scales the rendered layers on the GPU around the fingers
     // and lays the page out again only once they lift. Smart Zoom, two
     // fingers tapped twice, asks the page for the block under them and
@@ -1489,7 +1496,8 @@ final class PageView: QuietWebView, NSTextContent {
             if !glide.take(event) { super.scrollWheel(with: event) }
             return
         }
-        let navigationEnabled = swipeTrackingEnabled()
+        swipeFrom = swipeDevice(event)
+        let navigationEnabled = swipeTrackingEnabled(swipeFrom)
         if coasting, event.phase == [], event.momentumPhase != [] {
             super.scrollWheel(with: event)
             if navigationEnabled { coast(event) } else { cancelSwipe() }
@@ -1541,7 +1549,7 @@ final class PageView: QuietWebView, NSTextContent {
         // and springing back. Its end still goes, to settle anything begun.
         let listingNow = event.phase == .changed && event.momentumPhase == [] && listing
         let stillNow = still && (event.phase == .changed || event.momentumPhase != [])
-        // A mouse wheel's notch glides (WheelGlide).
+        // A mouse wheel's notch glides, as in a Chromium browser (WheelGlide).
         if !(listingNow || stillNow), !glide.take(event) {
             super.scrollWheel(with: event)
         }
@@ -1886,7 +1894,7 @@ final class PageView: QuietWebView, NSTextContent {
     }
 
     private func release(confirmed: Bool = false) {
-        guard swipeTrackingEnabled() else { cancelSwipe(); return }
+        guard swipeTrackingEnabled(swipeFrom) else { cancelSwipe(); return }
         // Even an earlier free reply must be checked after the last wheel:
         // the page may have consumed a later event in the same gesture.
         if !confirmed, !spent, axis == .across, !rows.isEmpty {

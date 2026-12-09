@@ -1,6 +1,8 @@
---- a/chrome/browser/extensions/api/tabs/tabs_api.cc
-+++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
-@@ -1385,8 +1385,10 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
+diff --git a/chrome/browser/extensions/api/tabs/windows_api.cc b/chrome/browser/extensions/api/tabs/windows_api.cc
+index 12c8cfa..fafb55b 100644
+--- a/chrome/browser/extensions/api/tabs/windows_api.cc
++++ b/chrome/browser/extensions/api/tabs/windows_api.cc
+@@ -901,8 +901,10 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
        ExternalExtensionWindow::Mark(external_page.get(), create_data_->left,
                                      create_data_->top, create_data_->width,
                                      create_data_->height);
@@ -13,6 +15,8 @@
          hooks.tab_created(external_page.get(), nullptr, false, -1,
                            extension()->id());
        }
+diff --git a/chrome/browser/extensions/external_tab_model.h b/chrome/browser/extensions/external_tab_model.h
+index 486aff9..8184ac5 100644
 --- a/chrome/browser/extensions/external_tab_model.h
 +++ b/chrome/browser/extensions/external_tab_model.h
 @@ -125,6 +125,36 @@ class ExternalTabModel : public base::SupportsUserData::Data {

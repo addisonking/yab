@@ -13,7 +13,7 @@ import YabCoreClient
 // and lists them in its autofill dropdown when the box gets the caret, next
 // to saved passwords ("Passkey • Apple Passwords"). A pick runs the
 // assertion for that one credential through the Mac's sheet, Touch ID and
-// all; a sheet dismissed leaves the request pending, as Chromium restarts it.
+// all; a sheet dismissed leaves the request pending, as a Chromium browser restarts it.
 //
 // Yab does the same with CEF 0127: Chromium hands the conditional get over
 // with mediation "conditional" and keeps it pending; it is kept here, the
@@ -101,10 +101,10 @@ extension ChromiumWebAuthn {
         read(entry)
     }
 
-    /// The site's passkeys, read once, as Chromium reads iCloud Keychain's at
+    /// The site's passkeys, read once, as a Chromium browser reads iCloud Keychain's at
     /// the request: only when the Mac already lets Yab read them (no
     /// question for a page that merely loaded), filtered by the request's
-    /// allowCredentials as Chromium filters them.
+    /// allowCredentials as a Chromium browser filters them.
     private static func read(_ entry: Conditional) {
         let allowed = Set((entry.options["allowCredentials"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String })
         func keep(_ found: [(id: String, user: String, provider: String)]) {
@@ -131,7 +131,7 @@ extension ChromiumWebAuthn {
 
     /// What to list under the box the caret is in: a box marked webauthn,
     /// in a frame of the origin a pending conditional get came from, on
-    /// this page, once its passkeys are read (as Chromium's list waits for
+    /// this page, once its passkeys are read (as a Chromium browser's list waits for
     /// them). The newest request answers.
     static func offer(for tab: Tab) -> ConditionalOffer? {
         guard tab.fieldWebAuthn, servesConditional, let page = tab.builtPage as? ChromiumPage else { return nil }
@@ -169,7 +169,7 @@ extension ChromiumWebAuthn {
 
     /// A passkey row taken: the assertion through the Mac's sheet, as the
     /// modal path, and its answer to the pending get. A sheet dismissed or
-    /// failing leaves the request pending, as Chromium's autofill restarts it
+    /// failing leaves the request pending, as a Chromium browser's autofill restarts it
     /// ("Conditional UI requests are never cancelled").
     static func choose(_ key: ConditionalPasskey) {
         guard let entry = conditional[key.request], let body = pickedBody(entry.options, id: key.id, token: entry.token) else { return }

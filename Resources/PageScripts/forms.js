@@ -129,7 +129,7 @@
   }
 
   // A box the page marked for passkey autofill (autocomplete="username
-  // webauthn"), as Chromium's autofill reads the token: the rows under it
+  // webauthn"), as Chrome's autofill reads the token: the rows under it
   // list the site's passkeys while a conditional get waits.
   function webauthn(box) {
     return !!(box && box.getAttribute &&
@@ -185,6 +185,13 @@
   var autoDocument = String(performance.timeOrigin) + ':' + Math.random().toString(36).slice(2);
   var autoFields = new WeakMap(), nextAutoField = 0;
   var lastCode = null;
+  var pickedName = null;
+  function invalidatePickedName(event) {
+    if (!pickedName) return;
+    if (event.type === 'input' || event.composedPath()[0] !== pickedName.box) pickedName = null;
+  }
+  document.addEventListener('focusin', invalidatePickedName, true);
+  document.addEventListener('input', invalidatePickedName, true);
   function fieldIdentity(box, both) {
     var anchor = both ? both.pass : box;
     if (!anchor) return '';
@@ -269,11 +276,19 @@
   // still hold it is not put to sleep: waking it couldn't bring that
   // back. A box emptied by sending, a chat's composer, no longer
   // counts, and neither does a search box.
-  var typed = [];
+  var typed = [], edited = new WeakSet();
+  // Also remember a clear, or a framework's announced edit, before recovery
+  // reaches a box. An unchanged server default may still get its draft back.
+  function noteEdit(e) {
+    var el = e.composedPath ? e.composedPath()[0] : e.target;
+    if (el && typeof el === 'object') edited.add(el);
+    return el;
+  }
+  document.addEventListener('change', noteEdit, true);
   document.addEventListener('input', function (e) {
+    var el = noteEdit(e);
     if (!e.isTrusted) return;
     report();
-    var el = e.composedPath ? e.composedPath()[0] : e.target;
     if (!el || typed.indexOf(el) >= 0) return;
     typed.push(el);
     if (typed.length > 40) typed.shift();
@@ -281,15 +296,19 @@
   // Said to the browser as it changes, a moment after typing stops or
   // something is sent, because a page that later stops answering can't
   // be asked (Stuck.swift). Only a change is said.
-  var drafted = false, telling = null;
+  // With it, the words themselves (`kept`): the browser holds them in
+  // memory only, so a page whose process ends, every Chromium page when
+  // YabCore goes (R3162), comes back with them in their boxes (restore).
+  var drafted = false, telling = null, keptSaid = '[]';
   function report() {
     if (framed) return;
     clearTimeout(telling);
     telling = setTimeout(function () {
-      var now = unsaved();
-      if (now === drafted) return;
+      var now = unsaved(), held = JSON.stringify(kept());
+      if (now === drafted && held === keptSaid) return;
       drafted = now;
-      window.webkit.messageHandlers.yabForms.postMessage({ kind: 'draft', on: now });
+      keptSaid = held;
+      window.webkit.messageHandlers.yabForms.postMessage({ kind: 'draft', on: now, kept: JSON.parse(held), url: location.href });
     }, 1000);
   }
   document.addEventListener('submit', report, true);
@@ -354,8 +373,154 @@
     return false;
   }
 
+  // Where a box is, so the same box can be found in the page loaded again:
+  // its id or its name when only it has that, else its place under <body>.
+  // A box inside a component's own shadow root has no such address.
+  function keyOf(el) {
+    if (el.getRootNode && el.getRootNode() !== document) return null;
+    var tag = el.tagName.toLowerCase();
+    function only(selector) {
+      try { return document.querySelectorAll(selector).length === 1 ? selector : null; } catch (e) { return null; }
+    }
+    var escape = window.CSS && CSS.escape ? CSS.escape : function (s) { return s; };
+    var name = el.getAttribute('name');
+    var named = (el.id && only('#' + escape(el.id))) ||
+      (name && only(tag + '[name="' + String(name).replace(/["\\]/g, '\\$&') + '"]'));
+    if (named) return named;
+    var parts = [];
+    for (var node = el; node && node.nodeType === 1 && node !== document.documentElement; node = node.parentElement) {
+      var index = 1;
+      for (var sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+        if (sibling.tagName === node.tagName) index++;
+      }
+      parts.unshift(node.tagName.toLowerCase() + ':nth-of-type(' + index + ')');
+    }
+    return parts.join('>');
+  }
+  // What was typed in the boxes `unsaved` counts, word for word: text
+  // boxes, text areas and editable text, never a password, a card number or
+  // a one-time code. At most 20 boxes, 50,000 characters each.
+  function kept() {
+    var out = [];
+    for (var i = typed.length - 1; i >= 0 && out.length < 20; i--) {
+      var el = typed[i];
+      if (!el.isConnected) continue;
+      var tag = (el.tagName || '').toLowerCase(), value = null, kind = 'box';
+      var auto = String((el.getAttribute && el.getAttribute('autocomplete')) || '').toLowerCase();
+      if (/(^|\s)(cc-|one-time-code)/.test(auto)) continue;
+      if (tag === 'textarea') {
+        value = el.value;
+      } else if (tag === 'input') {
+        if (['text', 'email', 'url', 'tel', 'number'].indexOf((el.type || 'text').toLowerCase()) < 0) continue;
+        value = el.value;
+      } else if (el.isContentEditable) {
+        value = el.innerText;
+        kind = 'editable';
+      }
+      if (value === null || !value.trim() || value === el.defaultValue || value.length > 50000) continue;
+      var key = keyOf(el);
+      if (key) out.push({ key: key, value: value, kind: kind });
+    }
+    return out;
+  }
+  // The words back in the boxes they were typed in, in a page loaded again
+  // after its process ended (Tab.returnTyped). An untouched initial value
+  // may get its draft back, but a new edit or a sensitive replacement box
+  // must not. Boxes a script draws later are waited for, fifteen seconds at
+  // most, only while this same document is still at the supplied address.
+  function restore(fields, expectedURL) {
+    var owner = document;
+    var left = Array.isArray(fields) ? fields.slice(0, 20) : [], until = Date.now() + 15000;
+    function current() { return document === owner && location.href === expectedURL; }
+    function allowed(el) {
+      if (!current() || !el.isConnected || el.ownerDocument !== owner || el.disabled || el.readOnly || edited.has(el)) return false;
+      var auto = String(el.getAttribute('autocomplete') || '').toLowerCase();
+      return !/(^|\s)(cc-|one-time-code|current-password|new-password)/.test(auto);
+    }
+    function fill() {
+      if (!current()) return;
+      left = left.filter(function (field) {
+        if (!current()) return false;
+        var el;
+        try { el = document.querySelector(field.key); } catch (e) { return false; }
+        if (!el) return true;
+        if (!allowed(el)) return false;
+        var tag = el.tagName.toLowerCase(), value = String(field.value || '');
+        if (field.kind === 'editable') {
+          if (!el.isContentEditable || (el.innerText || '').trim()) return false;
+          // As if typed: an editor's own handlers take it into its model.
+          // Its insertion must not leave another box's focus/selection behind.
+          var active = document.activeElement, selection = window.getSelection(), ranges = [];
+          for (var i = 0; i < selection.rangeCount; i++) ranges.push(selection.getRangeAt(i).cloneRange());
+          var start = active && active.selectionStart, end = active && active.selectionEnd;
+          var direction = active && active.selectionDirection;
+          try {
+            el.focus({ preventScroll: true });
+            // Focus can run the page's own handlers before insertText.
+            if (!allowed(el) || document.activeElement !== el || !el.isContentEditable || (el.innerText || '').trim()) return false;
+            var range = document.createRange();
+            range.selectNodeContents(el);
+            range.collapse(false);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            document.execCommand('insertText', false, value);
+          } finally {
+            if (current() && document.activeElement === el && active && active !== el && active.isConnected) {
+              el.blur();
+              active.focus({ preventScroll: true });
+              if (typeof start === 'number' && typeof end === 'number' && active.setSelectionRange) {
+                active.setSelectionRange(start, end, direction);
+              } else if (ranges.every(function (r) { return r.startContainer.isConnected && r.endContainer.isConnected; })) {
+                selection.removeAllRanges();
+                ranges.forEach(function (r) { selection.addRange(r); });
+              }
+            }
+          }
+        } else if (tag === 'textarea' || tag === 'input') {
+          if (tag === 'input' && ['text', 'email', 'url', 'tel', 'number'].indexOf((el.type || 'text').toLowerCase()) < 0) return false;
+          if (el.value && el.value !== el.defaultValue) return false;
+          var setter = Object.getOwnPropertyDescriptor(
+            tag === 'textarea' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype, 'value');
+          if (setter && setter.set) { setter.set.call(el, value); } else { el.value = value; }
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+        } else {
+          return false;
+        }
+        // Counted as typed again, so it outlives one more ending.
+        if (typed.indexOf(el) < 0) typed.push(el);
+        return false;
+      });
+      if (left.length && Date.now() < until) { setTimeout(fill, 300); } else { report(); }
+    }
+    fill();
+  }
+
   window.__yabForms = {
     unsaved: unsaved,
+    kept: kept,
+    restore: restore,
+    prepareName: function (token, expectedDocument, expectedField) {
+      pickedName = null;
+      var el = inside(document.activeElement);
+      if (!el || autoDocument !== expectedDocument) return null;
+      var both = pair();
+      if (both) return (el === both.pass || el === both.user) && fieldIdentity(el, both) === expectedField ? false : null;
+      if (lone(el) !== el || fieldIdentity(el, null) !== expectedField) return null;
+      pickedName = { box: el, value: el.value, token: token };
+      return true;
+    },
+    fillPickedName: function (token, user) {
+      var picked = pickedName;
+      if (!picked || picked.token !== token) return false;
+      pickedName = null;
+      var el = picked.box, active = inside(document.activeElement);
+      if (!el.isConnected || el.disabled || el.readOnly || !seen(el) || el.value !== picked.value ||
+          (active !== el && active !== document.body && active !== document.documentElement) ||
+          pair() || lone(el) !== el) return false;
+      put(el, user);
+      return el.value === user;
+    },
     isCodeField: function (el) { return !!codeRow(el); },
     codeFill: function (expectedDocument, expectedField, code, fill, source) {
       if (autoDocument !== expectedDocument || !lastCode || !lastCode.isConnected) return false;

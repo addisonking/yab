@@ -41,7 +41,7 @@ struct FieldFavoritesTests {
         defer { done() }
         favorites.toggle(FieldFavorite(id: "page:https://www.code.test/", name: "Code"))
         #expect(favorites.has(FieldFavorite(id: "page:http://code.test")))
-        #expect(!favorites.has(FieldFavorite(id: "page:https://code.test/sam")))
+        #expect(!favorites.has(FieldFavorite(id: "page:https://code.test/serena")))
         #expect(!favorites.has(FieldFavorite(id: "page:https://code.test:8443/")))
         #expect(!favorites.has(FieldFavorite(id: "page:https://code.test/?tab=stars")))
         // The same page again is the one kept, taken out.
@@ -148,10 +148,10 @@ struct FieldFavoritesTests {
         #expect(of("Files", kind: .place(.files)) == nil)
         // A tab and Frequent say the page's name first, typed words'
         // history and a site the field knows their address.
-        #expect(of("sam · Code", "code.test/sam", "https://code.test/sam", kind: .open)
-                == FieldFavorite(id: "page:https://code.test/sam", name: "sam · Code"))
+        #expect(of("serena · Code", "code.test/serena", "https://code.test/serena", kind: .open)
+                == FieldFavorite(id: "page:https://code.test/serena", name: "serena · Code"))
         #expect(of("Code", "code.test", "https://code.test/", kind: .visited)?.name == "Code")
-        #expect(of("code.test/sam", "sam · Code", "https://code.test/sam", kind: .visited)?.name == "sam · Code")
+        #expect(of("code.test/serena", "serena · Code", "https://code.test/serena", kind: .visited)?.name == "serena · Code")
         #expect(of("code.test", "Code", "https://code.test", kind: .known)?.name == "Code")
         #expect(of("localhost:3000", "", "http://localhost:3000", kind: .address)?.name == "")
         #expect(of("New Private Tab", "⇧⌘N", kind: .command(.privateTab))?.id == "do:privateTab")

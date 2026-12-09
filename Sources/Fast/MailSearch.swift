@@ -6,7 +6,8 @@ import SwiftUI
 /// door, and / or a click on it raises this over it, a field of its own,
 /// large, its magnifier where the column's was, and under it what the
 /// words find. Empty, the searches you went through lately, the threads
-/// you opened lately and the people you wrote to last; with words, the search itself first, then people,
+/// you opened lately and the people you wrote to last, as a mail app
+/// keeps Recent Opens; with words, the search itself first, then people,
 /// then the best threads, drawn as the list draws them, the words lit.
 /// The list under it stays as it was until a row is taken: the words into
 /// the list, a person's mail, a thread opened.

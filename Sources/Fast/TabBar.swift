@@ -490,7 +490,7 @@ struct TabBar: View {
                         // While the tabs fit there is nothing to scroll out
                         // of sight, and no edge to cut the open tab's shadow
                         // at, the first's on the left, the last's on the
-                        // right (alpha report, 2026-10-28), nor a
+                        // right (alpha report, Wilford, 2026-10-28), nor a
                         // held tab's lift, as in the column (SideBar).
                         .scrollClipDisabled(!overflow)
                         .modifier(HardEdges())
@@ -3636,7 +3636,7 @@ struct Held: ButtonStyle {
 /// face brings the agent's own card down from it (see `TabGlance.face`); a
 /// click on it is a click on the tab.
 ///
-/// Nothing else comes into a tab: reading mode's book and
+/// Nothing else comes into a tab, as in a Chromium browser: reading mode's book and
 /// the site's sliders stand in the address bar's band (AddressBar), and
 /// with the band hidden ⌥⌘R, ⌘E and ⌘T reach them, the site's panel
 /// hanging from the tab's mark (TabPill).

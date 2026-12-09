@@ -1,6 +1,6 @@
 import XCTest
 
-/// The approved split layout, exercised against live independent documents.
+/// The approved Arc layout, exercised against live independent documents.
 final class TabletArcSplitUITests: XCTestCase {
     private var app: XCUIApplication!
     private var ready: URL!

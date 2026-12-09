@@ -186,7 +186,7 @@ enum HideDust {
                 } else {
                     let q = (time - grain.hold) / grain.life
                     if q >= 1 { continue }
-                    // Off with growing speed: about q squared.
+                    // Off with growing speed, as the system browser's: about q squared.
                     let e = CGFloat(q * q)
                     x += grain.dx * e
                     y += grain.dy * e
@@ -288,7 +288,7 @@ enum HideDust {
 
         var height: Int { darkness.count / width }
 
-        /// The average of a cell, as a blurred picture shows it.
+        /// The average of a cell, as the system browser's blurred picture shows it.
         func color(in cell: CGRect) -> (CGFloat, CGFloat, CGFloat, CGFloat)? {
             let x0 = max(Int(cell.minX), 0), x1 = min(Int(cell.maxX), width)
             let y0 = max(Int(cell.minY), 0), y1 = min(Int(cell.maxY), height)

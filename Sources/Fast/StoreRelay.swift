@@ -245,8 +245,8 @@ extension Browser {
             return
         }
         if let id = Crx.id(in: url.absoluteString) { storeAskers[id] = WeakTab(tab) }
-        // Into the sign-in the store's tab is in, the profile its window
-        // belongs to (ExtensionSignIns).
+        // Into the sign-in the store's tab is in, as a Chromium browser adds to the
+        // profile its window is (ExtensionSignIns).
         Extensions.of(tab: tab).install(from: url.absoluteString)
     }
 

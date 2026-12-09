@@ -22,7 +22,7 @@ import YabCoreClient
 ///
 /// Yab's own shortcuts keep theirs (a browser's shortcut is never an
 /// extension's; Settings › Shortcuts frees one before giving it), and the
-/// button's key runs before the page, as Chromium runs extension keys ahead of
+/// button's key runs before the page, as a Chromium browser runs extension keys ahead of
 /// the page (ChromeCommandDispatcherDelegate, kHighPriority).
 enum ChromiumExtensionCommands {
     /// The commands that press the button, MV2's two included.
@@ -42,7 +42,7 @@ enum ChromiumExtensionCommands {
         "Space": "space", "Delete": "⌦", "Tab": "⇥", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→",
     ]
 
-    /// A key as Chromium stores it on a Mac (Command::AcceleratorToString):
+    /// A key as a Chromium browser stores it on a Mac (Command::AcceleratorToString):
     /// "Command+Shift+X", "Ctrl+Alt+Comma". Command is ⌘ and Ctrl is ⌃ here,
     /// unlike a manifest's suggestion. Nil for one a Mac can't press (Insert,
     /// a media key) or no modifier but Shift.

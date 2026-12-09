@@ -111,6 +111,45 @@ struct AppearanceTests {
         #expect(web.configuration.userContentController.userScripts.count == 1)
     }
 
+    // #1204: a site's font in a cascade layer or on html beat the default
+    // only once the default went in a layer of its own and off body.
+    @MainActor @Test func aSitesFontInALayerOrOnHtmlBeatsTheDefault() async throws {
+        var fonts = PageFonts()
+        fonts.size = 20
+        fonts.standard = "Papyrus"
+        fonts.sans = "Chalkduster"
+        let cases: [(css: String, text: String, field: String, size: String)] = [
+            ("", "Papyrus", "Chalkduster", "20px"),
+            ("body { font-family: Georgia }", "Georgia", "Chalkduster", "20px"),
+            ("@layer base { body { font-family: Georgia } }", "Georgia", "Chalkduster", "20px"),
+            ("html { font-family: Georgia }", "Georgia", "Chalkduster", "20px"),
+            ("@layer base { html { font-family: Georgia } }", "Georgia", "Chalkduster", "20px"),
+            ("@layer reset, base; @layer reset { body { font-family: Arial } } @layer base { body { font-family: Georgia } }", "Georgia", "Chalkduster", "20px"),
+            // Tailwind's preflight: fields take the page's font, in a layer.
+            ("body { font-family: Georgia } @layer base { input { font: inherit } }", "Georgia", "Georgia", "20px"),
+            ("@layer base { html { font-size: 10px } }", "Papyrus", "Chalkduster", "10px"),
+        ]
+        for page in cases {
+            let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
+            web.loadHTMLString("<!doctype html><style>\(page.css)</style><p id=text>Text</p><input id=field>",
+                               baseURL: URL(string: "https://appearance.example.test/"))
+            for _ in 0..<100 {
+                if (try? await web.evaluateJavaScript("document.readyState === 'complete' && !!document.querySelector('#field')")) as? Bool == true { break }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            try await web.evaluateJavaScript(PageAppearance.script(fonts))
+            let got = try #require(try await web.evaluateJavaScript("""
+            (() => {
+              const first = id => getComputedStyle(document.getElementById(id)).fontFamily.split(',')[0].replace(/"/g, '').trim();
+              return { text:first('text'), field:first('field'), size:getComputedStyle(document.getElementById('text')).fontSize };
+            })()
+            """) as? [String: String])
+            #expect(got["text"] == page.text, "\(page.css)")
+            #expect(got["field"] == page.field, "\(page.css)")
+            #expect(got["size"] == page.size, "\(page.css)")
+        }
+    }
+
     // The other app icons go light or dark with the Mac, as the Dock does,
     // whatever Theme Yab's own windows have.
     @MainActor @Test func appIconsFollowTheMacNotTheTheme() {

@@ -29,8 +29,8 @@ struct PasswordManagersTests {
     }
 
     // Register 2497: with Apple Passwords connected, Yab's own card asks to
-    // save into it, so Offer to save passwords stays the person's switch.
-    // Only a manager's extension asking by itself holds it.
+    // save into it, so Offer to save passwords stays the person's switch,
+    // as a Chromium browser's does. Only a manager's extension asking by itself holds it.
     @Test func offerToSaveStaysThePersonsWithApplePasswords() {
         let apple = M.Source(yab: true, saver: M.apple, asksForApple: true)
         #expect(apple.offerSwitch(saves: true).on && apple.offerSwitch(saves: true).enabled)

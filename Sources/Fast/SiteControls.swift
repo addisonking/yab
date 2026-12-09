@@ -771,7 +771,7 @@ private struct ExtensionTile: View {
                 .frame(height: SiteControlsView.tile)
                 .background(RoundedRectangle(cornerRadius: SiteControlsView.inner, style: .continuous).fill(hovering ? Palette.hover : Palette.wash))
                 // The pin up in the corner: the badge, a count or "!", is
-                // on the icon's foot, where toolbars usually put it, and sat
+                // on the icon's foot, as a Chromium browser's toolbar has it, and sat
                 // over the pin when both were down there.
                 .overlay(alignment: .topTrailing) {
                     if button.pinned {
@@ -795,8 +795,8 @@ private struct ExtensionTile: View {
             else { ExtensionActions(id: button.id, name: button.name, extensions: extensions) }
         }
         // A pinned one dragged onto another pinned one takes its place, in
-        // the plate and the extensions menu too, so toolbar buttons can be
-        // reordered.
+        // the plate and the extensions menu too, as a Chromium browser's toolbar lets
+        // its buttons be moved.
         .modifier(PinnedOrder(button: button, extensions: extensions))
     }
 }
@@ -944,7 +944,7 @@ struct SiteFacts {
         if WindowGate.allows(site) {
             rows.append(Allowed(symbol: "macwindow", title: "Windows", said: true) { [site] in WindowGate.forget(site) })
         }
-        // More files than a click asks for: "Automatic downloads".
+        // More files than a click asks for, as a Chromium browser names it.
         if let said = SiteDownloads.many(for: host) {
             rows.append(Allowed(symbol: "arrow.down.to.line", title: "Automatic downloads", said: said) { [host] in SiteDownloads.forgetMany(host) })
         }

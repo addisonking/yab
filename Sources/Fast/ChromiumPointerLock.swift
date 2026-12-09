@@ -39,7 +39,7 @@ enum ChromiumPointerLock {
         guard !frozen else { return }
         let inView = page.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         if !page.bounds.contains(inView) {
-            // As Chromium: a pointer off the page goes to its middle first.
+            // As a Chromium browser: a pointer off the page goes to its middle first.
             returnTo = CGEvent(source: nil)?.location
             let middle = window.convertPoint(toScreen: page.convert(NSPoint(x: page.bounds.midX, y: page.bounds.midY), to: nil))
             CGWarpMouseCursorPosition(CGPoint(x: middle.x, y: (NSScreen.screens.first?.frame.height ?? 0) - middle.y))

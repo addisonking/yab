@@ -83,8 +83,8 @@ struct AgentClip: Codable, Equatable {
     }
 
     /// The address of a paragraph on a page: `#:~:text=` with the quote,
-    /// its first and last words for a long one, the standard text-fragment
-    /// form. Major browsers and Yab scroll to it and mark it.
+    /// its first and last words for a long one, as a Chromium browser's Copy Link to
+    /// Highlight makes it. Safari, Chrome and Yab scroll to it and mark it.
     static func fragment(_ address: String, quote: String) -> String {
         let said = quote.split(whereSeparator: \.isWhitespace).map(String.init)
         let ascii = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._~")

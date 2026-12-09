@@ -1,119 +1,8 @@
---- a/content/browser/renderer_host/render_frame_host_impl.cc
-+++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -3,6 +3,8 @@
- // found in the LICENSE file.
- 
- #include "content/browser/renderer_host/render_frame_host_impl.h"
-+#include "content/public/browser/external_close_routes.h"
-+#include "mojo/public/cpp/bindings/callback_helpers.h"
- 
- #include <algorithm>
- #include <cstdint>
-@@ -7428,8 +7430,22 @@
-                      std::move(ipc_response_callback)));
- }
- 
-+void RenderFrameHostImpl::RunBeforeUnloadPreflightConfirm(
-+    const std::string& request, bool is_reload,
-+    RunBeforeUnloadPreflightConfirmCallback callback) {
-+  if(external_close::EvaluatePrompt(this,request,false)<0) {
-+    std::move(callback).Run(false);return;
-+  }
-+  RunBeforeUnloadConfirmInternal(request,is_reload,std::move(callback));
-+}
-+
- void RenderFrameHostImpl::RunBeforeUnloadConfirm(
-     bool is_reload,
-+    RunBeforeUnloadConfirmCallback ipc_response_callback) {
-+  RunBeforeUnloadConfirmInternal(std::string(),is_reload,std::move(ipc_response_callback));
-+}
-+void RenderFrameHostImpl::RunBeforeUnloadConfirmInternal(
-+    const std::string& preflight_request,bool is_reload,
-     RunBeforeUnloadConfirmCallback ipc_response_callback) {
-   TRACE_EVENT1("navigation", "RenderFrameHostImpl::OnRunBeforeUnloadConfirm",
-                "render_frame_host", this);
-@@ -7461,6 +7477,12 @@
-     return;
-   }
- 
-+  // Apply the preflight prompt budget only after original policy, activation
-+  // and sandbox checks, so an ineligible frame cannot suppress an eligible one.
-+  if(!preflight_request.empty()) {
-+    int policy=external_close::EvaluatePrompt(this,preflight_request,true);
-+    if(policy!=0) {std::move(ipc_response_callback).Run(policy>0);return;}
-+  }
-   // Allow at most one attempt to show a beforeunload dialog per navigation.
-   RenderFrameHostImpl* beforeunload_initiator = GetBeforeUnloadInitiator();
-   if (beforeunload_initiator) {
-@@ -7787,10 +7809,13 @@
-   // avoid closing via navigation.
-   CHECK(is_main_frame());
-   CHECK(IsOutermostMainFrame());
--  if (!IsActive() && source == ClosePageSource::kRenderer) {
--    return;
--  }
--
-+  if (!IsActive() && (source == ClosePageSource::kRenderer || source == ClosePageSource::kExternalPreflight)) {
-+    return;
-+  }
-+
-+  close_preflight_document_ = source == ClosePageSource::kExternalPreflight
-+      ? std::make_optional(GetDocumentToken()) : std::nullopt;
-+  if(source != ClosePageSource::kExternalPreflight)close_preflight_validator_.Reset();
-   page_close_state_ = PageCloseState::kRunningUnloadHandlers;
- 
-   if (IsRenderFrameLive() && !IsPageReadyToBeClosed()) {
-@@ -7831,11 +7856,20 @@
-   // came from the renderer, so return early in that case. We proceed with
-   // closing regardless if the request came from the browser so that renderers
-   // can't avoid closing via navigation.
--  if (!IsActive() && source == ClosePageSource::kRenderer) {
-+  if ((!IsActive() && source == ClosePageSource::kRenderer) ||
-+      (source == ClosePageSource::kExternalPreflight &&
-+       (!IsActive() || !close_preflight_document_ ||
-+        *close_preflight_document_ != GetDocumentToken()))) {
-+    if(source == ClosePageSource::kExternalPreflight && close_preflight_validator_)
-+      close_preflight_validator_.Run();
-     page_close_state_ = PageCloseState::kNotClosing;
-     return;
-   }
- 
-+  if(source == ClosePageSource::kExternalPreflight &&
-+      (!close_preflight_validator_ || !close_preflight_validator_.Run())) {
-+    page_close_state_=PageCloseState::kNotClosing;return;
-+  }
-   page_close_state_ = PageCloseState::kReadyToBeClosed;
- 
-   // If this is triggered by an intended prerender cancellation, it should not
-@@ -12059,6 +12093,25 @@
-     return;
-   }
-   GetAssociatedLocalFrame()->StopLoading();
-+}
-+
-+void RenderFrameHostImpl::ClosePreflightApprovedPage(base::RepeatingCallback<bool()> validator) {
-+  close_preflight_validator_=std::move(validator);
-+  ClosePage(ClosePageSource::kExternalPreflight);
-+}
-+void RenderFrameHostImpl::DispatchBeforeUnloadPreflight(const std::string& request, base::OnceCallback<void(bool)> callback) {
-+  if (!IsActive() || !is_local_root() || IsNestedWithinFencedFrame() ||
-+      is_waiting_for_beforeunload_completion_ || IsWaitingForUnloadACK() ||
-+      delegate_->IsJavaScriptDialogShowing()) {
-+    std::move(callback).Run(false); return;
-+  }
-+  if (!IsRenderFrameLive()) { std::move(callback).Run(true); return; }
-+  GetAssociatedLocalFrame()->BeforeUnloadPreflight(request,
-+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(base::BindOnce(
-+          [](content::WeakDocumentPtr document, base::OnceCallback<void(bool)> done, bool proceed) {
-+            auto* frame = document.AsRenderFrameHostIfValid();
-+            std::move(done).Run(proceed && frame && frame->IsActive());
-+          }, GetWeakDocumentPtr(), std::move(callback)), false));
- }
- 
- void RenderFrameHostImpl::DispatchBeforeUnload(BeforeUnloadType type,
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index f7e2518..2457dce 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -616,6 +616,8 @@
+@@ -649,6 +649,8 @@ source_set("libcef_static") {
      "libcef/browser/download_manager_delegate.h",
      "libcef/browser/download_manager_delegate_impl.cc",
      "libcef/browser/download_manager_delegate_impl.h",
@@ -122,102 +11,8 @@
      "libcef/browser/external_capture.cc",
      "libcef/browser/external_capture.h",
      "libcef/browser/external_media_stream_ui.h",
---- a/cef/include/cef_display_handler.h
-+++ b/cef/include/cef_display_handler.h
-@@ -223,6 +223,19 @@
-       CefRefPtr<CefDictionaryValue> state) {}
- 
-   ///
-+  /// Native non-destructive beforeunload decision or approval withdrawal.
-+  /// Decision=true is terminal once per accepted request. Only approved
-+  /// decisions carry an opaque commit token. A later withdrawn=true event
-+  /// invalidates that exact token. After commit, final=true reports either
-+  /// phase=closed/closed=true or phase=retained/closed=false for the exact
-+  /// original request/document/token. Final callback occurs synchronously
-+  /// before native Close may destroy the browser. UI thread only.
-+  ///
-+  /*--cef(added=experimental)--*/
-+  virtual void OnClosePreflightState(CefRefPtr<CefBrowser> browser,
-+      CefRefPtr<CefDictionaryValue> state) {}
-+
-+  ///
-   /// Native original video-PiP session/surface state for this exact browser.
-   /// Native document/frame/session ownership and surfaceReady are explicit.
-   /// An inactive state retires the previous token and compositor context.
---- a/cef/libcef/browser/browser_host_base.cc
-+++ b/cef/libcef/browser/browser_host_base.cc
-@@ -1105,6 +1105,24 @@
-       contents_delegate_.ControlNativeVideoPiP(token, action, size, value);
- }
- 
-+CefRefPtr<CefDictionaryValue> CefBrowserHostBase::BeginClosePreflight() {
-+  CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
-+      ? contents_delegate_.BeginClosePreflight() : CefDictionaryValue::Create();
-+}
-+bool CefBrowserHostBase::ValidateClosePreflight(const CefString& token) {
-+  CEF_REQUIRE_UIT_RETURN(false);
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) && contents_delegate_.ValidateClosePreflight(token);
-+}
-+bool CefBrowserHostBase::CommitClosePreflight(const CefString& token) {
-+  CEF_REQUIRE_UIT_RETURN(false);
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) && contents_delegate_.CommitClosePreflight(token);
-+}
-+bool CefBrowserHostBase::CancelClosePreflight(const CefString& request) {
-+  CEF_REQUIRE_UIT_RETURN(false);
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) && contents_delegate_.CancelClosePreflight(request);
-+}
-+
- CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeCaptureState() {
-   CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
-   return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
---- a/third_party/blink/renderer/core/page/chrome_client_impl.cc
-+++ b/third_party/blink/renderer/core/page/chrome_client_impl.cc
-@@ -30,6 +30,7 @@
-  */
- 
- #include "third_party/blink/renderer/core/page/chrome_client_impl.h"
-+#include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
- 
- #include <memory>
- #include <optional>
-@@ -516,7 +517,11 @@
-   }
-   bool success = false;
-   // Synchronous mojo call.
--  frame->GetLocalFrameHostRemote().RunBeforeUnloadConfirm(is_reload, &success);
-+  const String& preflight = LocalFrameMojoHandler::CurrentBeforeUnloadPreflightRequest();
-+  if(preflight.empty())
-+    frame->GetLocalFrameHostRemote().RunBeforeUnloadConfirm(is_reload, &success);
-+  else
-+    frame->GetLocalFrameHostRemote().RunBeforeUnloadPreflightConfirm(preflight, is_reload, &success);
-   return success;
- }
- 
---- a/third_party/blink/public/mojom/frame/frame.mojom
-+++ b/third_party/blink/public/mojom/frame/frame.mojom
-@@ -521,6 +521,10 @@
-   [Sync]
-   RunBeforeUnloadConfirm(bool is_reload) => (bool success);
- 
-+  // Native non-destructive preflight. A stale request cannot show a dialog.
-+  [Sync]
-+  RunBeforeUnloadPreflightConfirm(string request, bool is_reload) => (bool success);
-+
-   // Notifies that the urls for the favicon of a site has been determined.
-   UpdateFaviconURL(
-       array<FaviconURL> favicon_urls, FaviconUpdateReason reason);
-@@ -931,6 +935,10 @@
-   // pending, which increases their priority while maintaining ordering
-   // guarantees. See also mojo/public/tools/bindings/README.md.
-   [SupportsUrgent]
-+  BeforeUnloadPreflight(string request) => (bool proceed);
-+
-+  // Original destructive navigation/close dispatch remains unchanged.
-+  [SupportsUrgent]
-   BeforeUnload(bool is_reload, bool force_to_proceed)
-       => (bool proceed,
-           mojo_base.mojom.TimeTicks before_unload_start_time,
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 79bca2d..d0a5a3a 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -58,6 +58,7 @@
@@ -228,10 +23,11 @@
  
  class CefBrowserHost;
  class CefClient;
-@@ -1184,6 +1185,43 @@
+@@ -1215,6 +1216,43 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+   /*--cef(added=experimental)--*/
    virtual CefRefPtr<CefDictionaryValue> GetNativeCaptureState() = 0;
  
-   ///
++  ///
 +  /// Runs original native beforeunload without closing or unloading any page.
 +  /// Returns accepted/request/document/phase. The exact native frame-document
 +  /// tree owns one terminal OnClosePreflightState decision, including pages
@@ -268,56 +64,35 @@
 +  /*--cef(added=experimental)--*/
 +  virtual bool CancelClosePreflight(const CefString& request) = 0;
 +
-+  ///
+   ///
    /// Returns the original native video-PiP session's exact requesting document,
    /// opaque session token and independent overlay compositor surface. No main
-   /// frame inference, page reparenting, polling or video duplication is used.
---- a/content/browser/renderer_host/render_frame_host_impl.h
-+++ b/content/browser/renderer_host/render_frame_host_impl.h
-@@ -1308,6 +1308,14 @@
-   // false.
-   void DispatchBeforeUnload(BeforeUnloadType type, bool is_reload);
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index cf42b0d..278dd59 100644
+--- a/cef/include/cef_display_handler.h
++++ b/cef/include/cef_display_handler.h
+@@ -222,6 +222,19 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
+   virtual void OnNativeCaptureState(CefRefPtr<CefBrowser> browser,
+       CefRefPtr<CefDictionaryValue> state) {}
  
-+  // Original renderer beforeunload for this native local-root, deliberately
-+  // outside the closing/navigation state machine. Never dispatches unload.
-+  // The callback is document-bound and defaults to refusal on disconnect.
-+  void DispatchBeforeUnloadPreflight(const std::string& request, base::OnceCallback<void(bool)> callback);
-+  // Validator returns whether the exact approved native tree may be closed,
-+  // and receives the final ACK synchronously before this RFH can be destroyed.
-+  void ClosePreflightApprovedPage(base::RepeatingCallback<bool()> validator);
++  ///
++  /// Native non-destructive beforeunload decision or approval withdrawal.
++  /// Decision=true is terminal once per accepted request. Only approved
++  /// decisions carry an opaque commit token. A later withdrawn=true event
++  /// invalidates that exact token. After commit, final=true reports either
++  /// phase=closed/closed=true or phase=retained/closed=false for the exact
++  /// original request/document/token. Final callback occurs synchronously
++  /// before native Close may destroy the browser. UI thread only.
++  ///
++  /*--cef(added=experimental)--*/
++  virtual void OnClosePreflightState(CefRefPtr<CefBrowser> browser,
++      CefRefPtr<CefDictionaryValue> state) {}
 +
-   // Simulate beforeunload completion callback on behalf of renderer if it's
-   // unrenresponsive.
-   void SimulateBeforeUnloadCompleted(bool proceed);
-@@ -2381,6 +2389,10 @@
-                             const std::u16string& default_value,
-                             bool disable_third_party_subframe_suppresion,
-                             RunModalPromptDialogCallback callback) override;
-+  void RunBeforeUnloadConfirmInternal(const std::string& preflight_request,bool is_reload,
-+      RunBeforeUnloadConfirmCallback callback);
-+  void RunBeforeUnloadPreflightConfirm(const std::string& request, bool is_reload,
-+      RunBeforeUnloadPreflightConfirmCallback callback) override;
-   void RunBeforeUnloadConfirm(bool is_reload,
-                               RunBeforeUnloadConfirmCallback callback) override;
-   void MaybeStartOutermostMainFrameNavigation(
-@@ -3003,7 +3015,7 @@
-   // to determine whether navigation should prevent the page from closing, since
-   // navigations should not prevent the page from closing if the browser or
-   // prerender cancellation is trying to close the page.
--  enum class ClosePageSource { kRenderer, kBrowser, kPrerenderDiscard };
-+  enum class ClosePageSource { kRenderer, kBrowser, kPrerenderDiscard, kExternalPreflight };
- 
-   // Tells the renderer process to run the page's unload handler.
-   // A completion callback is invoked by the renderer when the handler
-@@ -4239,6 +4251,8 @@
-   // then it may be ignored if a different document commits first. The
-   // `completion_callback` parameter is fired on completion of page close only
-   // when source is kPrerenderDiscard. Otherwise, it's ignored.
-+  std::optional<blink::DocumentToken> close_preflight_document_;
-+  base::RepeatingCallback<bool()> close_preflight_validator_;
-   void ClosePageIgnoringUnloadEvents(
-       ClosePageSource source,
-       base::RepeatingClosure completion_callback = base::DoNothing());
+   ///
+   /// Native original video-PiP session/surface state for this exact browser.
+   /// Native document/frame/session ownership and surfaceReady are explicit.
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index e25b9de..2d90c32 100644
 --- a/cef/libcef/browser/browser_contents_delegate.cc
 +++ b/cef/libcef/browser/browser_contents_delegate.cc
 @@ -6,6 +6,7 @@
@@ -328,7 +103,7 @@
  
  #include "base/memory/raw_ptr.h"
  #include "cef/libcef/browser/browser_event_util.h"
-@@ -106,6 +107,7 @@
+@@ -108,6 +109,7 @@ void CefBrowserContentsDelegate::ObserveWebContents(
  #if BUILDFLAG(IS_MAC)
    external_pip_.reset();
  #endif
@@ -336,7 +111,7 @@
    external_capture_.reset();
    external_media_session_.reset();
  #if BUILDFLAG(IS_MAC)
-@@ -119,6 +121,8 @@
+@@ -121,6 +123,8 @@ void CefBrowserContentsDelegate::ObserveWebContents(
          base::BindRepeating(&CefBrowserContentsDelegate::OnNativeVideoPiPState,
                             base::Unretained(this)));
  #endif
@@ -345,13 +120,10 @@
      external_capture_ = std::make_unique<CefExternalCapture>(new_contents,
          base::BindRepeating(&CefBrowserContentsDelegate::OnNativeCaptureState,
                             base::Unretained(this)));
-@@ -185,6 +189,28 @@
-   if (auto handler = c->GetDisplayHandler()) {
-     state->SetInt("browserId", owner->GetIdentifier());
-     handler->OnNativeVideoPiPState(owner, state);
-+  }
-+}
-+
+@@ -195,6 +199,28 @@ void CefBrowserContentsDelegate::OnNativeVideoPiPState(CefRefPtr<CefDictionaryVa
+   }
+ }
+ 
 +CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::BeginClosePreflight() {
 +  auto state = external_close_ ? external_close_->Begin() : CefDictionaryValue::Create();
 +  if(auto owner=browser()) state->SetInt("browserId",owner->GetIdentifier());
@@ -371,67 +143,25 @@
 +  auto owner=browser();auto c=client();if(!owner||!c)return;
 +  if(auto handler=c->GetDisplayHandler()) {
 +    state->SetInt("browserId",owner->GetIdentifier());handler->OnClosePreflightState(owner,state);
-   }
- }
- 
---- a/third_party/blink/renderer/core/loader/frame_loader.h
-+++ b/third_party/blink/renderer/core/loader/frame_loader.h
-@@ -193,7 +193,8 @@
-   bool ShouldClose(bool is_reload,
-                    bool force_to_proceed,
-                    base::TimeTicks& out_before_unload_dialog_opened_time,
--                   base::TimeTicks& out_before_unload_dialog_closed_time);
-+                   base::TimeTicks& out_before_unload_dialog_closed_time,
-+                   bool non_destructive = false);
- 
-   // Dispatches the Unload event for the current document and fills in this
-   // document's info in OldDocumentInfoForCommit if
---- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-+++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
-@@ -5,6 +5,8 @@
- #include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
- 
- #include "base/command_line.h"
-+#include "base/auto_reset.h"
-+#include "base/no_destructor.h"
- #include "base/metrics/histogram_functions.h"
- #include "base/numerics/safe_conversions.h"
- #include "base/time/time.h"
-@@ -707,6 +709,23 @@
-   frame_->RenderFallbackContent();
- }
- 
-+namespace {
-+String& NativeBeforeUnloadRequest() {
-+  static base::NoDestructor<String> request;
-+  return *request;
-+}
-+}  // namespace
-+const String& LocalFrameMojoHandler::CurrentBeforeUnloadPreflightRequest() {
-+  return NativeBeforeUnloadRequest();
-+}
-+void LocalFrameMojoHandler::BeforeUnloadPreflight(const String& request, BeforeUnloadPreflightCallback callback) {
-+  base::AutoReset<String> scope(&NativeBeforeUnloadRequest(),request);
-+  base::TimeTicks opened, closed;
-+  bool proceed = frame_->Loader().ShouldClose(false, false, opened, closed,
-+                                              /*non_destructive=*/true);
-+  std::move(callback).Run(proceed);
++  }
 +}
 +
- void LocalFrameMojoHandler::BeforeUnload(bool is_reload,
-                                          bool force_to_proceed,
-                                          BeforeUnloadCallback callback) {
+ CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::GetNativeCaptureState() {
+   auto state = external_capture_ ? external_capture_->State() : CefDictionaryValue::Create();
+   if (auto owner = browser()) state->SetInt("browserId", owner->GetIdentifier());
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 43d3a3b..73e0ee8 100644
 --- a/cef/libcef/browser/browser_contents_delegate.h
 +++ b/cef/libcef/browser/browser_contents_delegate.h
-@@ -53,6 +53,7 @@
+@@ -56,6 +56,7 @@ constexpr inline CefBrowserContentsState operator|(
  // accessed on the UI thread.
  class CefExternalMediaSession;
  class CefExternalCapture;
 +class CefExternalClose;
  
  class CefBrowserContentsDelegate : public content::WebContentsDelegate,
-                                    public content::WebContentsObserver {
-@@ -85,6 +86,10 @@
+                                    public content::WebContentsObserver,
+@@ -89,6 +90,10 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
    void ObserveWebContents(content::WebContents* new_contents);
    CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
    CefRefPtr<CefDictionaryValue> GetNativeCaptureState();
@@ -442,7 +172,7 @@
    CefRefPtr<CefDictionaryValue> GetNativeVideoPiPState();
    bool ControlNativeVideoPiP(const CefString& token, const CefString& action,
        const CefSize& size, double value);
-@@ -217,6 +222,8 @@
+@@ -223,6 +228,8 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
    void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
    std::unique_ptr<CefExternalMediaSession> external_media_session_;
    std::unique_ptr<CefExternalCapture> external_capture_;
@@ -451,9 +181,40 @@
  #if BUILDFLAG(IS_MAC)
    std::unique_ptr<CefExternalPiP> external_pip_;
  #endif
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 86573f4..1397f08 100644
+--- a/cef/libcef/browser/browser_host_base.cc
++++ b/cef/libcef/browser/browser_host_base.cc
+@@ -1115,6 +1115,24 @@ bool CefBrowserHostBase::ControlNativeVideoPiP(const CefString& token,
+       contents_delegate_.ControlNativeVideoPiP(token, action, size, value);
+ }
+ 
++CefRefPtr<CefDictionaryValue> CefBrowserHostBase::BeginClosePreflight() {
++  CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
++      ? contents_delegate_.BeginClosePreflight() : CefDictionaryValue::Create();
++}
++bool CefBrowserHostBase::ValidateClosePreflight(const CefString& token) {
++  CEF_REQUIRE_UIT_RETURN(false);
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) && contents_delegate_.ValidateClosePreflight(token);
++}
++bool CefBrowserHostBase::CommitClosePreflight(const CefString& token) {
++  CEF_REQUIRE_UIT_RETURN(false);
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) && contents_delegate_.CommitClosePreflight(token);
++}
++bool CefBrowserHostBase::CancelClosePreflight(const CefString& request) {
++  CEF_REQUIRE_UIT_RETURN(false);
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) && contents_delegate_.CancelClosePreflight(request);
++}
++
+ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeCaptureState() {
+   CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
+   return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 6511a76..fdeb74d 100644
 --- a/cef/libcef/browser/browser_host_base.h
 +++ b/cef/libcef/browser/browser_host_base.h
-@@ -289,6 +289,10 @@
+@@ -294,6 +294,10 @@ class CefBrowserHostBase : public CefBrowserHost,
    CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
    CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
    CefRefPtr<CefDictionaryValue> GetNativeCaptureState() override;
@@ -464,147 +225,9 @@
    CefRefPtr<CefDictionaryValue> GetNativeVideoPiPState() override;
    bool ControlNativeVideoPiP(const CefString& token, const CefString& action,
        const CefSize& size, double value) override;
---- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h
-+++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h
-@@ -123,6 +123,8 @@
-   void SaveImageAt(const gfx::Point& window_point) final;
-   void ReportBlinkFeatureUsage(const Vector<mojom::blink::WebFeature>&) final;
-   void RenderFallbackContent() final;
-+  static const String& CurrentBeforeUnloadPreflightRequest();
-+  void BeforeUnloadPreflight(const String& request, BeforeUnloadPreflightCallback callback) final;
-   void BeforeUnload(bool is_reload,
-                     bool force_to_proceed,
-                     BeforeUnloadCallback callback) final;
---- a/third_party/blink/renderer/core/loader/frame_loader.cc
-+++ b/third_party/blink/renderer/core/loader/frame_loader.cc
-@@ -1703,7 +1703,8 @@
-     bool is_reload,
-     bool force_to_proceed,
-     base::TimeTicks& out_before_unload_dialog_opened_time,
--    base::TimeTicks& out_before_unload_dialog_closed_time) {
-+    base::TimeTicks& out_before_unload_dialog_closed_time,
-+    bool non_destructive) {
-   TRACE_EVENT("loading", "FrameLoader::ShouldClose", "is_reload", is_reload,
-               "force_to_proceed", force_to_proceed);
-   const base::TimeTicks before_unload_events_start = base::TimeTicks::Now();
-@@ -1734,7 +1735,7 @@
-             &page->GetChromeClient(), is_reload, force_to_proceed,
-             did_allow_navigation, out_before_unload_dialog_opened_time,
-             out_before_unload_dialog_closed_time)) {
--      frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
-+      if (!non_destructive) frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
-       return false;
-     }
- 
-@@ -1760,11 +1761,15 @@
-               &page->GetChromeClient(), is_reload, force_to_proceed,
-               did_allow_navigation, out_before_unload_dialog_opened_time,
-               out_before_unload_dialog_closed_time)) {
--        frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
-+        if (!non_destructive) frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
-         return false;
-       }
-     }
-   }
-+
-+  // A preflight preserves the existing document's lifecycle progress. It must
-+  // remain runnable after Leave when a different page later cancels a batch.
-+  if (non_destructive) return true;
- 
-   // Now that none of the unloading frames canceled the BeforeUnload, tell each
-   // of them so they can advance to the appropriate load state.
---- /dev/null
-+++ b/content/public/browser/external_close_routes.h
-@@ -0,0 +1,33 @@
-+// Native non-destructive beforeunload prompt policy, UI sequence only.
-+#ifndef CONTENT_PUBLIC_BROWSER_EXTERNAL_CLOSE_ROUTES_H_
-+#define CONTENT_PUBLIC_BROWSER_EXTERNAL_CLOSE_ROUTES_H_
-+#include <map>
-+#include <string>
-+#include <utility>
-+#include "base/functional/callback.h"
-+#include "base/no_destructor.h"
-+#include "base/unguessable_token.h"
-+#include "content/public/browser/web_contents.h"
-+namespace content::external_close {
-+struct PromptGate {
-+  base::UnguessableToken registration;
-+  std::string request;
-+  // -1: stale/refuse, 0: first native prompt, 1: duplicate/suppress.
-+  base::RepeatingCallback<int(content::RenderFrameHost*,bool)> evaluate;
-+};
-+inline std::map<content::WebContents*, PromptGate>& Gates() {
-+  static base::NoDestructor<std::map<content::WebContents*, PromptGate>> gates;
-+  return *gates;
-+}
-+inline void Register(content::WebContents* owner, PromptGate gate) { Gates().insert_or_assign(owner,std::move(gate)); }
-+inline void Remove(content::WebContents* owner,const base::UnguessableToken& registration) {
-+  auto found=Gates().find(owner);
-+  if(found!=Gates().end() && found->second.registration==registration) Gates().erase(found);
-+}
-+inline int EvaluatePrompt(content::RenderFrameHost* frame, const std::string& request, bool consume) {
-+  auto found=Gates().find(content::WebContents::FromRenderFrameHost(frame));
-+  if(found==Gates().end() || found->second.request!=request) return -1;
-+  return found->second.evaluate.Run(frame,consume);
-+}
-+}  // namespace content::external_close
-+#endif
---- /dev/null
-+++ b/cef/libcef/browser/external_close.h
-@@ -0,0 +1,53 @@
-+#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_CLOSE_H_
-+#define CEF_LIBCEF_BROWSER_EXTERNAL_CLOSE_H_
-+#include <deque>
-+#include <map>
-+#include <string>
-+#include "base/functional/callback.h"
-+#include "base/memory/weak_ptr.h"
-+#include "base/timer/timer.h"
-+#include "base/unguessable_token.h"
-+#include "cef/include/cef_values.h"
-+#include "content/public/browser/global_routing_id.h"
-+#include "content/public/browser/weak_document_ptr.h"
-+#include "content/public/browser/web_contents_observer.h"
-+
-+class CefExternalClose final : public content::WebContentsObserver {
-+ public:
-+  using Changed=base::RepeatingCallback<void(CefRefPtr<CefDictionaryValue>)>;
-+  CefExternalClose(content::WebContents*,Changed);
-+  ~CefExternalClose() override;
-+  CefRefPtr<CefDictionaryValue> Begin();
-+  bool Validate(const std::string& token) const;
-+  bool Commit(const std::string& token);
-+  bool Cancel(const std::string& request);
-+  void DidStartNavigation(content::NavigationHandle*) override;
-+  void RenderFrameCreated(content::RenderFrameHost*) override;
-+  void RenderFrameDeleted(content::RenderFrameHost*) override;
-+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override;
-+  void WebContentsDestroyed() override;
-+ private:
-+  using Documents=std::map<content::GlobalRenderFrameHostId,content::WeakDocumentPtr>;
-+  Documents CurrentDocuments() const;
-+  bool ExactDocuments() const;
-+  int EvaluatePrompt(content::RenderFrameHost* frame,bool consume);
-+  void Completed(const std::string& request,bool allow);
-+  void Invalidate(const char* reason);
-+  bool CloseCompleted();
-+  void Enqueue(CefRefPtr<CefDictionaryValue> event);
-+  void Flush();
-+  CefRefPtr<CefDictionaryValue> State(bool decision=false,bool withdrawn=false) const;
-+  Changed changed_;
-+  Documents documents_;
-+  content::WeakDocumentPtr primary_;
-+  base::UnguessableToken registration_;
-+  std::string request_,token_,document_,phase_="idle",reason_;
-+  size_t pending_=0;
-+  bool prompt_shown_=false;
-+  bool all_allowed_=true;
-+  bool flush_pending_=false;
-+  base::OneShotTimer timeout_;
-+  std::deque<CefRefPtr<CefDictionaryValue>> events_;
-+  base::WeakPtrFactory<CefExternalClose> weak_{this};
-+};
-+#endif
+diff --git a/cef/libcef/browser/external_close.cc b/cef/libcef/browser/external_close.cc
+new file mode 100644
+index 0000000..bdf71ce
 --- /dev/null
 +++ b/cef/libcef/browser/external_close.cc
 @@ -0,0 +1,182 @@
@@ -790,3 +413,422 @@
 +  else Invalidate("browser-closed");
 +  Observe(nullptr);
 +}
+diff --git a/cef/libcef/browser/external_close.h b/cef/libcef/browser/external_close.h
+new file mode 100644
+index 0000000..5cce18d
+--- /dev/null
++++ b/cef/libcef/browser/external_close.h
+@@ -0,0 +1,53 @@
++#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_CLOSE_H_
++#define CEF_LIBCEF_BROWSER_EXTERNAL_CLOSE_H_
++#include <deque>
++#include <map>
++#include <string>
++#include "base/functional/callback.h"
++#include "base/memory/weak_ptr.h"
++#include "base/timer/timer.h"
++#include "base/unguessable_token.h"
++#include "cef/include/cef_values.h"
++#include "content/public/browser/global_routing_id.h"
++#include "content/public/browser/weak_document_ptr.h"
++#include "content/public/browser/web_contents_observer.h"
++
++class CefExternalClose final : public content::WebContentsObserver {
++ public:
++  using Changed=base::RepeatingCallback<void(CefRefPtr<CefDictionaryValue>)>;
++  CefExternalClose(content::WebContents*,Changed);
++  ~CefExternalClose() override;
++  CefRefPtr<CefDictionaryValue> Begin();
++  bool Validate(const std::string& token) const;
++  bool Commit(const std::string& token);
++  bool Cancel(const std::string& request);
++  void DidStartNavigation(content::NavigationHandle*) override;
++  void RenderFrameCreated(content::RenderFrameHost*) override;
++  void RenderFrameDeleted(content::RenderFrameHost*) override;
++  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override;
++  void WebContentsDestroyed() override;
++ private:
++  using Documents=std::map<content::GlobalRenderFrameHostId,content::WeakDocumentPtr>;
++  Documents CurrentDocuments() const;
++  bool ExactDocuments() const;
++  int EvaluatePrompt(content::RenderFrameHost* frame,bool consume);
++  void Completed(const std::string& request,bool allow);
++  void Invalidate(const char* reason);
++  bool CloseCompleted();
++  void Enqueue(CefRefPtr<CefDictionaryValue> event);
++  void Flush();
++  CefRefPtr<CefDictionaryValue> State(bool decision=false,bool withdrawn=false) const;
++  Changed changed_;
++  Documents documents_;
++  content::WeakDocumentPtr primary_;
++  base::UnguessableToken registration_;
++  std::string request_,token_,document_,phase_="idle",reason_;
++  size_t pending_=0;
++  bool prompt_shown_=false;
++  bool all_allowed_=true;
++  bool flush_pending_=false;
++  base::OneShotTimer timeout_;
++  std::deque<CefRefPtr<CefDictionaryValue>> events_;
++  base::WeakPtrFactory<CefExternalClose> weak_{this};
++};
++#endif
+diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
+index 0baa836..1cad6c2 100644
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "content/browser/renderer_host/render_frame_host_impl.h"
++#include "content/public/browser/external_close_routes.h"
++#include "mojo/public/cpp/bindings/callback_helpers.h"
+ 
+ #include <algorithm>
+ #include <cstdint>
+@@ -7669,9 +7671,23 @@ void RenderFrameHostImpl::RunJavaScriptDialog(
+                      std::move(ipc_response_callback)));
+ }
+ 
++void RenderFrameHostImpl::RunBeforeUnloadPreflightConfirm(
++    const std::string& request, bool is_reload,
++    RunBeforeUnloadPreflightConfirmCallback callback) {
++  if(external_close::EvaluatePrompt(this,request,false)<0) {
++    std::move(callback).Run(false);return;
++  }
++  RunBeforeUnloadConfirmInternal(request,is_reload,std::move(callback));
++}
++
+ void RenderFrameHostImpl::RunBeforeUnloadConfirm(
+     bool is_reload,
+     RunBeforeUnloadConfirmCallback ipc_response_callback) {
++  RunBeforeUnloadConfirmInternal(std::string(),is_reload,std::move(ipc_response_callback));
++}
++void RenderFrameHostImpl::RunBeforeUnloadConfirmInternal(
++    const std::string& preflight_request,bool is_reload,
++    RunBeforeUnloadConfirmCallback ipc_response_callback) {
+   TRACE_EVENT1("navigation", "RenderFrameHostImpl::OnRunBeforeUnloadConfirm",
+                "render_frame_host", this);
+ 
+@@ -7702,6 +7718,12 @@ void RenderFrameHostImpl::RunBeforeUnloadConfirm(
+     return;
+   }
+ 
++  // Apply the preflight prompt budget only after original policy, activation
++  // and sandbox checks, so an ineligible frame cannot suppress an eligible one.
++  if(!preflight_request.empty()) {
++    int policy=external_close::EvaluatePrompt(this,preflight_request,true);
++    if(policy!=0) {std::move(ipc_response_callback).Run(policy>0);return;}
++  }
+   // Allow at most one attempt to show a beforeunload dialog per navigation.
+   RenderFrameHostImpl* beforeunload_initiator = GetBeforeUnloadInitiator();
+   if (beforeunload_initiator) {
+@@ -8028,7 +8050,7 @@ void RenderFrameHostImpl::ClosePage(
+   // avoid closing via navigation.
+   CHECK(is_main_frame());
+   CHECK(IsOutermostMainFrame());
+-  if (!IsActive() && source == ClosePageSource::kRenderer) {
++  if (!IsActive() && (source == ClosePageSource::kRenderer || source == ClosePageSource::kExternalPreflight)) {
+     return;
+   }
+ 
+@@ -8045,6 +8067,9 @@ void RenderFrameHostImpl::ClosePage(
+     owner_->GetRenderFrameHostManager().DiscardSpeculativeRFH(reason);
+   }
+ 
++  close_preflight_document_ = source == ClosePageSource::kExternalPreflight
++      ? std::make_optional(GetDocumentToken()) : std::nullopt;
++  if(source != ClosePageSource::kExternalPreflight)close_preflight_validator_.Reset();
+   page_close_state_ = PageCloseState::kRunningUnloadHandlers;
+ 
+   if (IsRenderFrameLive() && !IsPageReadyToBeClosed()) {
+@@ -8085,11 +8110,20 @@ void RenderFrameHostImpl::ClosePageIgnoringUnloadEvents(
+   // came from the renderer, so return early in that case. We proceed with
+   // closing regardless if the request came from the browser so that renderers
+   // can't avoid closing via navigation.
+-  if (!IsActive() && source == ClosePageSource::kRenderer) {
++  if ((!IsActive() && source == ClosePageSource::kRenderer) ||
++      (source == ClosePageSource::kExternalPreflight &&
++       (!IsActive() || !close_preflight_document_ ||
++        *close_preflight_document_ != GetDocumentToken()))) {
++    if(source == ClosePageSource::kExternalPreflight && close_preflight_validator_)
++      close_preflight_validator_.Run();
+     page_close_state_ = PageCloseState::kNotClosing;
+     return;
+   }
+ 
++  if(source == ClosePageSource::kExternalPreflight &&
++      (!close_preflight_validator_ || !close_preflight_validator_.Run())) {
++    page_close_state_=PageCloseState::kNotClosing;return;
++  }
+   page_close_state_ = PageCloseState::kReadyToBeClosed;
+ 
+   // If this is triggered by an intended prerender cancellation, it should not
+@@ -12425,6 +12459,25 @@ void RenderFrameHostImpl::Stop() {
+   GetAssociatedLocalFrame()->StopLoading();
+ }
+ 
++void RenderFrameHostImpl::ClosePreflightApprovedPage(base::RepeatingCallback<bool()> validator) {
++  close_preflight_validator_=std::move(validator);
++  ClosePage(ClosePageSource::kExternalPreflight);
++}
++void RenderFrameHostImpl::DispatchBeforeUnloadPreflight(const std::string& request, base::OnceCallback<void(bool)> callback) {
++  if (!IsActive() || !is_local_root() || IsNestedWithinFencedFrame() ||
++      is_waiting_for_beforeunload_completion_ || IsWaitingForUnloadACK() ||
++      delegate_->IsJavaScriptDialogShowing()) {
++    std::move(callback).Run(false); return;
++  }
++  if (!IsRenderFrameLive()) { std::move(callback).Run(true); return; }
++  GetAssociatedLocalFrame()->BeforeUnloadPreflight(request,
++      mojo::WrapCallbackWithDefaultInvokeIfNotRun(base::BindOnce(
++          [](content::WeakDocumentPtr document, base::OnceCallback<void(bool)> done, bool proceed) {
++            auto* frame = document.AsRenderFrameHostIfValid();
++            std::move(done).Run(proceed && frame && frame->IsActive());
++          }, GetWeakDocumentPtr(), std::move(callback)), false));
++}
++
+ void RenderFrameHostImpl::DispatchBeforeUnload(BeforeUnloadType type,
+                                                bool is_reload) {
+   TRACE_EVENT("navigation", "RenderFrameHostImpl::DispatchBeforeUnload",
+diff --git a/content/browser/renderer_host/render_frame_host_impl.h b/content/browser/renderer_host/render_frame_host_impl.h
+index eb00c10..3d5e8a5 100644
+--- a/content/browser/renderer_host/render_frame_host_impl.h
++++ b/content/browser/renderer_host/render_frame_host_impl.h
+@@ -1311,6 +1311,14 @@ class CONTENT_EXPORT RenderFrameHostImpl
+   // false.
+   void DispatchBeforeUnload(BeforeUnloadType type, bool is_reload);
+ 
++  // Original renderer beforeunload for this native local-root, deliberately
++  // outside the closing/navigation state machine. Never dispatches unload.
++  // The callback is document-bound and defaults to refusal on disconnect.
++  void DispatchBeforeUnloadPreflight(const std::string& request, base::OnceCallback<void(bool)> callback);
++  // Validator returns whether the exact approved native tree may be closed,
++  // and receives the final ACK synchronously before this RFH can be destroyed.
++  void ClosePreflightApprovedPage(base::RepeatingCallback<bool()> validator);
++
+   // Simulate beforeunload completion callback on behalf of renderer if it's
+   // unrenresponsive.
+   void SimulateBeforeUnloadCompleted(bool proceed);
+@@ -2431,6 +2439,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
+                             const std::u16string& default_value,
+                             bool disable_third_party_subframe_suppresion,
+                             RunModalPromptDialogCallback callback) override;
++  void RunBeforeUnloadConfirmInternal(const std::string& preflight_request,bool is_reload,
++      RunBeforeUnloadConfirmCallback callback);
++  void RunBeforeUnloadPreflightConfirm(const std::string& request, bool is_reload,
++      RunBeforeUnloadPreflightConfirmCallback callback) override;
+   void RunBeforeUnloadConfirm(bool is_reload,
+                               RunBeforeUnloadConfirmCallback callback) override;
+   void MaybeStartOutermostMainFrameNavigation(
+@@ -3053,7 +3065,7 @@ class CONTENT_EXPORT RenderFrameHostImpl
+   // to determine whether navigation should prevent the page from closing, since
+   // navigations should not prevent the page from closing if the browser or
+   // prerender cancellation is trying to close the page.
+-  enum class ClosePageSource { kRenderer, kBrowser, kPrerenderDiscard };
++  enum class ClosePageSource { kRenderer, kBrowser, kPrerenderDiscard, kExternalPreflight };
+ 
+   // Tells the renderer process to run the page's unload handler.
+   // A completion callback is invoked by the renderer when the handler
+@@ -4278,6 +4290,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
+   // then it may be ignored if a different document commits first. The
+   // `completion_callback` parameter is fired on completion of page close only
+   // when source is kPrerenderDiscard. Otherwise, it's ignored.
++  std::optional<blink::DocumentToken> close_preflight_document_;
++  base::RepeatingCallback<bool()> close_preflight_validator_;
+   void ClosePageIgnoringUnloadEvents(
+       ClosePageSource source,
+       base::RepeatingClosure completion_callback = base::DoNothing());
+diff --git a/content/public/browser/external_close_routes.h b/content/public/browser/external_close_routes.h
+new file mode 100644
+index 0000000..1ac788b
+--- /dev/null
++++ b/content/public/browser/external_close_routes.h
+@@ -0,0 +1,33 @@
++// Native non-destructive beforeunload prompt policy, UI sequence only.
++#ifndef CONTENT_PUBLIC_BROWSER_EXTERNAL_CLOSE_ROUTES_H_
++#define CONTENT_PUBLIC_BROWSER_EXTERNAL_CLOSE_ROUTES_H_
++#include <map>
++#include <string>
++#include <utility>
++#include "base/functional/callback.h"
++#include "base/no_destructor.h"
++#include "base/unguessable_token.h"
++#include "content/public/browser/web_contents.h"
++namespace content::external_close {
++struct PromptGate {
++  base::UnguessableToken registration;
++  std::string request;
++  // -1: stale/refuse, 0: first native prompt, 1: duplicate/suppress.
++  base::RepeatingCallback<int(content::RenderFrameHost*,bool)> evaluate;
++};
++inline std::map<content::WebContents*, PromptGate>& Gates() {
++  static base::NoDestructor<std::map<content::WebContents*, PromptGate>> gates;
++  return *gates;
++}
++inline void Register(content::WebContents* owner, PromptGate gate) { Gates().insert_or_assign(owner,std::move(gate)); }
++inline void Remove(content::WebContents* owner,const base::UnguessableToken& registration) {
++  auto found=Gates().find(owner);
++  if(found!=Gates().end() && found->second.registration==registration) Gates().erase(found);
++}
++inline int EvaluatePrompt(content::RenderFrameHost* frame, const std::string& request, bool consume) {
++  auto found=Gates().find(content::WebContents::FromRenderFrameHost(frame));
++  if(found==Gates().end() || found->second.request!=request) return -1;
++  return found->second.evaluate.Run(frame,consume);
++}
++}  // namespace content::external_close
++#endif
+diff --git a/third_party/blink/public/mojom/frame/frame.mojom b/third_party/blink/public/mojom/frame/frame.mojom
+index 3c4d724..270644d 100644
+--- a/third_party/blink/public/mojom/frame/frame.mojom
++++ b/third_party/blink/public/mojom/frame/frame.mojom
+@@ -523,6 +523,10 @@ interface LocalFrameHost {
+   [Sync]
+   RunBeforeUnloadConfirm(bool is_reload) => (bool success);
+ 
++  // Native non-destructive preflight. A stale request cannot show a dialog.
++  [Sync]
++  RunBeforeUnloadPreflightConfirm(string request, bool is_reload) => (bool success);
++
+   // Notifies that the urls for the favicon of a site has been determined.
+   UpdateFaviconURL(
+       array<FaviconURL> favicon_urls, FaviconUpdateReason reason);
+@@ -937,6 +941,10 @@ interface LocalFrame {
+   // pending, which increases their priority while maintaining ordering
+   // guarantees. See also mojo/public/tools/bindings/README.md.
+   [SupportsUrgent]
++  BeforeUnloadPreflight(string request) => (bool proceed);
++
++  // Original destructive navigation/close dispatch remains unchanged.
++  [SupportsUrgent]
+   BeforeUnload(bool is_reload, bool force_to_proceed)
+       => (bool proceed,
+           mojo_base.mojom.TimeTicks before_unload_start_time,
+diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
+index 265ed63..60d93b5 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc
+@@ -5,6 +5,8 @@
+ #include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
+ 
+ #include "base/command_line.h"
++#include "base/auto_reset.h"
++#include "base/no_destructor.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/numerics/safe_conversions.h"
+ #include "base/time/time.h"
+@@ -722,6 +724,23 @@ void LocalFrameMojoHandler::RenderFallbackContent() {
+   frame_->RenderFallbackContent();
+ }
+ 
++namespace {
++String& NativeBeforeUnloadRequest() {
++  static base::NoDestructor<String> request;
++  return *request;
++}
++}  // namespace
++const String& LocalFrameMojoHandler::CurrentBeforeUnloadPreflightRequest() {
++  return NativeBeforeUnloadRequest();
++}
++void LocalFrameMojoHandler::BeforeUnloadPreflight(const String& request, BeforeUnloadPreflightCallback callback) {
++  base::AutoReset<String> scope(&NativeBeforeUnloadRequest(),request);
++  base::TimeTicks opened, closed;
++  bool proceed = frame_->Loader().ShouldClose(false, false, opened, closed,
++                                              /*non_destructive=*/true);
++  std::move(callback).Run(proceed);
++}
++
+ void LocalFrameMojoHandler::BeforeUnload(bool is_reload,
+                                          bool force_to_proceed,
+                                          BeforeUnloadCallback callback) {
+diff --git a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h
+index f72970c..c939763 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h
++++ b/third_party/blink/renderer/core/frame/local_frame_mojo_handler.h
+@@ -124,6 +124,8 @@ class LocalFrameMojoHandler
+   void SaveImageAt(const gfx::Point& window_point) final;
+   void ReportBlinkFeatureUsage(const Vector<mojom::blink::WebFeature>&) final;
+   void RenderFallbackContent() final;
++  static const String& CurrentBeforeUnloadPreflightRequest();
++  void BeforeUnloadPreflight(const String& request, BeforeUnloadPreflightCallback callback) final;
+   void BeforeUnload(bool is_reload,
+                     bool force_to_proceed,
+                     BeforeUnloadCallback callback) final;
+diff --git a/third_party/blink/renderer/core/loader/frame_loader.cc b/third_party/blink/renderer/core/loader/frame_loader.cc
+index 286d40b..cf5c769 100644
+--- a/third_party/blink/renderer/core/loader/frame_loader.cc
++++ b/third_party/blink/renderer/core/loader/frame_loader.cc
+@@ -1704,7 +1704,8 @@ bool FrameLoader::ShouldClose(
+     bool is_reload,
+     bool force_to_proceed,
+     base::TimeTicks& out_before_unload_dialog_opened_time,
+-    base::TimeTicks& out_before_unload_dialog_closed_time) {
++    base::TimeTicks& out_before_unload_dialog_closed_time,
++    bool non_destructive) {
+   TRACE_EVENT("loading", "FrameLoader::ShouldClose", "is_reload", is_reload,
+               "force_to_proceed", force_to_proceed);
+   const base::TimeTicks before_unload_events_start = base::TimeTicks::Now();
+@@ -1735,7 +1736,7 @@ bool FrameLoader::ShouldClose(
+             &page->GetChromeClient(), is_reload, force_to_proceed,
+             did_allow_navigation, out_before_unload_dialog_opened_time,
+             out_before_unload_dialog_closed_time)) {
+-      frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
++      if (!non_destructive) frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
+       return false;
+     }
+ 
+@@ -1761,12 +1762,16 @@ bool FrameLoader::ShouldClose(
+               &page->GetChromeClient(), is_reload, force_to_proceed,
+               did_allow_navigation, out_before_unload_dialog_opened_time,
+               out_before_unload_dialog_closed_time)) {
+-        frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
++        if (!non_destructive) frame_->DomWindow()->navigation()->InformAboutCanceledNavigation();
+         return false;
+       }
+     }
+   }
+ 
++  // A preflight preserves the existing document's lifecycle progress. It must
++  // remain runnable after Leave when a different page later cancels a batch.
++  if (non_destructive) return true;
++
+   // Now that none of the unloading frames canceled the BeforeUnload, tell each
+   // of them so they can advance to the appropriate load state.
+   frame_->GetDocument()->BeforeUnloadDoneWillUnload();
+diff --git a/third_party/blink/renderer/core/loader/frame_loader.h b/third_party/blink/renderer/core/loader/frame_loader.h
+index 42619e6..77ab562 100644
+--- a/third_party/blink/renderer/core/loader/frame_loader.h
++++ b/third_party/blink/renderer/core/loader/frame_loader.h
+@@ -193,7 +193,8 @@ class CORE_EXPORT FrameLoader final {
+   bool ShouldClose(bool is_reload,
+                    bool force_to_proceed,
+                    base::TimeTicks& out_before_unload_dialog_opened_time,
+-                   base::TimeTicks& out_before_unload_dialog_closed_time);
++                   base::TimeTicks& out_before_unload_dialog_closed_time,
++                   bool non_destructive = false);
+ 
+   // Dispatches the Unload event for the current document and fills in this
+   // document's info in OldDocumentInfoForCommit if
+diff --git a/third_party/blink/renderer/core/page/chrome_client_impl.cc b/third_party/blink/renderer/core/page/chrome_client_impl.cc
+index 2abf94e..d61dc21 100644
+--- a/third_party/blink/renderer/core/page/chrome_client_impl.cc
++++ b/third_party/blink/renderer/core/page/chrome_client_impl.cc
+@@ -30,6 +30,7 @@
+  */
+ 
+ #include "third_party/blink/renderer/core/page/chrome_client_impl.h"
++#include "third_party/blink/renderer/core/frame/local_frame_mojo_handler.h"
+ 
+ #include <memory>
+ #include <optional>
+@@ -518,7 +519,11 @@ bool ChromeClientImpl::OpenBeforeUnloadConfirmPanelDelegate(LocalFrame* frame,
+   }
+   bool success = false;
+   // Synchronous mojo call.
+-  frame->GetLocalFrameHostRemote().RunBeforeUnloadConfirm(is_reload, &success);
++  const String& preflight = LocalFrameMojoHandler::CurrentBeforeUnloadPreflightRequest();
++  if(preflight.empty())
++    frame->GetLocalFrameHostRemote().RunBeforeUnloadConfirm(is_reload, &success);
++  else
++    frame->GetLocalFrameHostRemote().RunBeforeUnloadPreflightConfirm(preflight, is_reload, &success);
+   return success;
+ }
+ 

@@ -273,7 +273,7 @@ struct BookmarkBar: View {
         let run: () -> Void
     }
 
-    /// A bookmark's right-click menu, in groups between
+    /// A bookmark's right-click menu, as a Chromium browser's has it, in groups between
     /// lines: the same in the row, in », and in a folder's menu.
     @MainActor
     static func acts(for node: Bookmark, browser: Browser) -> [[Act]] {
@@ -728,7 +728,7 @@ private struct ShelfItem: View {
         browser.glance.drop()
         let apart = middle || Browser.beside(NSApp.currentEvent) != nil
         if node.isFolder || chip.stacked {
-            // A folder ⌘-clicked opens everything in it.
+            // A folder ⌘-clicked opens everything in it, as a Chromium browser's does.
             if apart {
                 browser.openAll(Bookmarks.urls(chip.contents))
             } else {

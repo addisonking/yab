@@ -4,7 +4,7 @@ import Testing
 
 /// A site sending one download in parts, each started by the page seconds
 /// after the click (Google Drive's "zip 1 of 4", #1940): one card for all of
-/// them, asked once, never a card per part.
+/// them, as a Chromium browser asks once, never a card per part.
 @MainActor
 @Suite(.serialized)
 struct DownloadPartsAskTests {
@@ -66,7 +66,7 @@ struct DownloadPartsAskTests {
             browser.answer(tab, .no)
             #expect(said == [false, false])
             #expect(SiteDownloads.many(for: host) == false)
-            // Blocked: a later page's one file is still asked about.
+            // As a Chromium browser's Blocked: a later page's one file is still asked about.
             #expect(SiteDownloads.answer(for: host) == nil)
         }
     }

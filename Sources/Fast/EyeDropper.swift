@@ -14,7 +14,7 @@ import WebKit
 // eyedropper-bridge.js in Yab's (EyeDropperRelay); an extension's own
 // pages, its popup above all, from extension-shims.js, through the
 // shim's native messages ("eyedropper.open", ExtensionShims). Both end
-// here, one sampler at a time.
+// here, one sampler at a time, as in a Chromium browser.
 
 @MainActor
 enum EyeDropperSampler {
@@ -80,7 +80,7 @@ enum EyeDropperSampler {
         done?(answer)
     }
 
-    /// "#rrggbb", lower case, in sRGB, as the EyeDropper API gives it.
+    /// "#rrggbb", lower case, in sRGB, as a Chromium browser gives it.
     static func hex(_ color: NSColor) -> String? {
         guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
         let part = { (v: CGFloat) in String(format: "%02x", Int((min(1, max(0, v)) * 255).rounded())) }

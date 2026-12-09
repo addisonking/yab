@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import CoreText
 
-/// The first launch, as the agreed prototype draws it
-/// (work/design/yab-iphone-onboarding-2026-11-04): full
+/// The first launch, in the language of a search app's own onboarding, as the agreed
+/// prototype draws it (work/design/yab-iphone-onboarding-2026-11-04): full
 /// pages on a ground of one system color, ‹, the dots and Skip at the top, a
 /// big title with its period, one line of words, at most one real setting and
 /// one black button. One glass object goes through every page and becomes

@@ -211,7 +211,7 @@ final class TabStackTests: XCTestCase {
         let figma = element("tabs.card.work-figma-onb"), gh = element("tabs.card.work-gh-pr")
         XCTAssertTrue(wait { figma.exists && figma.frame.minX > app.frame.width * 0.6 }, "the tab in front isn't on the right")
         let focusX = gh.frame.minX
-        // A short, slow swipe left from its edge pages on, not back.
+        // A short, slow swipe left from its edge: as in Arc it pages on, not back.
         let start = point(figma.frame.minX + 30, figma.frame.midY)
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -110, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.05)
         // The newest card stands in the middle once it reaches the focus.

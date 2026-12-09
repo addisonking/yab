@@ -17,7 +17,7 @@ struct ChromiumAddons {
     init() {}
 
     /// Every userscript and boost a person added: the helper takes any number
-    /// of scripts, as Chromium does. Room for 128 less Yab's own dropped the rest.
+    /// of scripts, as a Chromium browser does. Room for 128 less Yab's own dropped the rest.
     init(for tab: Tab) {
         let boosts = Boosts.shared.chromiumScripts(for: tab)
         scripts += boosts.scripts

@@ -1,6 +1,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index bc2f82c..94004b0 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -1115,6 +1115,10 @@
+@@ -1152,6 +1152,10 @@ source_set("libcef_static") {
        "libcef/browser/views/view_util_mac.mm",
        "libcef/browser/views/external_host_mac.h",
        "libcef/browser/views/external_host_mac.mm",
@@ -11,6 +13,8 @@
        "libcef/common/util_mac.h",
        "libcef/common/util_mac.mm",
  
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index 5ba8049..2f7238f 100644
 --- a/cef/include/cef_display_handler.h
 +++ b/cef/include/cef_display_handler.h
 @@ -38,6 +38,10 @@
@@ -47,49 +51,11 @@
    ///
    /// Called when a frame's address has changed.
    ///
---- a/cef/libcef/browser/browser_contents_delegate.h
-+++ b/cef/libcef/browser/browser_contents_delegate.h
-@@ -8,6 +8,7 @@
- 
- #include <memory>
- 
-+#include "build/build_config.h"
- #include "base/callback_list.h"
- #include "base/observer_list.h"
- #include "cef/libcef/browser/frame_host_impl.h"
-@@ -18,6 +19,10 @@
- class CefBrowserInfo;
- class CefBrowserPlatformDelegate;
- class CefClient;
-+#if BUILDFLAG(IS_MAC)
-+class CefExternalTextInput;
-+struct CefExternalTextSnapshot;
-+#endif
- 
- // Flags that represent which states have changed.
- enum class CefBrowserContentsState : uint8_t {
-@@ -67,6 +72,7 @@
- 
-   explicit CefBrowserContentsDelegate(
-       scoped_refptr<CefBrowserInfo> browser_info);
-+  ~CefBrowserContentsDelegate() override;
- 
-   CefBrowserContentsDelegate(const CefBrowserContentsDelegate&) = delete;
-   CefBrowserContentsDelegate& operator=(const CefBrowserContentsDelegate&) =
-@@ -213,6 +219,10 @@
- 
-   // True if the focus is currently on an editable field on the page.
-   bool focus_on_editable_field_ = false;
-+#if BUILDFLAG(IS_MAC)
-+  void OnExternalTextInput(CefExternalTextSnapshot snapshot);
-+  std::unique_ptr<CefExternalTextInput> external_text_input_;
-+#endif
- };
- 
- #endif  // CEF_LIBCEF_BROWSER_BROWSER_CONTENTS_DELEGATE_H_
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 33632d2..2d6645f 100644
 --- a/cef/libcef/browser/browser_contents_delegate.cc
 +++ b/cef/libcef/browser/browser_contents_delegate.cc
-@@ -36,6 +36,12 @@
+@@ -37,6 +37,12 @@
  #include "sandbox/win/src/sandbox_types.h"
  #endif
  
@@ -102,14 +68,10 @@
  using content::KeyboardEventProcessingResult;
  
  namespace {
-@@ -88,9 +94,22 @@
-     scoped_refptr<CefBrowserInfo> browser_info)
-     : browser_info_(browser_info) {}
- 
-+CefBrowserContentsDelegate::~CefBrowserContentsDelegate() = default;
-+
+@@ -94,7 +100,18 @@ CefBrowserContentsDelegate::~CefBrowserContentsDelegate() = default;
  void CefBrowserContentsDelegate::ObserveWebContents(
      content::WebContents* new_contents) {
+   find_observation_.Reset();
 +#if BUILDFLAG(IS_MAC)
 +  external_text_input_.reset();
 +#endif
@@ -124,12 +86,11 @@
 +#endif
  
    if (new_contents) {
-     // Make sure MaybeCreateFrame is called at least one time.
-@@ -103,6 +122,19 @@
-     RenderWidgetCreated(new_contents->GetRenderViewHost()->GetWidget());
+     // Chrome may attach the browser host before initializing TabFeatures.
+@@ -113,6 +130,19 @@ void CefBrowserContentsDelegate::ObserveWebContents(
    }
  }
-+
+ 
 +#if BUILDFLAG(IS_MAC)
 +void CefBrowserContentsDelegate::OnExternalTextInput(
 +    CefExternalTextSnapshot snapshot) {
@@ -142,90 +103,47 @@
 +  }
 +}
 +#endif
- 
++
  void CefBrowserContentsDelegate::AddObserver(Observer* observer) {
    observers_.AddObserver(observer);
---- /dev/null
-+++ b/cef/libcef/browser/views/external_text_input.h
-@@ -0,0 +1,78 @@
-+// Candidate native text observer for Yab's experimental source SDK.
-+#pragma once
-+#include <cstdint>
-+#include <optional>
-+#include <string>
-+#include <vector>
-+#include "base/functional/callback.h"
-+#include "base/memory/raw_ptr.h"
-+#include "content/browser/renderer_host/text_input_manager.h"
-+#include "content/public/browser/web_contents_observer.h"
-+#include "content/public/browser/global_dom_node_id.h"
-+#include "ui/base/ime/text_input_type.h"
-+#include "ui/gfx/geometry/rect.h"
-+#include "ui/gfx/range/range.h"
-+
-+// Values use native UTF-16 ranges. Rectangles are root-page DIP, never the
-+// concealed producer window's screen coordinates. The client maps them into
-+// its actual window before answering NSTextInputClient geometry queries.
-+struct CefExternalTextSnapshot {
-+  uint64_t revision = 0;
-+  uint64_t focus_token = 0;  // Zero means no validated native editing target.
-+  bool editable = false, secure = false, cancelled = false;
-+  bool has_surrounding = false;
-+  ui::TextInputType type = ui::TEXT_INPUT_TYPE_NONE;
-+  uint32_t flags = 0;
-+  int node = 0;
-+  std::u16string surrounding;
-+  size_t surrounding_offset = 0;
-+  gfx::Range selection = gfx::Range::InvalidRange();
-+  gfx::Range composition = gfx::Range::InvalidRange();
-+  std::optional<gfx::Rect> selection_bounds;
-+  std::optional<gfx::Rect> caret_bounds;
-+  std::vector<gfx::Rect> composition_bounds;
-+};
-+
-+class CefExternalTextInput final : public content::WebContentsObserver,
-+                                   public content::TextInputManager::Observer {
-+ public:
-+  using content::WebContentsObserver::OnTextSelectionChanged;
-+  using Callback = base::RepeatingCallback<void(CefExternalTextSnapshot)>;
-+  CefExternalTextInput(content::WebContents* contents, Callback callback);
-+  ~CefExternalTextInput() override;
-+  void Publish();
-+  // UI sequence only. Check immediately before a composition operation; a
-+  // previously published selection range alone never authorizes text input.
-+  bool MatchesFocus(uint64_t token) const;
-+  void WebContentsDestroyed() override;
-+  void OnWebContentsFocused(content::RenderWidgetHost*) override;
-+  void OnWebContentsLostFocus(content::RenderWidgetHost*) override;
-+  void OnFocusChangedInPage(const content::FocusedNodeDetails&) override;
-+  void OnFrameFocused(content::RenderFrameHost*) override;
-+  void PrimaryPageChanged(content::Page&) override;
-+  void RenderFrameDeleted(content::RenderFrameHost*) override;
-+  void OnUpdateTextInputStateCalled(content::TextInputManager*,
-+      content::RenderWidgetHostViewBase*, bool) override;
-+  void OnImeCancelComposition(content::TextInputManager*,
-+      content::RenderWidgetHostViewBase*) override;
-+  void OnSelectionBoundsChanged(content::TextInputManager*,
-+      content::RenderWidgetHostViewBase*) override;
-+  void OnImeCompositionRangeChanged(content::TextInputManager*,
-+      content::RenderWidgetHostViewBase*, bool) override;
-+  void OnTextSelectionChanged(content::TextInputManager*,
-+      content::RenderWidgetHostViewBase*) override;
-+ private:
-+  void Detach();
-+  void Emit(bool cancelled);
-+  bool HasNativeTarget() const;
-+  bool IsActiveView(content::RenderWidgetHostViewBase*) const;
-+  raw_ptr<content::TextInputManager> manager_ = nullptr;
-+  Callback callback_;
-+  uint64_t revision_ = 0;
-+  uint64_t focus_token_ = 1;
-+  bool focused_ = false;
-+  content::GlobalDOMNodeId focused_node_;
-+  uint64_t selection_text_token_ = 0;
-+  uint64_t selection_geometry_token_ = 0;
-+  uint64_t composition_geometry_token_ = 0;
-+};
+ }
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 32c5f97..68cbce2 100644
+--- a/cef/libcef/browser/browser_contents_delegate.h
++++ b/cef/libcef/browser/browser_contents_delegate.h
+@@ -8,6 +8,7 @@
+ 
+ #include <memory>
+ 
++#include "build/build_config.h"
+ #include "base/callback_list.h"
+ #include "base/observer_list.h"
+ #include "base/scoped_observation.h"
+@@ -21,6 +22,10 @@ class CefBrowser;
+ class CefBrowserInfo;
+ class CefBrowserPlatformDelegate;
+ class CefClient;
++#if BUILDFLAG(IS_MAC)
++class CefExternalTextInput;
++struct CefExternalTextSnapshot;
++#endif
+ 
+ // Flags that represent which states have changed.
+ enum class CefBrowserContentsState : uint8_t {
+@@ -224,6 +229,10 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+   base::ScopedObservation<find_in_page::FindTabHelper,
+                           find_in_page::FindResultObserver>
+       find_observation_{this};
++#if BUILDFLAG(IS_MAC)
++  void OnExternalTextInput(CefExternalTextSnapshot snapshot);
++  std::unique_ptr<CefExternalTextInput> external_text_input_;
++#endif
+ };
+ 
+ #endif  // CEF_LIBCEF_BROWSER_BROWSER_CONTENTS_DELEGATE_H_
+diff --git a/cef/libcef/browser/views/external_text_input.cc b/cef/libcef/browser/views/external_text_input.cc
+new file mode 100644
+index 0000000..7f41da9
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_text_input.cc
 @@ -0,0 +1,172 @@
@@ -401,15 +319,93 @@
 +  if (IsActiveView(view)) selection_text_token_ = focus_token_;
 +  Emit(false);
 +}
+diff --git a/cef/libcef/browser/views/external_text_input.h b/cef/libcef/browser/views/external_text_input.h
+new file mode 100644
+index 0000000..456737f
 --- /dev/null
-+++ b/cef/libcef/browser/views/external_text_value.h
-@@ -0,0 +1,6 @@
-+// Native dictionary bridge candidate; not compiled or runtime accepted.
++++ b/cef/libcef/browser/views/external_text_input.h
+@@ -0,0 +1,78 @@
++// Candidate native text observer for Yab's experimental source SDK.
 +#pragma once
-+#include "cef/include/cef_values.h"
-+struct CefExternalTextSnapshot;
-+CefRefPtr<CefDictionaryValue> CefExternalTextValue(
-+    const CefExternalTextSnapshot& state);
++#include <cstdint>
++#include <optional>
++#include <string>
++#include <vector>
++#include "base/functional/callback.h"
++#include "base/memory/raw_ptr.h"
++#include "content/browser/renderer_host/text_input_manager.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "content/public/browser/global_dom_node_id.h"
++#include "ui/base/ime/text_input_type.h"
++#include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/range/range.h"
++
++// Values use native UTF-16 ranges. Rectangles are root-page DIP, never the
++// concealed producer window's screen coordinates. The client maps them into
++// its actual window before answering NSTextInputClient geometry queries.
++struct CefExternalTextSnapshot {
++  uint64_t revision = 0;
++  uint64_t focus_token = 0;  // Zero means no validated native editing target.
++  bool editable = false, secure = false, cancelled = false;
++  bool has_surrounding = false;
++  ui::TextInputType type = ui::TEXT_INPUT_TYPE_NONE;
++  uint32_t flags = 0;
++  int node = 0;
++  std::u16string surrounding;
++  size_t surrounding_offset = 0;
++  gfx::Range selection = gfx::Range::InvalidRange();
++  gfx::Range composition = gfx::Range::InvalidRange();
++  std::optional<gfx::Rect> selection_bounds;
++  std::optional<gfx::Rect> caret_bounds;
++  std::vector<gfx::Rect> composition_bounds;
++};
++
++class CefExternalTextInput final : public content::WebContentsObserver,
++                                   public content::TextInputManager::Observer {
++ public:
++  using content::WebContentsObserver::OnTextSelectionChanged;
++  using Callback = base::RepeatingCallback<void(CefExternalTextSnapshot)>;
++  CefExternalTextInput(content::WebContents* contents, Callback callback);
++  ~CefExternalTextInput() override;
++  void Publish();
++  // UI sequence only. Check immediately before a composition operation; a
++  // previously published selection range alone never authorizes text input.
++  bool MatchesFocus(uint64_t token) const;
++  void WebContentsDestroyed() override;
++  void OnWebContentsFocused(content::RenderWidgetHost*) override;
++  void OnWebContentsLostFocus(content::RenderWidgetHost*) override;
++  void OnFocusChangedInPage(const content::FocusedNodeDetails&) override;
++  void OnFrameFocused(content::RenderFrameHost*) override;
++  void PrimaryPageChanged(content::Page&) override;
++  void RenderFrameDeleted(content::RenderFrameHost*) override;
++  void OnUpdateTextInputStateCalled(content::TextInputManager*,
++      content::RenderWidgetHostViewBase*, bool) override;
++  void OnImeCancelComposition(content::TextInputManager*,
++      content::RenderWidgetHostViewBase*) override;
++  void OnSelectionBoundsChanged(content::TextInputManager*,
++      content::RenderWidgetHostViewBase*) override;
++  void OnImeCompositionRangeChanged(content::TextInputManager*,
++      content::RenderWidgetHostViewBase*, bool) override;
++  void OnTextSelectionChanged(content::TextInputManager*,
++      content::RenderWidgetHostViewBase*) override;
++ private:
++  void Detach();
++  void Emit(bool cancelled);
++  bool HasNativeTarget() const;
++  bool IsActiveView(content::RenderWidgetHostViewBase*) const;
++  raw_ptr<content::TextInputManager> manager_ = nullptr;
++  Callback callback_;
++  uint64_t revision_ = 0;
++  uint64_t focus_token_ = 1;
++  bool focused_ = false;
++  content::GlobalDOMNodeId focused_node_;
++  uint64_t selection_text_token_ = 0;
++  uint64_t selection_geometry_token_ = 0;
++  uint64_t composition_geometry_token_ = 0;
++};
+diff --git a/cef/libcef/browser/views/external_text_value.cc b/cef/libcef/browser/views/external_text_value.cc
+new file mode 100644
+index 0000000..0a6716a
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_text_value.cc
 @@ -0,0 +1,55 @@
@@ -468,3 +464,15 @@
 +  result->SetList("compositionBounds", bounds);
 +  return result;
 +}
+diff --git a/cef/libcef/browser/views/external_text_value.h b/cef/libcef/browser/views/external_text_value.h
+new file mode 100644
+index 0000000..d74fce5
+--- /dev/null
++++ b/cef/libcef/browser/views/external_text_value.h
+@@ -0,0 +1,6 @@
++// Native dictionary bridge candidate; not compiled or runtime accepted.
++#pragma once
++#include "cef/include/cef_values.h"
++struct CefExternalTextSnapshot;
++CefRefPtr<CefDictionaryValue> CefExternalTextValue(
++    const CefExternalTextSnapshot& state);

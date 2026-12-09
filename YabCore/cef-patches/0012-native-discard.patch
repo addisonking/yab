@@ -1,5 +1,7 @@
---- a/cef/include/cef_browser.h	2026-10-26 07:24:23
-+++ b/cef/include/cef_browser.h	2026-10-26 23:13:22
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 150ffea..df3ce3f 100644
+--- a/cef/include/cef_browser.h
++++ b/cef/include/cef_browser.h
 @@ -49,6 +49,9 @@
  #include "include/cef_registration.h"
  #include "include/cef_request_context.h"
@@ -10,7 +12,7 @@
  class CefBrowserHost;
  class CefClient;
  
-@@ -1088,6 +1091,52 @@
+@@ -1120,6 +1123,52 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    ///
    /*--cef(added=experimental)--*/
    virtual void SetAxViewportCollapse(bool enabled) = 0;
@@ -61,10 +63,12 @@
 +  /*--cef(added=experimental)--*/
 +  virtual bool SetPageFrozen(bool frozen) = 0;
  #endif
- };
  
---- a/cef/include/cef_display_handler.h	2026-10-26 23:10:41
-+++ b/cef/include/cef_display_handler.h	2026-10-26 23:13:22
+ #if CEF_API_ADDED(15800)
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index 72e2357..793989a 100644
+--- a/cef/include/cef_display_handler.h
++++ b/cef/include/cef_display_handler.h
 @@ -52,6 +52,7 @@
  #define CEF_YAB_BACKGROUND_COLOR_VERSION 1
  #define CEF_YAB_SELECT_MENU_VERSION 1
@@ -73,7 +77,7 @@
  
  ///
  /// Implement this interface to handle events related to browser display state.
-@@ -253,6 +254,14 @@
+@@ -253,6 +254,14 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual void OnExtensionTabCreated(CefRefPtr<CefBrowser> browser,
                                       CefRefPtr<CefDictionaryValue> info) {}
@@ -88,9 +92,11 @@
  #endif
  
  #if CEF_API_ADDED(13700)
---- a/cef/libcef/browser/browser_contents_delegate.cc	2026-10-26 23:10:41
-+++ b/cef/libcef/browser/browser_contents_delegate.cc	2026-10-26 23:13:22
-@@ -871,6 +871,15 @@
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index d35ed63..994291e 100644
+--- a/cef/libcef/browser/browser_contents_delegate.cc
++++ b/cef/libcef/browser/browser_contents_delegate.cc
+@@ -951,6 +951,15 @@ void CefBrowserContentsDelegate::OnAudioStateChanged(bool audible) {
    }
  }
  
@@ -106,9 +112,11 @@
  void CefBrowserContentsDelegate::OnBackgroundColorChanged() {
    if (!CEF_API_IS_ADDED(CEF_EXPERIMENTAL) || !web_contents()) return;
    const auto color = web_contents()->GetBackgroundColor();
---- a/cef/libcef/browser/browser_contents_delegate.h	2026-10-26 23:10:41
-+++ b/cef/libcef/browser/browser_contents_delegate.h	2026-10-26 23:13:22
-@@ -136,6 +136,7 @@
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 7e54a2e..5c25388 100644
+--- a/cef/libcef/browser/browser_contents_delegate.h
++++ b/cef/libcef/browser/browser_contents_delegate.h
+@@ -144,6 +144,7 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
    void RenderViewReady() override;
    void OnAudioStateChanged(bool audible) override;
    void OnBackgroundColorChanged() override;
@@ -116,8 +124,10 @@
    void PrimaryMainFrameRenderProcessGone(
        base::TerminationStatus status) override;
    void OnFrameFocused(content::RenderFrameHost* render_frame_host) override;
---- a/cef/libcef/browser/browser_host_base.cc	2026-10-26 07:24:23
-+++ b/cef/libcef/browser/browser_host_base.cc	2026-10-26 23:13:22
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index b6ae757..f73ea09 100644
+--- a/cef/libcef/browser/browser_host_base.cc
++++ b/cef/libcef/browser/browser_host_base.cc
 @@ -32,7 +32,12 @@
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/download_manager.h"
@@ -131,12 +141,10 @@
  #include "content/public/browser/navigation_entry.h"
  #include "content/public/browser/render_view_host.h"
  #include "content/public/browser/render_widget_host.h"
-@@ -988,6 +993,82 @@
-   if (auto* web_contents = GetWebContents()) {
-     web_contents->OnWebPreferencesChanged();
+@@ -1000,6 +1005,82 @@ void CefBrowserHostBase::SetAxViewportCollapse(bool enabled) {
    }
-+}
-+
+ }
+ 
 +bool CefBrowserHostBase::CanDiscardPage() {
 +  if (!CEF_CURRENTLY_ON_UIT()) {
 +    DCHECK(false) << "called on invalid thread";
@@ -211,12 +219,16 @@
 +  }
 +  web_contents->SetPageFrozen(frozen);
 +  return true;
- }
- 
++}
++
  void CefBrowserHostBase::ReplaceMisspelling(const CefString& word) {
---- a/cef/libcef/browser/browser_host_base.h	2026-10-26 07:24:23
-+++ b/cef/libcef/browser/browser_host_base.h	2026-10-26 23:13:22
-@@ -280,6 +280,11 @@
+   if (!CEF_CURRENTLY_ON_UIT()) {
+     CEF_POST_TASK(
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 16b325a..58c01de 100644
+--- a/cef/libcef/browser/browser_host_base.h
++++ b/cef/libcef/browser/browser_host_base.h
+@@ -285,6 +285,11 @@ class CefBrowserHostBase : public CefBrowserHost,
    bool IsRenderProcessUnresponsive() override;
    cef_runtime_style_t GetRuntimeStyle() override;
    void SetAxViewportCollapse(bool enabled) override;

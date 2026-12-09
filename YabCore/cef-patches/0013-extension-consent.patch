@@ -1,6 +1,8 @@
---- a/cef/BUILD.gn	2026-10-26 22:30:15
-+++ b/cef/BUILD.gn	2026-10-26 23:19:45
-@@ -1113,6 +1113,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index 94004b0..48b4d56 100644
+--- a/cef/BUILD.gn
++++ b/cef/BUILD.gn
+@@ -1150,6 +1150,8 @@ source_set("libcef_static") {
        "libcef/browser/views/ns_window.h",
        "libcef/browser/views/ns_window.mm",
        "libcef/browser/views/view_util_mac.mm",
@@ -9,9 +11,11 @@
        "libcef/browser/views/external_host_mac.h",
        "libcef/browser/views/external_host_mac.mm",
        "libcef/browser/views/external_text_input.h",
---- a/cef/include/cef_browser_process_handler.h	2026-10-26 07:24:23
-+++ b/cef/include/cef_browser_process_handler.h	2026-10-26 23:19:45
-@@ -38,14 +38,37 @@
+diff --git a/cef/include/cef_browser_process_handler.h b/cef/include/cef_browser_process_handler.h
+index 94cf0d6..b212153 100644
+--- a/cef/include/cef_browser_process_handler.h
++++ b/cef/include/cef_browser_process_handler.h
+@@ -38,13 +38,36 @@
  #define CEF_INCLUDE_CEF_BROWSER_PROCESS_HANDLER_H_
  #pragma once
  
@@ -28,7 +32,7 @@
 +#define CEF_YAB_EXTENSION_CONSENT_VERSION 1
 +
 +#if CEF_API_ADDED(CEF_EXPERIMENTAL)
- ///
++///
 +/// Answers one extension consent request. Exactly the first Continue counts;
 +/// releasing the callback unanswered cancels the request. May be called on any
 +/// thread.
@@ -45,11 +49,10 @@
 +};
 +#endif
 +
-+///
+ ///
  /// Class used to implement browser process callbacks. The methods of this class
  /// will be called on the browser process main thread unless otherwise
- /// indicated.
-@@ -161,6 +184,35 @@
+@@ -169,6 +192,35 @@ class CefBrowserProcessHandler : public virtual CefBaseRefCounted {
    GetDefaultRequestContextHandler() {
      return nullptr;
    }
@@ -85,161 +88,9 @@
  };
  
  #endif  // CEF_INCLUDE_CEF_BROWSER_PROCESS_HANDLER_H_
---- a/cef/libcef/browser/views/external_host_mac.mm	2026-10-26 23:10:41
-+++ b/cef/libcef/browser/views/external_host_mac.mm	2026-10-26 23:19:45
-@@ -21,6 +21,7 @@
- #include "cef/libcef/common/api_version_util.h"
- #include "cef/include/cef_values.h"
- #include "mojo/public/cpp/bindings/receiver.h"
-+#include "cef/libcef/browser/views/external_consent.h"
- #include "chrome/browser/extensions/external_action_origin.h"
- #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
- #include "ui/compositor/compositor.h"
-@@ -455,6 +456,7 @@
-   hooks.popup_shown = &PopupShown;
-   hooks.popup_closed = &PopupClosed;
-   hooks.tab_created = &TabCreated;
-+  InstallConsentHooks();
- }
- 
- bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index) {
---- a/chrome/browser/extensions/extension_install_prompt.cc	2026-10-25 13:28:57
-+++ b/chrome/browser/extensions/extension_install_prompt.cc	2026-10-26 23:19:45
-@@ -3,6 +3,7 @@
- // found in the LICENSE file.
- 
- #include "chrome/browser/extensions/extension_install_prompt.h"
-+#include "chrome/browser/extensions/external_action_origin.h"
- 
- #include <optional>
- #include <utility>
-@@ -290,6 +291,17 @@
-   // If true, auto confirm is enabled and already handled the result.
-   if (AutoConfirmPromptIfEnabled())
-     return;
-+
-+  // An embedder that asks its own user takes the prompt data and the result
-+  // callback with it; the prompt observers hear its answer.
-+  if (auto hook = extensions::GetExternalExtensionHooks().install_consent) {
-+    auto done = std::move(done_callback_);
-+    if (hook(profile_, show_params_->GetParentWebContents(), extension_.get(),
-+             &prompt_, &done)) {
-+      return;
-+    }
-+    done_callback_ = std::move(done);
-+  }
- 
-   if (show_dialog_callback_.is_null())
-     show_dialog_callback_ = GetDefaultShowDialogCallback();
---- a/chrome/browser/extensions/extension_uninstall_dialog.cc	2026-10-25 13:28:57
-+++ b/chrome/browser/extensions/extension_uninstall_dialog.cc	2026-10-26 23:19:45
-@@ -3,6 +3,7 @@
- // found in the LICENSE file.
- 
- #include "chrome/browser/extensions/extension_uninstall_dialog.h"
-+#include "chrome/browser/extensions/external_action_origin.h"
- 
- #include "base/functional/bind.h"
- #include "base/functional/callback_helpers.h"
-@@ -144,6 +145,11 @@
- 
-   switch (ScopedTestDialogAutoConfirm::GetAutoConfirmValue()) {
-     case ScopedTestDialogAutoConfirm::NONE:
-+      if (auto hook = GetExternalExtensionHooks().uninstall_consent;
-+          hook && hook(profile_, extension_.get(), triggering_extension_.get(),
-+                       show_report_abuse_checkbox_, AsWeakPtr())) {
-+        break;
-+      }
-       Show();
-       break;
-     case ScopedTestDialogAutoConfirm::ACCEPT_AND_OPTION:
-@@ -183,6 +189,9 @@
- }
- 
- void ExtensionUninstallDialog::OnDialogClosed(CloseAction action) {
-+  if (auto hook = GetExternalExtensionHooks().uninstall_closed) {
-+    hook(this);
-+  }
-   // Ensure the dialog isn't notified of an uninstallation after the dialog was
-   // closed.
-   registry_observation_.Reset();
---- a/chrome/browser/extensions/external_action_origin.h	2026-10-26 23:10:41
-+++ b/chrome/browser/extensions/external_action_origin.h	2026-10-26 23:19:45
-@@ -11,12 +11,18 @@
- #include "content/public/browser/render_frame_host.h"
- #include "content/public/browser/weak_document_ptr.h"
- #include "content/public/browser/web_contents.h"
-+#include "extensions/browser/extension_install_prompt_client.h"
-+#include "extensions/browser/install_prompt_data.h"
- 
-+class Profile;
-+
- namespace views {
- class Widget;
- }
- 
- namespace extensions {
-+class Extension;
-+class ExtensionUninstallDialog;
- // Embedder hooks, set by CEF on the UI thread before any browser exists. Null
- // hooks are no-ops, so ordinary builds keep Chrome's behavior.
- struct ExternalExtensionHooks {
-@@ -32,6 +38,25 @@
-                       bool active,
-                       int index,
-                       const std::string& extension_id) = nullptr;
-+  // Install, permission or re-enable prompt about to show for |extension|.
-+  // Return true to take over: |*prompt| and |*done| were moved from, and
-+  // |done| must run exactly once. Return false to leave them untouched.
-+  bool (*install_consent)(
-+      Profile* profile,
-+      content::WebContents* parent,
-+      const Extension* extension,
-+      std::unique_ptr<InstallPromptData>* prompt,
-+      ExtensionInstallPromptClient::DoneCallback* done) = nullptr;
-+  // Uninstall dialog about to show. Return true to take over: the embedder
-+  // answers with |dialog|->OnDialogClosed (if |dialog| is still alive).
-+  bool (*uninstall_consent)(Profile* profile,
-+                            const Extension* extension,
-+                            const Extension* triggering_extension,
-+                            bool report_abuse_offered,
-+                            base::WeakPtr<ExtensionUninstallDialog> dialog) =
-+      nullptr;
-+  // |dialog| is closing (answered, canceled, profile or extension gone).
-+  void (*uninstall_closed)(ExtensionUninstallDialog* dialog) = nullptr;
- };
- inline ExternalExtensionHooks& GetExternalExtensionHooks() {
-   static ExternalExtensionHooks hooks;
---- a/chrome/browser/ui/extensions/extension_uninstall_dialog_impl.cc	2026-10-25 13:29:02
-+++ b/chrome/browser/ui/extensions/extension_uninstall_dialog_impl.cc	2026-10-26 23:19:45
-@@ -128,6 +128,12 @@
- }
- 
- void ExtensionUninstallDialogImpl::Close() {
-+  if (!dialog_model_) {
-+    // The embedder showed the consent, not this dialog: the extension went away
-+    // before the answer. Report a cancel as the closing dialog would.
-+    OnDialogClosed(CLOSE_ACTION_CANCELED);
-+    return;
-+  }
-   DCHECK(dialog_model_);
-   dialog_model_->host()->Close();
- }
---- /dev/null
-+++ b/cef/libcef/browser/views/external_consent.h
-@@ -0,0 +1,12 @@
-+// Embedder consent for extension install, permission and uninstall prompts.
-+#ifndef CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_CONSENT_H_
-+#define CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_CONSENT_H_
-+#pragma once
-+
-+namespace cef::external_host {
-+// Sets Chrome's consent hooks when the process runs with
-+// --yab-extension-consent (idempotent). UI thread.
-+void InstallConsentHooks();
-+}  // namespace cef::external_host
-+
-+#endif  // CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_CONSENT_H_
+diff --git a/cef/libcef/browser/views/external_consent.cc b/cef/libcef/browser/views/external_consent.cc
+new file mode 100644
+index 0000000..81f69ae
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_consent.cc
 @@ -0,0 +1,326 @@
@@ -569,3 +420,171 @@
 +}
 +
 +}  // namespace cef::external_host
+diff --git a/cef/libcef/browser/views/external_consent.h b/cef/libcef/browser/views/external_consent.h
+new file mode 100644
+index 0000000..10ccbd4
+--- /dev/null
++++ b/cef/libcef/browser/views/external_consent.h
+@@ -0,0 +1,12 @@
++// Embedder consent for extension install, permission and uninstall prompts.
++#ifndef CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_CONSENT_H_
++#define CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_CONSENT_H_
++#pragma once
++
++namespace cef::external_host {
++// Sets Chrome's consent hooks when the process runs with
++// --yab-extension-consent (idempotent). UI thread.
++void InstallConsentHooks();
++}  // namespace cef::external_host
++
++#endif  // CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_CONSENT_H_
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index 20a889e..0f305ec 100644
+--- a/cef/libcef/browser/views/external_host_mac.mm
++++ b/cef/libcef/browser/views/external_host_mac.mm
+@@ -21,6 +21,7 @@
+ #include "cef/libcef/common/api_version_util.h"
+ #include "cef/include/cef_values.h"
+ #include "mojo/public/cpp/bindings/receiver.h"
++#include "cef/libcef/browser/views/external_consent.h"
+ #include "chrome/browser/extensions/external_action_origin.h"
+ #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
+ #include "ui/compositor/compositor.h"
+@@ -455,6 +456,7 @@ void InstallExtensionHooks() {
+   hooks.popup_shown = &PopupShown;
+   hooks.popup_closed = &PopupClosed;
+   hooks.tab_created = &TabCreated;
++  InstallConsentHooks();
+ }
+ 
+ bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index) {
+diff --git a/chrome/browser/extensions/extension_install_prompt.cc b/chrome/browser/extensions/extension_install_prompt.cc
+index cc38a64..77e163b 100644
+--- a/chrome/browser/extensions/extension_install_prompt.cc
++++ b/chrome/browser/extensions/extension_install_prompt.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/extensions/extension_install_prompt.h"
++#include "chrome/browser/extensions/external_action_origin.h"
+ 
+ #include <optional>
+ #include <utility>
+@@ -291,6 +292,17 @@ void ExtensionInstallPrompt::ShowConfirmation() {
+   if (AutoConfirmPromptIfEnabled())
+     return;
+ 
++  // An embedder that asks its own user takes the prompt data and the result
++  // callback with it; the prompt observers hear its answer.
++  if (auto hook = extensions::GetExternalExtensionHooks().install_consent) {
++    auto done = std::move(done_callback_);
++    if (hook(profile_, show_params_->GetParentWebContents(), extension_.get(),
++             &prompt_, &done)) {
++      return;
++    }
++    done_callback_ = std::move(done);
++  }
++
+   if (show_dialog_callback_.is_null())
+     show_dialog_callback_ = GetDefaultShowDialogCallback();
+   // TODO(crbug.com/40625151): Use OnceCallback and eliminate the need for
+diff --git a/chrome/browser/extensions/extension_uninstall_dialog.cc b/chrome/browser/extensions/extension_uninstall_dialog.cc
+index 07ced68..106ce5d 100644
+--- a/chrome/browser/extensions/extension_uninstall_dialog.cc
++++ b/chrome/browser/extensions/extension_uninstall_dialog.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/extensions/extension_uninstall_dialog.h"
++#include "chrome/browser/extensions/external_action_origin.h"
+ 
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -144,6 +145,11 @@ void ExtensionUninstallDialog::OnIconUpdated(ChromeAppIcon* icon) {
+ 
+   switch (ScopedTestDialogAutoConfirm::GetAutoConfirmValue()) {
+     case ScopedTestDialogAutoConfirm::NONE:
++      if (auto hook = GetExternalExtensionHooks().uninstall_consent;
++          hook && hook(profile_, extension_.get(), triggering_extension_.get(),
++                       show_report_abuse_checkbox_, AsWeakPtr())) {
++        break;
++      }
+       Show();
+       break;
+     case ScopedTestDialogAutoConfirm::ACCEPT_AND_OPTION:
+@@ -183,6 +189,9 @@ bool ExtensionUninstallDialog::ShouldShowCheckbox() const {
+ }
+ 
+ void ExtensionUninstallDialog::OnDialogClosed(CloseAction action) {
++  if (auto hook = GetExternalExtensionHooks().uninstall_closed) {
++    hook(this);
++  }
+   // Ensure the dialog isn't notified of an uninstallation after the dialog was
+   // closed.
+   registry_observation_.Reset();
+diff --git a/chrome/browser/extensions/external_action_origin.h b/chrome/browser/extensions/external_action_origin.h
+index 5564f92..f640da0 100644
+--- a/chrome/browser/extensions/external_action_origin.h
++++ b/chrome/browser/extensions/external_action_origin.h
+@@ -11,12 +11,18 @@
+ #include "content/public/browser/render_frame_host.h"
+ #include "content/public/browser/weak_document_ptr.h"
+ #include "content/public/browser/web_contents.h"
++#include "extensions/browser/extension_install_prompt_client.h"
++#include "extensions/browser/install_prompt_data.h"
++
++class Profile;
+ 
+ namespace views {
+ class Widget;
+ }
+ 
+ namespace extensions {
++class Extension;
++class ExtensionUninstallDialog;
+ // Embedder hooks, set by CEF on the UI thread before any browser exists. Null
+ // hooks are no-ops, so ordinary builds keep Chrome's behavior.
+ struct ExternalExtensionHooks {
+@@ -32,6 +38,25 @@ struct ExternalExtensionHooks {
+                       bool active,
+                       int index,
+                       const std::string& extension_id) = nullptr;
++  // Install, permission or re-enable prompt about to show for |extension|.
++  // Return true to take over: |*prompt| and |*done| were moved from, and
++  // |done| must run exactly once. Return false to leave them untouched.
++  bool (*install_consent)(
++      Profile* profile,
++      content::WebContents* parent,
++      const Extension* extension,
++      std::unique_ptr<InstallPromptData>* prompt,
++      ExtensionInstallPromptClient::DoneCallback* done) = nullptr;
++  // Uninstall dialog about to show. Return true to take over: the embedder
++  // answers with |dialog|->OnDialogClosed (if |dialog| is still alive).
++  bool (*uninstall_consent)(Profile* profile,
++                            const Extension* extension,
++                            const Extension* triggering_extension,
++                            bool report_abuse_offered,
++                            base::WeakPtr<ExtensionUninstallDialog> dialog) =
++      nullptr;
++  // |dialog| is closing (answered, canceled, profile or extension gone).
++  void (*uninstall_closed)(ExtensionUninstallDialog* dialog) = nullptr;
+ };
+ inline ExternalExtensionHooks& GetExternalExtensionHooks() {
+   static ExternalExtensionHooks hooks;
+diff --git a/chrome/browser/ui/extensions/extension_uninstall_dialog_impl.cc b/chrome/browser/ui/extensions/extension_uninstall_dialog_impl.cc
+index a31c608..f61ee86 100644
+--- a/chrome/browser/ui/extensions/extension_uninstall_dialog_impl.cc
++++ b/chrome/browser/ui/extensions/extension_uninstall_dialog_impl.cc
+@@ -128,6 +128,12 @@ void ExtensionUninstallDialogImpl::Show() {
+ }
+ 
+ void ExtensionUninstallDialogImpl::Close() {
++  if (!dialog_model_) {
++    // The embedder showed the consent, not this dialog: the extension went away
++    // before the answer. Report a cancel as the closing dialog would.
++    OnDialogClosed(CLOSE_ACTION_CANCELED);
++    return;
++  }
+   CHECK(dialog_model_, base::NotFatalUntil::M162);
+   dialog_model_->host()->Close();
+ }

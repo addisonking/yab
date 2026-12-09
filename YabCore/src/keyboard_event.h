@@ -9,6 +9,8 @@ struct QueuedKeyboardEvent {
   NSEventType type;
   unsigned short code = 0;
   NSEvent* __strong native = nil;
+  // The editing commands Yab's input context read from a keydown (key_commands.h).
+  NSArray<NSString*>* __strong commands = nil;
   std::function<void()> edit;
   std::function<void()> canceled;
   ~QueuedKeyboardEvent() { if (canceled) canceled(); }
@@ -27,8 +29,25 @@ static bool KeyboardEnvelopeOwned(NSEvent* event) {
   return event.CGEvent && CGEventGetIntegerValueField(event.CGEvent, kCGEventSourceUserData) == kHostedKeyboardEnvelope;
 }
 static NSEvent* KeyboardEnvelopeMark(NSEvent* event) {
-  CGEventRef cg = event.CGEvent ? CGEventCreateCopy(event.CGEvent) : nullptr;
+  CGEventRef original = event.CGEvent;
+  if (!original) return event;
+  NSEvent* envelope = event;
+  // Control-Space can carry NUL instead of Unicode text. A manufactured
+  // event then needs AppKit's private EventRef to survive a CG->NS roundtrip.
+  // Only this routing envelope uses a harmless Unicode placeholder; the
+  // original native payload stays separately retained by QueueKeyboard.
+  if (event.type == NSEventTypeKeyDown || event.type == NSEventTypeKeyUp) {
+    UniChar first = 0; UniCharCount count = 0;
+    CGEventKeyboardGetUnicodeString(original, 1, &count, &first);
+    if (count == 0 || first == 0) {
+      envelope = [NSEvent keyEventWithType:event.type location:event.locationInWindow
+        modifierFlags:event.modifierFlags timestamp:event.timestamp windowNumber:event.windowNumber
+        context:nil characters:@" " charactersIgnoringModifiers:@" " isARepeat:event.isARepeat keyCode:event.keyCode];
+    }
+  }
+  CGEventRef cg = envelope.CGEvent ? CGEventCreateCopy(envelope.CGEvent) : nullptr;
   if (!cg) return event;
+  CGEventSetTimestamp(cg, CGEventGetTimestamp(original));
   CGEventSetIntegerValueField(cg, kCGEventSourceUserData, kHostedKeyboardEnvelope);
   NSEvent* marked = [NSEvent eventWithCGEvent:cg];
   CFRelease(cg);

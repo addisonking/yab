@@ -18,7 +18,7 @@ import WebKit
 //   Chrome runs them, as an indirect eval inside WebKit's callAsyncJavaScript;
 //   a page whose policy forbids eval gets WebKit's own evaluateJavaScript
 //   instead (no await there). Objects not returned by value are kept for the
-//   extension by id in that world, as Chromium's remote objects are.
+//   extension by id in that world, as Chrome's remote objects are.
 // - Input.* are real events handed to the tab's view, the way Yab's agent
 //   presses and types (AgentPage.click, AgentPage.send, AgentPage.insert),
 //   so the page sees trusted ones; a tab behind others, whose view has no
@@ -33,7 +33,7 @@ import WebKit
 //
 // Consent: an attached tab shows "<Extension> is controlling this tab" with
 // Stop at the page's foot (ExtensionDebuggerDock); Stop detaches with
-// `canceled_by_user`, as Chromium's bar's Cancel does. Private tabs and Yab's
+// `canceled_by_user`, as Chrome's bar's Cancel does. Private tabs and Yab's
 // own pages refuse attach. Nothing runs on a page no extension attached to.
 
 @available(macOS 15.4, *)
@@ -420,7 +420,7 @@ final class ExtensionDebugger: ObservableObject {
 
     // MARK: Runtime
 
-    /// What the page's world needs to answer as Chromium's Runtime does: a
+    /// What the page's world needs to answer as Chrome's Runtime does: a
     /// value made into a RemoteObject, objects kept by id, an error made
     /// into exceptionDetails. Defined once per call: nothing stays in the
     /// page but the objects kept.
@@ -557,7 +557,7 @@ final class ExtensionDebugger: ObservableObject {
     }
 
     /// A page whose policy refuses eval: WebKit's own evaluation, which the
-    /// policy doesn't govern, with its completion value as Chromium gives it.
+    /// policy doesn't govern, with its completion value as Chrome gives it.
     /// It can't await, and an object comes back by value or as its kind.
     private func evaluateBare(_ tab: Tab, _ expression: String) async throws -> Any? {
         guard let web = tab.webKitOnly("Legacy extension debugger") else { throw Failure("The WebKit extension debugger is not available on this engine yet.") }
@@ -745,7 +745,7 @@ final class ExtensionDebugger: ObservableObject {
     }
 
     /// A tab's page asked alert, confirm or prompt: an extension with Page
-    /// on hears it, as Chromium tells it. The card stays for the person; the
+    /// on hears it, as Chrome tells it. The card stays for the person; the
     /// extension may answer instead (Page.handleJavaScriptDialog).
     func dialogOpening(_ tab: Tab, kind: String, message: String, defaultPrompt: String) {
         for session in sessions.values where session.tab === tab && session.page {
@@ -1149,7 +1149,7 @@ final class ExtensionDebugger: ObservableObject {
 
 /// "Claude is controlling this tab" with Stop, at the page's foot while an
 /// extension holds the tab with chrome.debugger, the dark plate the agent's
-/// dock and Measure's are. Stop lets go, as Chromium's bar's Cancel does.
+/// dock and Measure's are. Stop lets go, as Chrome's bar's Cancel does.
 @available(macOS 15.4, *)
 struct ExtensionDebuggerDock: View {
     @ObservedObject var tab: Tab

@@ -49,7 +49,7 @@ static inline bool ScriptSessionErrorMatters(NSString* session, bool attached, N
 // captures none, and nothing in Yab reads those traces. V8 offers this call
 // to an agent that drives a page and wants none of that overhead
 // (bit.ly/v8-cheaper-inspector-stack-traces); a DevTools window the person
-// opens enables its own Runtime and gets its 200 frames back, as in Chromium.
+// opens enables its own Runtime and gets its 200 frames back, as in a Chromium browser.
 // Sent right after each Runtime.enable. Optional: an engine without it
 // keeps the old behaviour, it never fails the agent's setup.
 static inline std::pair<NSString*, NSDictionary*> StackCaptureOff() {

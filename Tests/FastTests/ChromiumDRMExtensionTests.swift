@@ -494,4 +494,22 @@ struct ChromiumDRMExtensionTests {
             eventTab: "tab-1", activeCore: activeHelper))
     }
 
+    /// Row 2940: Bitwarden's worker asks for the active tab of the current
+    /// window and opens its inline menu only in that page. A peek and a
+    /// small window's page are the pages in front, not the row's tab.
+    @Test func frontPageIsThePeekOrTheSmallWindowsPage() {
+        let browser = Browser(windowID: UUID())
+        let row = Tab(shy: true), peek = Tab(shy: true), small = Tab(shy: true)
+        browser.lay([row])
+        browser.activeID = row.id
+        defer { browser.peeking = nil; browser.letGo() }
+        #expect(ChromiumDRMExtensionSession.frontPage(smallWindow: nil, browser: browser) === row)
+        browser.peeking = peek
+        #expect(ChromiumDRMExtensionSession.frontPage(smallWindow: nil, browser: browser) === peek)
+        #expect(ChromiumDRMExtensionSession.frontPage(smallWindow: small, browser: browser) === small)
+        #expect(ChromiumDRMExtensionSession.frontPage(smallWindow: small, browser: nil) === small)
+        let privateWindow = Browser(windowID: UUID(), purpose: .privateOnly)
+        defer { privateWindow.letGo() }
+        #expect(ChromiumDRMExtensionSession.frontPage(smallWindow: nil, browser: privateWindow) == nil)
+    }
 }

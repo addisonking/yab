@@ -249,8 +249,10 @@ public enum MailLater {
             guard let moved = calendar.date(from: parts) else { return nil }
             found = moved
         }
-        // A day with no time said: its morning.
-        let timed = words.range(of: #"\d{1,2}(:\d\d)?\s*(am|pm)|\d{1,2}:\d\d|noon|morning|afternoon|evening|tonight"#,
+        // A day with no time said: its morning. The detector reads a time
+        // in more words than a clock's ("at 3", "night", "lunch"); those
+        // keep the time it read.
+        let timed = words.range(of: #"\d{1,2}(:\d\d)?\s*(am|pm)|\d{1,2}:\d\d|\bat\s+\d{1,2}\b|o['’]?clock|noon|midday|night|morning|afternoon|evening|breakfast|lunch|dinner"#,
                                 options: .regularExpression) != nil
         let date = timed ? found : at(9, daysAhead: 0, from: found, calendar: calendar)
         return !ahead || date > now ? date : nil

@@ -26,7 +26,7 @@ import SwiftUI
 // looked, the folder and its tabs go (Agents.putAway), but never a tab you
 // haven't come to yet. A tab you drag above the folder is yours from then on.
 //
-// Under it, subagents (the `subagent` and
+// Under it, subagents as an agent browser runs them (the `subagent` and
 // `subagent_wait` tools): a child session per objective, at most eight at
 // once, each in its own tabs, told to conclude within the time its task
 // gave it (twenty minutes unless it said otherwise) and stopped soon after, never asking the user anything, its report handed to
@@ -250,7 +250,7 @@ extension Agents {
     /// opened, the one in front of you too. Done is finished with them;
     /// ⌥ is the way to keep them.
     func leftovers(_ id: String) -> [Tab] {
-        guard let browser else { return [] }
+        guard let browser = liveBrowsingWindow(of: id) else { return [] }
         return leftovers(id, among: browser.tabs)
     }
 
@@ -261,13 +261,28 @@ extension Agents {
         return tabs.filter { $0.agent != nil && self.root(of: $0.agent) == root }
     }
 
+    /// The browser holding `id`'s work tabs when acting from `browser`:
+    /// its live browsing window, any open normal window holding its tabs,
+    /// or the live normal fallback when the chat lives in a private window.
+    func tabBrowser(of id: String, from browser: Browser) -> Browser {
+        if let origin = browsingWindow(of: id) { return BrowserWindows.shared.live(origin) }
+        if let holder = BrowserWindows.shared.browsers.first(where: { $0.windowPurpose != .privateOnly && !leftovers(id, among: $0.tabs).isEmpty }) {
+            return holder
+        }
+        if browser.windowPurpose == .privateOnly, let fallback = self.browser.map({ BrowserWindows.shared.live($0) }) {
+            return fallback
+        }
+        return browser
+    }
+
     /// Done, pressed in a finished task's chat: the column goes, and the
     /// task's tabs with it unless ⌥ keeps them. Kept, a tab you were
     /// driving is handed back: there is nobody left to hand it to.
     func finish(_ id: String, in browser: Browser, keepingTabs: Bool) {
-        let tabs = leftovers(id, among: browser.tabs)
+        let host = tabBrowser(of: id, from: browser)
+        let tabs = leftovers(id, among: host.tabs)
         for tab in tabs { AgentFeed.shared.handBack(tab) }
-        if !keepingTabs { browser.close(tabs) }
+        if !keepingTabs { host.close(tabs) }
         browser.moveChat(open: false)
     }
 
@@ -1215,25 +1230,44 @@ final class Folders: ObservableObject {
         let keepable = !shut && (held.keepable || (task && held.bench && held.pin == nil && !held.shy && !held.isBlank))
             && !(task && Agents.shared.sealed(held))
 
-        // Over one of your folders, shut, as the rows are drawn now: into
-        // it, and nothing moves, so the folder stays under the hand.
+        // Over one of your folders, shut, as the rows are drawn now: its
+        // middle takes the tab in, and nothing moves, so the folder stays
+        // under the hand. Its top and bottom put it just above or below the
+        // folder's run, as Arc's line between two folders, so a tab can go
+        // between two shut ones (#737), as a carried folder can (#1981).
+        var only: (index: Int, nest: UUID?)?
         if keepable, folders.contains(where: { folder in folder.nest.map { (!$0.open || folder.members.isEmpty) && $0 !== held.nest } ?? false }) {
             let shown = current ?? Landing(index: from, slot: now, kept: held.kept, nest: held.nest?.id)
             var order = rest
             order.insert(held, at: min(max(0, shown.index), order.count))
             let heads = slots(order, out: shown.out ? held.id : nil, joined: joined, held: held.id, as: shown.guise).folders
+            let kept = rest.prefix(while: \.kept)
             for folder in folders {
                 guard let nest = folder.nest, !nest.open || folder.members.isEmpty, nest !== held.nest, let head = heads[folder.id] else { continue }
-                // Anywhere over its row: the rows around it would otherwise
-                // make way at its middle, and it would step away from under
-                // the hand before the hand was in. Once in, a little more
-                // room to stay in than to come in.
-                let reach = shown.into == nest.id ? 0.6 : 0.5
-                if want >= Double(head) - reach, want <= Double(head) + reach {
+                let off = want - Double(head)
+                // An empty one, or one with no run among the kept, has no
+                // shut run to be above or below: anywhere over its row takes
+                // the tab in, else the rows around it would make way at its
+                // middle and it would step away from under the hand before
+                // the hand was in. Once in, a little more room to stay in
+                // than to come in.
+                guard !nest.open, let start = kept.firstIndex(where: { $0.nest?.within(nest) == true }),
+                      let end = kept.lastIndex(where: { $0.nest?.within(nest) == true }) else {
+                    if abs(off) <= (shown.into == nest.id ? 0.6 : 0.5) {
+                        var into = shown
+                        into.into = nest.id
+                        return into
+                    }
+                    continue
+                }
+                guard abs(off) <= 0.5 else { continue }
+                if abs(off) <= (shown.into == nest.id ? 0.3 : 0.25) {
                     var into = shown
                     into.into = nest.id
                     return into
                 }
+                only = (off < 0 ? start : end + 1, nest.parent?.id)
+                break
             }
         }
 
@@ -1242,8 +1276,9 @@ final class Folders: ObservableObject {
         let yours = rest.firstIndex { places[$0.id].map { !Nest.isKey($0.folder) } ?? false } ?? rest.count
         let keptIn = rest.prefix(while: \.kept).count
         // Only the places the hand could be near: every folder row and every
-        // tucked-away tab can put a slot one further from its index.
-        let reach = 3 + folders.count + tucked
+        // tucked-away tab can put a slot one further from its index, and
+        // so can a pair drawn as one row.
+        let reach = 3 + folders.count + tucked + (joined ? browser?.pairs.count ?? 0 : 0)
         // A hand can travel well past the final row. Clamp both insertion
         // bounds before converting to Int or indexing the remaining tabs.
         let near = want.rounded()
@@ -1293,6 +1328,15 @@ final class Folders: ObservableObject {
         }
         if shut, held.kept {
             options.append(Landing(index: from, slot: 0, kept: true, nest: held.nest?.id))
+        }
+        // Over a shut folder's top or bottom: only the place just above or
+        // below its run, among the folders it is in. Made here, not looked
+        // for among the near ones: a pair drawn as one row puts the run's
+        // index further down than the slots the search goes by, and with
+        // ten pairs above, the place was out of reach and the tab went
+        // among the pairs.
+        if let only {
+            options = [Landing(index: only.index, slot: 0, out: task, kept: true, nest: only.nest)]
         }
 
         // Where the held one would be drawn at each place depends only on

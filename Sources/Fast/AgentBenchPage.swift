@@ -48,14 +48,15 @@ extension Bench {
 
     func handleSnapshot(_ c: AgentCall) {
         let verb = c.verb
-        let admission = c.agents.session(c.session)?.admission
+        let admission = c.admittedTab != nil ? c.admission : c.agents.session(c.session)?.admission
         let allowed = { admission?.valid ?? true }
         let request = c.request
         let browser = c.browser
         let answer = c.answer
         let agents = c.agents
         let session = c.session
-        guard let tab = find(request, in: browser) else { answer(missing(request)); return }
+        guard let tab = c.admittedTab ?? find(request, in: browser), !tab.gone else { answer(missing(request)); return }
+        let owner = tab.agent, guest = tab.guest
         // A tab of yours not looked at since yab opened, or put to
         // sleep, holds no page yet: it loads now, behind, and is read
         // once it has. An agent's own, once memory running out put it
@@ -64,8 +65,16 @@ extension Bench {
             if tab.hollow { tab.reload() }
             let limit = Date().addingTimeInterval(12)
             func ready() {
-                guard allowed() else { answer(["error": "This task's permission expired."]); return }
-                if (!tab.loading && !tab.hollow) || Date() > limit { agentCommand(verb, request.merging(["woken": true]) { $1 }, browser: browser, answer) }
+                guard allowed() else { answer(AgentBoundaryRefusal.expired.reply); return }
+                guard self.find(["id": tab.id.uuidString], in: browser) === tab, !tab.gone,
+                      tab.agent == owner, tab.guest == guest else {
+                    answer(AgentBoundaryRefusal.changed.reply)
+                    return
+                }
+                if (!tab.loading && !tab.hollow) || Date() > limit {
+                    agentCommand(verb, request.merging(["woken": true, "id": tab.id.uuidString]) { $1 },
+                                 browser: browser, admission: admission, answer)
+                }
                 else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { ready() } }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ready() }
@@ -76,13 +85,18 @@ extension Bench {
         agents.touch(session, "read · \(tab.address?.host ?? tab.title)", step: request["followup"] == nil)
         if tab.agent != nil { AgentFeed.shared.did(tab, .read) }
         let ref = request["ref"] as? String
-        guard allowed() else { answer(["error": "This task's permission expired."]); return }
+        guard allowed() else { answer(AgentBoundaryRefusal.expired.reply); return }
         AgentPage.read(tab, interactive: request["interactive"] as? Bool ?? true, ref: ref, since: request["since"] as? Bool ?? false,
                        takeMemoryNotice: {
-                           guard self.find(["id": tab.id.uuidString], in: browser) === tab else { return nil }
+                           guard allowed(), c.snapshotDocument?() ?? true,
+                                 self.find(["id": tab.id.uuidString], in: browser) === tab else { return nil }
                            return StuckWatch.notices.removeValue(forKey: tab.id)
                        }) { got in
-            guard allowed() else { answer(["error": "This task's permission expired."]); return }
+            guard allowed() else { answer(AgentBoundaryRefusal.expired.reply); return }
+            guard c.snapshotDocument?() ?? true else {
+                answer(AgentBoundaryRefusal.changed.reply)
+                return
+            }
             var out = got
             if out["error"] == nil { out["loading"] = tab.loading }
             // The first time this task is on a site yab has a skill for.
@@ -629,9 +643,9 @@ extension Bench {
                 }
             }
         }
-        // Chromium: by path, the way browser automation uploads (Puppeteer's
+        // Chromium: by path, as a Chromium browser's own automation uploads (Puppeteer's
         // uploadFile, Playwright's setInputFiles), never through the person's
-        // chooser, which Chromium opens for no hidden or inactive tab: an
+        // chooser, which Chrome opens for no hidden or inactive tab: an
         // agent's tab out of sight is both (feedback #1963).
         if let chromium = tab.page as? ChromiumPage {
             let paths = files.map(\.path)

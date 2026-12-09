@@ -293,7 +293,7 @@ struct MailInviteTests {
         let berlin = Self.google.replacingOccurrences(of: "SEQUENCE:0", with: "SEQUENCE:4")
             .replacingOccurrences(of: "SUMMARY:Design review", with: "SUMMARY:デザインと価格のレビュー\\, 第二部: オンボーディング\\, 料金プランとその他すべて")
         let invite = try #require(MailInvite.parse(berlin))
-        let me = MailPerson(name: "Lindqvist, Sam", address: "me@example.com")
+        let me = MailPerson(name: "Lindqvist, Serena", address: "me@example.com")
         let reply = invite.reply(.declined, from: me, at: Self.date("2026-10-02T10:15:00Z"))
         // Unfolded, the lines say what the request did.
         let back = try #require(MailInvite.parse(reply))
@@ -322,20 +322,20 @@ struct MailInviteTests {
         let invite = try #require(MailInvite.parse(Self.google))
         let message = MailMessage(id: "m1", thread: "t1", from: MailPerson(name: "Anna Lindqvist", address: "anna@fold.studio"),
                                   subject: "Invitation: Design review", date: Self.date("2026-10-01T08:00:00Z"), rfcID: "<invite-1@google.com>")
-        let me = MailPerson(name: "Sam", address: "me@example.com")
+        let me = MailPerson(name: "Serena", address: "me@example.com")
         let draft = try #require(invite.replyMail(.accepted, from: me, answering: message, zone: TimeZone(identifier: "Europe/Berlin")!,
                                                   now: Self.date("2026-10-01T09:00:00Z")))
         #expect(draft.to == [MailPerson(name: "Anna Lindqvist", address: "anna@fold.studio")])
         #expect(draft.subject == "Accepted: Design review")
         #expect(draft.inReplyTo == "<invite-1@google.com>")
         #expect(draft.thread.isEmpty)
-        #expect(draft.body == "Sam accepted this invitation.\n\nDesign review, Tue, Oct 6, 14:00–14:30 (CEST)")
+        #expect(draft.body == "Serena accepted this invitation.\n\nDesign review, Tue, Oct 6, 14:00–14:30 (CEST)")
         let ics = invite.reply(.accepted, from: me)
         let raw = MailCompose.raw(draft, from: me, extras: MailCompose.Extras(calendar: ics))
         let parts = try #require(Self.alternative(raw))
         #expect(parts.count == 2)
         #expect(parts[0].type == "text/plain; charset=utf-8")
-        #expect(parts[0].text.hasPrefix("Sam accepted this invitation."))
+        #expect(parts[0].text.hasPrefix("Serena accepted this invitation."))
         // iMIP: the method in Content-Type as in the object (RFC 6047 2.4).
         #expect(parts[1].type == "text/calendar; charset=utf-8; method=REPLY")
         #expect(parts[1].text == ics)
@@ -444,19 +444,19 @@ struct MailInviteTests {
     @Test func anAnswerGoesFromTheAddressInvited() throws {
         let store = MailStore(file: MailStore.memory)
         store.set("me", "me@example.com")
-        store.set("name", "Sam")
+        store.set("name", "Serena")
         let invite = try #require(MailInvite.parse(Self.google))
         // Before Gmail said what the account sends as: the default, by its own name.
         var answerer = MailInvites.answerer(invite, store: store)
-        #expect(answerer.me == MailPerson(name: "Sam", address: "me@example.com") && answerer.from == "")
+        #expect(answerer.me == MailPerson(name: "Serena", address: "me@example.com") && answerer.from == "")
         store.keep(sendAs: MailSendAs.list(MailRichTests.sendAsJSON))
         // The account's own address invited: from it, though the alias is Gmail's default.
         answerer = MailInvites.answerer(invite, store: store)
-        #expect(answerer.me == MailPerson(name: "Sam", address: "me@example.com") && answerer.from == "me@example.com")
+        #expect(answerer.me == MailPerson(name: "Serena", address: "me@example.com") && answerer.from == "me@example.com")
         // The alias invited, written as the organizer wrote it: from the alias, by its name.
-        let toAlias = try #require(MailInvite.parse(Self.google.replacingOccurrences(of: "mailto:me@example.com", with: "mailto:Sam@Fold.Studio")))
+        let toAlias = try #require(MailInvite.parse(Self.google.replacingOccurrences(of: "mailto:me@example.com", with: "mailto:Sam@Fold.test")))
         answerer = MailInvites.answerer(toAlias, store: store)
-        #expect(answerer.me == MailPerson(name: "Sam Rivera", address: "sam@fold.studio") && answerer.from == "sam@fold.studio")
+        #expect(answerer.me == MailPerson(name: "Serena Kirkwood", address: "sam@fold.test") && answerer.from == "sam@fold.test")
         let message = MailMessage(id: "m1", thread: "t1", from: MailPerson(name: "Anna Lindqvist", address: "anna@fold.studio"),
                                   subject: "Invitation: Design review", date: Self.date("2026-10-01T08:00:00Z"), rfcID: "<invite-1@google.com>")
         var draft = try #require(toAlias.replyMail(.accepted, from: answerer.me, answering: message))
@@ -465,10 +465,10 @@ struct MailInviteTests {
         store.keep(MailRSVP(draft: draft.id, uid: toAlias.uid, sequence: toAlias.sequence, answer: .accepted, message: "m1",
                             ics: toAlias.reply(.accepted, from: answerer.me)))
         let (from, extras) = MailCompose.going(draft, store: store)
-        #expect(from == MailPerson(name: "Sam Rivera", address: "sam@fold.studio"))
-        #expect(extras.signature == nil && extras.calendar.contains("ATTENDEE;PARTSTAT=ACCEPTED;CN=Sam Rivera:mailto:sam@fold.studio"))
+        #expect(from == MailPerson(name: "Serena Kirkwood", address: "sam@fold.test"))
+        #expect(extras.signature == nil && extras.calendar.contains("ATTENDEE;PARTSTAT=ACCEPTED;CN=Serena Kirkwood:mailto:sam@fold.test"))
         let raw = MailCompose.raw(draft, from: from, extras: extras)
-        #expect(raw.contains("From: \"Sam Rivera\" <sam@fold.studio>"))
+        #expect(raw.contains("From: \"Serena Kirkwood\" <sam@fold.test>"))
         let parts = try #require(Self.alternative(raw))
         #expect(parts.map(\.type) == ["text/plain; charset=utf-8", "text/calendar; charset=utf-8; method=REPLY"])
         #expect(!parts[0].text.contains("Fold Studio"))
@@ -617,7 +617,7 @@ struct MailInviteTests {
         #expect(invite.title.hasPrefix("Review\nEND:VEVENT\nBEGIN:VEVENT\nATTENDEE;PARTSTAT=ACCEPTED:mailto:x@y.example, then"))
         #expect(invite.attendees.map(\.person.address) == ["me@example.com"])
         #expect(invite.organizer?.address == "anna@fold.studio")
-        let me = MailPerson(name: "Sam\r\nX-EVIL:name", address: "me@example.com")
+        let me = MailPerson(name: "Serena\r\nX-EVIL:name", address: "me@example.com")
         let reply = invite.reply(.accepted, from: me, at: Self.date("2026-10-01T09:00:00Z"))
         // Every line ends with CRLF, a folded one goes on after a space, and
         // none holds a control character or a line separator of another kind.
@@ -637,7 +637,7 @@ struct MailInviteTests {
         // A rule with more than a rule's letters isn't copied.
         #expect(!names.contains("RRULE"))
         // You, with your name on its line; the organizer's quoted, nothing after it.
-        #expect(lines.contains("ATTENDEE;PARTSTAT=ACCEPTED;CN=\"SamX-EVIL:name\":mailto:me@example.com"))
+        #expect(lines.contains("ATTENDEE;PARTSTAT=ACCEPTED;CN=\"SerenaX-EVIL:name\":mailto:me@example.com"))
         #expect(lines.contains("ORGANIZER;CN=\"AnnaX-EVIL:cn;Lindqvist\":mailto:anna@fold.studio"))
         // Read back, it is the same event, answered by you alone.
         let back = try #require(MailInvite.parse(reply))
@@ -647,10 +647,10 @@ struct MailInviteTests {
         // The reply as a mail: the title on one line, and no header of its own.
         let message = MailMessage(id: "m1", thread: "t1", from: MailPerson(name: "Anna", address: "anna@fold.studio"), subject: "Invitation",
                                   date: Self.date("2026-10-01T08:00:00Z"), rfcID: "<evil@x.example>")
-        let draft = try #require(invite.replyMail(.accepted, from: MailPerson(name: "Sam", address: "me@example.com"), answering: message,
+        let draft = try #require(invite.replyMail(.accepted, from: MailPerson(name: "Serena", address: "me@example.com"), answering: message,
                                                   zone: Self.utc, now: Self.date("2026-10-01T09:00:00Z")))
         #expect(!draft.subject.contains("\n") && draft.subject.hasPrefix("Accepted: Review END:VEVENT BEGIN:VEVENT"))
-        let raw = MailCompose.raw(draft, from: MailPerson(name: "Sam", address: "me@example.com"),
+        let raw = MailCompose.raw(draft, from: MailPerson(name: "Serena", address: "me@example.com"),
                                   extras: MailCompose.Extras(calendar: reply))
         let head = try #require(raw.components(separatedBy: "\r\n\r\n").first).components(separatedBy: "\r\n")
         #expect(head.allSatisfy { line in

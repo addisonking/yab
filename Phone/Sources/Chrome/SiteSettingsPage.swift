@@ -4,7 +4,7 @@ import SwiftUI
 /// Mac's Site Controls): this site's zoom and desktop mode, what it was
 /// allowed (only what it asked for), the connection, clearing its data, and
 /// Yab Settings at the foot. Row glyphs are white on colored rounded
-/// squares, as iOS Settings has them.
+/// squares, as Arc's Site Settings and iOS Settings have them.
 struct SiteSettingsBody: View {
     @Environment(AppModel.self) private var app
     let tab: Tab
@@ -202,7 +202,7 @@ struct SiteSettingsBody: View {
     }
 }
 
-/// A row's glyph as iOS Settings draws it: white on
+/// A row's glyph as Arc's Site Settings and iOS Settings draw it: white on
 /// a 30-point rounded square of a system color, the same in light and dark.
 /// What the thing is set to lives in the row's toggle or word, not here.
 struct SiteGlyph: View {

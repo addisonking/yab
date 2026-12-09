@@ -3,7 +3,7 @@ import SQLite3
 
 // What an agent may know of where you have been: the `history` tool.
 //
-// Without words, the sites you use, as onboarding sees them:
+// Without words, the sites you use, the way an agent browser's onboarding sees them:
 // thirty days of visits, here and in the Chromium browsers on this Mac
 // brought in from (OtherHistory),
 // grouped by site and ranked by how regularly you go (active days, then
@@ -300,8 +300,8 @@ enum AgentHistory {
         return out
     }
 
-    /// Every visit in another browser's profiles since then, read the way
-    /// Yab reads its own: user navigation only (no subframes), http(s) only, and
+    /// Every visit in another browser's profiles since then, the way an agent browser
+    /// reads its own: user navigation only (no subframes), http(s) only, and
     /// whether the page had a password field.
     private static func chromiumVisits(_ source: Chromium.Source, since: Date) -> [(url: URL, at: Date, signIn: Bool, title: String)] {
         var out: [(URL, Date, Bool, String)] = []

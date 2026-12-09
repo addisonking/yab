@@ -5,7 +5,7 @@ import Foundation
 // the person's clicks and keys, by Touch ID's answer and by what the site
 // said, so every state can be reached and checked without a sheet on screen.
 //
-// One surface, a tray: the card or the address row opens a list in
+// One surface, as a wallet app's tray: the card or the address row opens a list in
 // the sheet's own place, a list's last row opens a form there, and the total
 // and Touch ID step aside until you are back.
 

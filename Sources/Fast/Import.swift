@@ -192,8 +192,8 @@ enum Chromium {
         Source(name: "Aside", folder: "Aside", service: "Aside Safe Storage", account: "Aside", bundle: "at.studio.AsideBrowser"),
         Source(name: "Comet", folder: "Comet", service: "Comet Safe Storage", account: "Comet", bundle: "ai.perplexity.comet"),
         Source(name: "Brave", folder: "BraveSoftware/Brave-Browser", service: "Brave Safe Storage", account: "Brave", bundle: "com.brave.Browser"),
-        // Brave's Beta and Nightly share its keychain key (Chrome's channels
-        // share Chrome's too); each keeps a folder of its own.
+        // Brave's Beta and Nightly share its keychain key, as a Chromium browser's
+        // channels share Chrome's; each keeps a folder of its own.
         Source(name: "Brave Beta", folder: "BraveSoftware/Brave-Browser-Beta", service: "Brave Safe Storage", account: "Brave", bundle: "com.brave.Browser.beta"),
         Source(name: "Brave Nightly", folder: "BraveSoftware/Brave-Browser-Nightly", service: "Brave Safe Storage", account: "Brave", bundle: "com.brave.Browser.nightly"),
         Source(name: "Edge", folder: "Microsoft Edge", service: "Microsoft Edge Safe Storage", account: "Microsoft Edge", bundle: "com.microsoft.edgemac"),

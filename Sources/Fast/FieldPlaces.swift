@@ -6,7 +6,7 @@ import SyncKit
 // What the field does beside finding places: the places of its own that Tab
 // goes into, Clipboard History and Emoji; a sum worked out as it is typed;
 // what can be done to the page ⌘L raised it over; and every row's actions,
-// ↩ for the first and ⌘K for the rest.
+// ↩ for the first and ⌘K for the rest, the way a launcher has them.
 
 /// A place of the field's own, gone into with its name and Tab, as a site
 /// is (see Scopes), and left with ⌫ in the empty field or Escape. Each but
@@ -844,7 +844,7 @@ extension Browser {
         // Eight rows at most, in one order: what can't wait, your
         // favorites, the tabs you have open, the sites you go to, the
         // app's own actions, and getting started last. Only favorites go
-        // past the eight, all listed, the box
+        // past the eight, all listed as a launcher lists its own, the box
         // scrolling to them; Recent Tabs, Frequent and Quick Actions then
         // have no room, and getting started is still the last row.
         let now = Hints.now
@@ -907,8 +907,8 @@ extension Browser {
                 nowRows.append(Suggestion(key: "Show All in Now", title: "\(timed.count - standing.count)", url: nil, kind: .place(.now)))
             }
         }
-        // Favorites, in your order, right under Now, the top row
-        // (FieldFavorites). All of them: the parts after
+        // Favorites, in your order, right under Now as a launcher keeps them
+        // under its top row (FieldFavorites). All of them: the parts after
         // share what is left of the eight, none past it, and with no
         // favorites nothing moves.
         let favored = off.contains(.favorites) ? [] : favoriteRows(now: now)
@@ -1200,7 +1200,7 @@ extension Browser {
             close()
             // In tabs of its own, worked in the chat column.
             if Agents.ready {
-                if let session = Agents.shared.task(words, context: [], on: nil) { showChat(session.id) }
+                if let session = Agents.shared.task(words, context: [], on: nil, in: self) { showChat(session.id) }
             } else { TaskLine.connect() }
             return true
         case .ask:
@@ -1230,8 +1230,8 @@ extension Browser {
             }
             return true
         case .page(let what) where what.hasPrefix("sel:"):
-            // The command runs on the selection and answers in the field;
-            // what it writes goes into the page
+            // The command runs on the selection and answers in the field,
+            // as a launcher's AI commands do; what it writes goes into the page
             // from there (Replace Selection) or is copied.
             let id = String(what.dropFirst(4))
             guard let tab = active, let snap = fieldSelection else { return true }
@@ -1837,7 +1837,7 @@ extension Browser {
             // with the words the agent is told (Browser.handed).
             guard let session = Agents.shared.task(Browser.doItWords(hint, now: Hints.now), context: [], on: nil,
                                                    said: "Do It", carrying: [Browser.handed(hint, now: Hints.now).label],
-                                                   name: hint.title) else { return }
+                                                   name: hint.title, in: self) else { return }
             if Hints.promise(hint) { Promises.shared.acted(hint.id) }
             // The row's end says it, the row chosen where it was: only its
             // word changes in the rows on screen, nothing is listed anew.
@@ -2047,7 +2047,8 @@ extension Browser {
     }
 
     /// A right-click on a row of the list (FieldRowMenu): that row chosen,
-    /// and ⌘K's panel up over it, not a menu of its own; a row with only Return's action lists that one. A turn later
+    /// and ⌘K's panel up over it, as a launcher's right-click opens its Action
+    /// Panel; a row with only Return's action lists that one. A turn later
     /// than the click, which first puts away a panel already up (ClickAway).
     func showActions(forRow index: Int) {
         DispatchQueue.main.async { [self] in
@@ -2100,7 +2101,7 @@ extension Browser {
         query.place == nil && emojiWords == nil && !query.answering && !privateBrowsing
     }
 
-    /// What the About menu holds: a word to us, what
+    /// What the About menu holds, as a launcher's does: a word to us, what
     /// is new, the keys; a newer version, while there is one to look for
     /// or to restart into; then Yab itself and its settings.
     var aboutActions: [FieldAction] {

@@ -251,7 +251,6 @@ final class WelcomeFootActions {
 /// button, for Welcome's place, and all of them, for the pointer.
 final class WelcomeFootMeasure {
     var primary: CGRect = .zero { didSet { if primary != oldValue { changed?() } } }
-    var cluster: CGRect = .zero
     var changed: (() -> Void)?
 }
 
@@ -314,7 +313,9 @@ final class WelcomeChromeView: NSView {
         }
         for host in [back, toast] as [NSView] { host.alphaValue = 0 }
         back.sizingOptions = []
-        right.sizingOptions = []
+        // Its frame stays fixed, but hit testing needs the current ideal
+        // content width, including before the geometry observer arrives.
+        right.sizingOptions = [.intrinsicContentSize]
         toast.sizingOptions = []
         back.safeAreaRegions = []
         right.safeAreaRegions = []
@@ -343,7 +344,19 @@ final class WelcomeChromeView: NSView {
     override var isFlipped: Bool { true }
 
     /// The button and the words before it, in `view`'s points, for the bench.
-    func cluster(in view: NSView) -> CGRect { view.convert(measure.cluster, from: right) }
+    func cluster(in view: NSView) -> CGRect { view.convert(footerCluster, from: right) }
+
+    /// Hit testing must work in the same turn as layout. A geometry
+    /// observer can still hold the previous label's frame (or zero on the
+    /// first frame), even though the hosted buttons are already visible.
+    /// Ask the host for its current intrinsic content width instead.
+    /// fittingSize minimizes Auto Layout constraints, which can be empty
+    /// in this manually framed island. The footer is right-aligned in it.
+    private var footerCluster: CGRect {
+        let width = min(right.bounds.width, max(0, right.intrinsicContentSize.width))
+        return CGRect(x: right.bounds.maxX - width, y: right.bounds.minY,
+                      width: width, height: right.bounds.height)
+    }
 
     /// The current dash's fill, for the bench.
     var dashState: [String: Any] { dashes.state }
@@ -356,7 +369,7 @@ final class WelcomeChromeView: NSView {
         guard let hit = super.hitTest(point), hit !== self else { return nil }
         if hit === rightBox || hit.isDescendant(of: rightBox) {
             guard buttonIn, rightBox.alphaValue > 0, CACurrentMediaTime() >= liveAt else { return nil }
-            return measure.cluster.contains(right.convert(point, from: superview)) ? hit : nil
+            return footerCluster.contains(right.convert(point, from: superview)) ? hit : nil
         }
         if hit === skip || hit.isDescendant(of: skip) { return skip.isHidden ? nil : hit }
         if hit.isDescendant(of: back) { return back.alphaValue > 0 ? hit : nil }
@@ -486,7 +499,7 @@ final class WelcomeChromeView: NSView {
     /// The button's middle in its box's points: its box is right-aligned,
     /// so the button is as far from the box's end as half its width.
     private var buttonMiddle: CGPoint {
-        let width = measure.primary.width > 0 ? measure.primary.width : right.fittingSize.width
+        let width = measure.primary.width > 0 ? measure.primary.width : right.intrinsicContentSize.width
         return CGPoint(x: Self.room - width / 2, y: Self.side / 2)
     }
 
@@ -589,7 +602,6 @@ private struct WelcomeFootRight: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { measure.primary = $0 }
             }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { measure.cluster = $0 }
         .animation(words.quiet == nil ? Motion.depart : Motion.arrive, value: words.quiet == nil)
         .animation(words.failure == nil ? Motion.depart : Motion.arrive, value: words.failure)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

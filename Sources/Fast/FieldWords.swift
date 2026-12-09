@@ -9,7 +9,8 @@ import QuartzCore
 /// over to make room for "Search " coming up in front of them, and go from
 /// ink to the placeholder's gray on the way. ⌫ plays it back.
 ///
-/// A text morph, as for a title or a button's label: the line reads as edited, not replaced. Only for Tab into a site
+/// A wallet app's text morph, as its wallet does it to a title or a button's
+/// label: the line reads as edited, not replaced. Only for Tab into a site
 /// and out of it, where the site's name is carried into "Search YouTube".
 /// Typing, the words are simply gone, in the frame the key lands, as a
 /// placeholder would be.

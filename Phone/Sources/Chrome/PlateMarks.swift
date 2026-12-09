@@ -9,7 +9,7 @@ struct LinkMark: View {
     let color: Color
     @Environment(\.accessibilityReduceMotion) private var still
 
-    /// How long the tick stays, the same as on the Mac.
+    /// How long the tick stays, the Mac's and Arc's.
     static let held: Duration = .milliseconds(1100)
 
     var body: some View {
@@ -42,7 +42,7 @@ struct LinkMark: View {
     }
 }
 
-/// Reload and Stop as the Mac swaps them (Unwind): the
+/// Reload and Stop as the Mac swaps them (Unwind, Arc's measured): the
 /// glyph going shrinks to 0.8 as it fades while the one coming grows from
 /// 0.8, a tenth of a second, so it reads as one icon turning into the
 /// other. Stop shows only if the page is still loading half a second after

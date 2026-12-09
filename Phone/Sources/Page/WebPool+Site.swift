@@ -43,7 +43,7 @@ extension WebPool {
     func dismissFind(_ id: Tab.ID) { liveView(id)?.findInteraction?.dismissFindNavigator() }
 
     /// How many times the page's visible text holds `text`, case and accents
-    /// aside, the count "On This Page" shows. Read in Reader's isolated world:
+    /// aside, as the system browser counts "On This Page". Read in Reader's isolated world:
     /// the page's own scripts never see the words.
     func matches(of text: String, in id: Tab.ID) async -> Int {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)

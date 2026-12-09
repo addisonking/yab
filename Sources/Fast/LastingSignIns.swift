@@ -1,7 +1,8 @@
 import Foundation
 import WebKit
 
-// A sign-in lasts as long as the site says it does. WebKit's tracking prevention (ITP), on by default in every app made
+// A sign-in lasts as long as the site says it does, as in a Chromium browser, Arc and
+// Dia. WebKit's tracking prevention (ITP), on by default in every app made
 // with it, cut sign-ins short three ways: a cookie a page's own script
 // writes lived at most 7 days; so did one a site sets from a server of its
 // that answers under another site's name (accounts.youtube.com is

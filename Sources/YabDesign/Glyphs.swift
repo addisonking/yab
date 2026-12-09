@@ -3,7 +3,7 @@ import SwiftUI
 // The app's own icons, in place of SF Symbols.
 //
 // They come from Central Icon System (centralicons.com): line, 2 px stroke,
-// medium corners, with the solid set standing in wherever a symbol was
+// medium corners, the same set and weight as the earlier app's settings, with the solid set standing in wherever a symbol was
 // ".fill". Each is kept under the name of the symbol it replaces, so a call
 // site still says "gearshape" and gets the gear from here. Every icon the
 // app draws is in the table; the system's symbols stand in only for a name
@@ -164,7 +164,7 @@ public enum Glyphs {
         // minus-large
         "minus": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12H20" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>"##,
         // lab
-        // incognito, the hat and glasses
+        // incognito, the hat and glasses the earlier app's Privacy wears
         "incognito": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M19 11H21M19 11L18.2453 5.71716C18.1046 4.73186 17.2607 4 16.2654 4H7.73459C6.73929 4 5.89545 4.73186 5.75469 5.71716L5 11M19 11H5M3 11H5M9.99144 16.7717C9.87481 15.2215 8.58005 14 7 14C5.34315 14 4 15.3431 4 17C4 18.6569 5.34315 20 7 20C8.65685 20 10 18.6569 10 17C10 16.9232 9.99711 16.8471 9.99144 16.7717ZM9.99144 16.7717C11.1308 15.7429 12.8691 15.7428 14.0086 16.7713M14.0086 16.7713C14.0029 16.8468 14 16.9231 14 17C14 18.6569 15.3431 20 17 20C18.6569 20 20 18.6569 20 17C20 15.3431 18.6569 14 17 14C15.4201 14 14.1254 15.2213 14.0086 16.7713Z" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"##,
         // eye-slash
         // eye-open. A peek at a link (Teach).
@@ -388,7 +388,7 @@ public enum Glyphs {
         // An agent's own tab: a four-pointed spark, drawn to this set.
         "spark": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3C12.6 7.8 16.2 11.4 21 12C16.2 12.6 12.6 16.2 12 21C11.4 16.2 7.8 12.6 3 12C7.8 11.4 11.4 7.8 12 3Z" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"##,
         // An agent waiting on you: a raised hand.
-        // message-2-plus (Tabler), the feedback mark
+        // message-2-plus (Tabler), the feedback mark 2labs.dev wears in its header
         "feedback": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9h8"/><path d="M8 13h6"/><path d="M12.5 20.5l-.5 .5l-3 -3h-3a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v5.5"/><path d="M16 19h6"/><path d="M19 16v6"/></svg>"##,
         "hand": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M8 13V6.5C8 5.67 8.67 5 9.5 5C10.33 5 11 5.67 11 6.5V11M11 11V4.5C11 3.67 11.67 3 12.5 3C13.33 3 14 3.67 14 4.5V11M14 11V5.5C14 4.67 14.67 4 15.5 4C16.33 4 17 4.67 17 5.5V12M17 12V8.5C17 7.67 17.67 7 18.5 7C19.33 7 20 7.67 20 8.5V14C20 17.87 16.87 21 13 21H12.2C10.31 21 8.54 20.11 7.4 18.6L4.2 14.35C3.66 13.63 3.8 12.61 4.52 12.07C5.2 11.56 6.15 11.65 6.72 12.27L8 13.7" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"##,
         "bubble": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 13.3544 3.29919 14.639 3.83508 15.7911C3.93688 16.01 3.96848 16.2564 3.91125 16.4909L3.1326 19.682C2.95662 20.4032 3.60019 21.058 4.32437 20.8945L7.65314 20.1428C7.8775 20.0921 8.11161 20.1223 8.32149 20.2164C9.44452 20.7199 10.6895 21 12 21Z" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"##,
@@ -538,7 +538,7 @@ public enum Glyphs {
         "brand.charm": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><g stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.2 5.4c-4.4.4-7.8 3.2-7.8 7 0 3.6 3.3 6.2 7.6 6.3l1.4-2.2-1.6-1.8 1.8-2-1.5-2.1 1.6-2.1z"/><path d="M13.6 5.5c4.2.6 7 3.4 7 6.9 0 3.5-3.2 6.1-7.4 6.3"/><path d="M8.2 10.6v2.8"/><path d="M15 11.4c.8-.7 1.8-1 2.7-.8"/></g></svg>"##,
         "menu.bars": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 7H21M3 17H14" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>"##,
         // filter-2. The list for one site only, or all.
-        // Central's filter-1, Network's filter toggle as the design drew it (a funnel).
+        // Central's filter-1, Network's filter toggle as the design drew it (a funnel, as a Chromium browser's).
         "funnel": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M18 4H6C4.89543 4 4 4.89543 4 6V7.17157C4 7.70201 4.21071 8.21071 4.58579 8.58579L9.41421 13.4142C9.78929 13.7893 10 14.298 10 14.8284V20.057C10 20.7552 10.6974 21.2385 11.3511 20.9933L13.3511 20.2433C13.7414 20.097 14 19.7238 14 19.307V14.8284C14 14.298 14.2107 13.7893 14.5858 13.4142L19.4142 8.58579C19.7893 8.21071 20 7.70201 20 7.17157V6C20 4.89543 19.1046 4 18 4Z" stroke="#000" stroke-width="2" stroke-linejoin="round"></path></svg>"##,
         // Central's arrow-out-of-box and arrow-inbox, one pair drawn alike: Network's Import HAR and Export HAR, Chrome's upload and download into a tray.
         "arrow.up.from.line": ##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M20 14.75V18C20 19.1046 19.1046 20 18 20H6C4.89543 20 4 19.1046 4 18V14.75M12 4V15.25M12 4L16.5 8.5M12 4L7.5 8.5" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>"##,

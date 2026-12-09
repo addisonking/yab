@@ -168,7 +168,7 @@ struct Say: Equatable {
 /// says: ⌘⇧C's "Link copied", the passwords page's copies, "Bookmarked",
 /// "Paused", the tidy-up with its Undo. ⌘Q asks in a card (Links).
 ///
-/// It says one thing, so it
+/// The wallet-app way (papers/family-values-motion). It says one thing, so it
 /// comes whole and already composed (P3), out from under the page's top
 /// edge, the address it is about is just above, and goes back the way it
 /// came, quicker. Nothing opens, draws or bounces on the way: a copy is

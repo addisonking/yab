@@ -81,10 +81,10 @@ extension Browser {
         if devOpen { pickDevPane(.elements) } else { openDevTools(.elements) }
     }
 
-    /// ⌥⌘J: the card on Console, or away: pressed
+    /// ⌥⌘J: the card on Console, or away, as a Chromium browser's and Safari's: pressed
     /// again with the card out in the window, on whatever pane, it goes
     /// (feedback #1467). In a window of its own it comes forward on
-    /// Console instead, as Chromium's undocked tools do.
+    /// Console instead, as a Chromium browser's undocked tools do.
     func showConsole() {
         if devOpen || devComing, !devDetached { closeDevTools(); return }
         if devOpen { pickDevPane(.console) } else { openDevTools(.console) }

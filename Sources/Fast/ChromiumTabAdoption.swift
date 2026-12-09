@@ -70,7 +70,7 @@ import YabCoreClient
             // windows.create({type: "popup"}) a window of the extension's
             // own (Bitwarden's pop-out, Duo inside it). The sign-in goes to
             // a Small Window, the extension's page to a plain window of its
-            // own as Chromium's (ChromiumExtensionWindow), each preserving the
+            // own as a Chromium browser's (ChromiumExtensionWindow), each preserving the
             // exact page and its caller instead of hiding/destroying the
             // action popup.
             tab.popup = true; tab.opener = anchor.id; tab.from = anchor.id

@@ -113,7 +113,7 @@ static bool NavigationRequest(Tab& tab, NSString* method, NSDictionary* p, NSStr
 #endif
   id paths = p[@"paths"];
   if (paths && ![paths isKindOfClass:NSArray.class]) { Reply(request, nil, @"paths must be an array"); return true; }
-  // Any number a person picks for a multiple chooser, as Chromium's
+  // Any number a person picks for a multiple chooser, as a Chromium browser's
   // FileChooser: 1500 photos to an upload failed past a fixed 1024.
   if (!found->second.multiple && [paths count] > 1) { Reply(request, nil, @"Too many selected paths"); return true; }
   std::vector<CefString> selected;

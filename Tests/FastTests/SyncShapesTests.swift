@@ -173,6 +173,45 @@ struct SyncShapesTests {
         #expect((back["shortcuts"] as? [String: String]) == ["newTab": "cmd+t"])
     }
 
+    @Test func routePriorityTravelsWithRulesButNotAnOldLocalOrder() throws {
+        let rules = Data([1, 2, 3])
+        let out = SyncShapes.settings([LinkRoutes.key: rules, LinkRoutes.manualKey: true,
+                                       "links.routes.display-order": ["old.example"]])
+        let back = out.compactMapValues { $0["value"].flatMap(SyncShapes.plist) }
+        #expect(back[LinkRoutes.key] as? Data == rules)
+        #expect(back[LinkRoutes.manualKey] as? Bool == true)
+        #expect(back["links.routes.display-order"] == nil)
+    }
+
+    @Test func olderMacRemovingUnknownPriorityKeyIsNotAnExplicitOff() throws {
+        try #require(Store.testing)
+        let key = LinkRoutes.manualKey, routes = LinkRoutes.shared
+        let previous = Store.settings.object(forKey: key)
+        defer {
+            Store.settings.set(previous, forKey: key)
+            routes.adoptSyncedSettings([key])
+        }
+        let current = try Journal(path: nil, device: "current"), older = try Journal(path: nil, device: "older")
+        let recordKey = Record.Key(collection: SyncShapes.setting, id: key)
+        routes.manualPriority = true
+        try SyncShapes.reconcileSettings(current, [key: true], addons: true)
+        _ = try older.receive(current.pending().map { ($0.record, 1) })
+        try SyncShapes.reconcileSettings(older, [:], addons: true)
+        let removed = try #require(older.record(recordKey))
+        try #require(!removed.alive())
+        _ = try current.receive([(removed, 2)])
+        SyncCenter.shared.adopt([try #require(current.record(recordKey))], from: current)
+        #expect(routes.manualPriority, "An older Mac cleaning up an unknown setting is not a user choice")
+        #expect(Store.settings.bool(forKey: key))
+
+        try SyncShapes.reconcileSettings(older, [key: false], addons: true)
+        let explicitOff = try #require(older.record(recordKey))
+        try #require(explicitOff.alive() && explicitOff["value"] == .bool(false))
+        _ = try current.receive([(explicitOff, 3)])
+        SyncCenter.shared.adopt([try #require(current.record(recordKey))], from: current)
+        #expect(!routes.manualPriority, "An explicit off from a compatible Mac must still apply")
+    }
+
     /// A key changed on one Mac and another on a second both stay.
     @Test func shortcutsFromTwoMacsAddUp() throws {
         let ja = try Journal(path: nil, device: "a"), jb = try Journal(path: nil, device: "b")
@@ -210,13 +249,13 @@ struct SyncShapesTests {
         for folder in [a, b] { try FileManager.default.createDirectory(at: folder.appendingPathComponent("episodic"), withIntermediateDirectories: true) }
         try "# 2026-10-05\n\n## 09:00 Morning on A\nRead mail.\n".write(to: a.appendingPathComponent("episodic/2026-10-05.md"), atomically: true, encoding: .utf8)
         try "# 2026-10-05\n\n## 11:30 Noon on B\nBooked a table.\n".write(to: b.appendingPathComponent("episodic/2026-10-05.md"), atomically: true, encoding: .utf8)
-        try "Sam likes short answers.".write(to: a.appendingPathComponent("USER.md"), atomically: true, encoding: .utf8)
+        try "Serena likes short answers.".write(to: a.appendingPathComponent("USER.md"), atomically: true, encoding: .utf8)
         let ja = try Journal(path: nil, device: "a"), jb = try Journal(path: nil, device: "b")
         try ja.reconcile(SyncShapes.memory, SyncShapes.memory(in: a))
         try jb.reconcile(SyncShapes.memory, SyncShapes.memory(in: b))
         _ = try jb.receive(ja.pending().map { ($0.record, 1) })
         let files = SyncShapes.memoryFiles(from: jb.all(SyncShapes.memory))
-        #expect(files["USER.md"] == "Sam likes short answers.")
+        #expect(files["USER.md"] == "Serena likes short answers.")
         let day = try #require(files["episodic/2026-10-05.md"])
         #expect(day.hasPrefix("# 2026-10-05"))
         #expect(day.range(of: "## 09:00 Morning on A")!.lowerBound < day.range(of: "## 11:30 Noon on B")!.lowerBound)
@@ -293,7 +332,7 @@ struct SyncShapesTests {
 
     @Test func formAnswersGoOneByOneAndMeetAnother() throws {
         let a = FormAnswers.Said(question: "what are you working on", answer: "Yab", site: "lu.ma", at: Date(timeIntervalSince1970: 100))
-        let b = FormAnswers.Said(question: "company", answer: "Acme", site: "lu.ma", at: Date(timeIntervalSince1970: 200), fresh: true)
+        let b = FormAnswers.Said(question: "company", answer: "2labs", site: "lu.ma", at: Date(timeIntervalSince1970: 200), fresh: true)
         let out = SyncShapes.answers([a, b])
         #expect(out.count == 2 && out[b.id]?["fresh"] == .bool(true) && out[a.id]?["fresh"] == .null)
         let j = try Journal(path: nil, device: "a")

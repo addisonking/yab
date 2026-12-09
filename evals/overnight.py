@@ -19,6 +19,9 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+FARM_RUNTIME = Path.home() / '.local/state/yab-farm/runtime'
+if not (FARM_RUNTIME / 'farm.py').is_file():  # else a checkout of the separate farm repository
+    FARM_RUNTIME = Path(os.environ.get('FARM_HOME') or Path.home() / 'Documents/GitHub/farm') / 'runtime'
 PROFILES = tuple(json.loads((ROOT / 'evals/usage/scenarios/catalog.json').read_text())['profiles'])
 
 
@@ -88,7 +91,7 @@ def main():
     if (sys.platform != 'darwin' or os.environ.get('YAB_FARM_WORKER') != '1'
             or os.environ.get('WHERE') not in ('adhd', 'renderer-2', 'main')):
         parser.error('run through ./farm exec --display --host adhd or renderer-2')
-    sys.path.insert(0, str(ROOT / 'scripts/remote'))
+    sys.path.insert(0, str(FARM_RUNTIME))
     app = Path(os.environ['APP'])
     out = app.parent / 'overnight'
     out.mkdir(exist_ok=False)

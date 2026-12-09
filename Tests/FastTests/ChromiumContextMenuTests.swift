@@ -100,13 +100,34 @@ struct ChromiumContextMenuTests {
     @Test func aWebPageOffersCaptureAndHideAsWebKitsDoes() throws {
         let plain = ChromiumMenuRow.rows(for: try context(["devToolsFrontend": .bool(false)]), searchName: "Kagi", canGoBack: false,
                                          canGoForward: false, askable: true, website: true)
-        #expect(ids(plain).suffix(3) == ["YabCapturePage", "YabHideElement", "WKMenuItemIdentifierInspectElement"])
+        #expect(ids(plain).suffix(4) == ["YabCapturePage", "YabHideElement", "YabViewPageSource", "WKMenuItemIdentifierInspectElement"])
         let link = ChromiumMenuRow.rows(for: try context(["devToolsFrontend": .bool(false), "link": .string("https://example.org/")]),
                                         searchName: "Kagi", canGoBack: false, canGoForward: false, askable: true, website: true)
         #expect(!ids(link).contains("YabCapturePage") && ids(link).contains("YabHideElement"))
         let frontend = ChromiumMenuRow.rows(for: try context([:]), searchName: "Kagi", canGoBack: false, canGoForward: false,
                                             askable: true, website: true)
         #expect(!ids(frontend).contains("YabHideElement"))
+    }
+
+    @Test func viewPageSourceIsThePlainWebPagesRowBeforeInspect() throws {
+        let page = { (fields: [String: JSONValue], website: Bool) in
+            ChromiumMenuRow.rows(for: try self.context(fields.merging(["devToolsFrontend": .bool(false)]) { $1 }),
+                                 searchName: "Kagi", canGoBack: false, canGoForward: false, askable: true, website: website)
+        }
+        let plain = try page([:], true)
+        let row = try #require(plain.first { $0?.id == "YabViewPageSource" } ?? nil)
+        #expect(row.title == "View Page Source")
+        #expect(row.action == .viewSource)
+        #expect(ids(plain).suffix(2) == ["YabViewPageSource", "WKMenuItemIdentifierInspectElement"])
+        // Chrome's link, selection and field menus have no such row, nor a
+        // page that isn't a site's, nor DevTools' own frontend.
+        #expect(!ids(try page(["link": .string("https://example.org/")], true)).contains("YabViewPageSource"))
+        #expect(!ids(try page(["selection": .string("some words here")], true)).contains("YabViewPageSource"))
+        #expect(!ids(try page(["editable": .bool(true)], true)).contains("YabViewPageSource"))
+        #expect(!ids(try page([:], false)).contains("YabViewPageSource"))
+        let frontend = ChromiumMenuRow.rows(for: try context([:]), searchName: "Kagi", canGoBack: false, canGoForward: false,
+                                            askable: true, website: true)
+        #expect(!ids(frontend).contains("YabViewPageSource"))
     }
 
     @Test func aVideoSavesThroughYabsOwnRoute() throws {

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Each bot's own mascot: the picture on white fills a
+/// Each bot's own mascot, as an agent browser shows it: the picture on white fills a
 /// round badge, which stays legible in either appearance.
 struct AssistantBotIcon: View {
     let client: String

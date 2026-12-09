@@ -118,7 +118,7 @@ struct OmniboxInputMethodTests {
             let shown = editor.string as NSString
             #expect(shown == "www.example.com/page?q=1#top")
             #expect(copied(NSRange(location: 0, length: shown.length)) == "https://www.example.com/page?q=1#top")
-            // A start of it, copied as Chromium copies one: the scheme put back.
+            // A start of it, as a Chromium browser copies one: the scheme put back.
             #expect(copied(NSRange(location: 0, length: 15)) == "https://www.example.com")
             // Words from its middle are AppKit's to copy, as they are.
             #expect(AddressEditor.copied(editor.string, NSRange(location: 4, length: 7), here: browser.untouched) == nil)

@@ -83,7 +83,7 @@ struct ChromiumPasskeyTests {
     // Blink tells pages this browser takes largeBlob and appid
     // (getClientCapabilities), and Chrome on the Mac serves them, a blob
     // through iCloud Keychain's passkeys, a U2F AppID through a security key.
-    // Both reach the sheet and come back as Chromium writes them, instead of
+    // Both reach the sheet and come back as a Chromium browser writes them, instead of
     // being dropped on the way (R2037).
     @Test func largeBlobAndAppIDGoToTheSheetAndBack() throws {
         let create: [String: Any] = [
@@ -248,7 +248,7 @@ struct ChromiumPasskeyTests {
     }
 
     // Passkey autofill (CEF 0127): a pick from the rows under the box asks
-    // the Mac's sheet for that one passkey alone, as Chromium dispatches a
+    // the Mac's sheet for that one passkey alone, as a Chromium browser dispatches a
     // picked iCloud Keychain passkey, the request's extensions kept.
     @Test func aPickedPasskeyIsAskedForAloneFromTheMac() throws {
         let options: [String: Any] = [
@@ -284,7 +284,7 @@ struct ChromiumPasskeyTests {
     }
 
     // The site's passkeys are rows of the same list as its logins: first,
-    // as Chromium lists them, "Passkey · Apple Passwords" under the name.
+    // as a Chromium browser lists them, "Passkey · Apple Passwords" under the name.
     @Test func passkeysAreRowsOfTheLoginList() {
         let key = ConditionalPasskey(request: "7", id: "AQI", user: "ann@example.com", provider: "Apple Passwords")
         let other = ConditionalPasskey(request: "7", id: "AwQ", user: "", provider: "1Password")
@@ -337,7 +337,7 @@ struct ChromiumPasskeyTests {
         #expect(footer.footer && footer.pickable)
         #expect(both.filter(\.footer).map(\.id) == ["pkother/7", "all"])
 
-        // No passkey and no login: the footer alone, as Chromium's list shows
+        // No passkey and no login: the footer alone, as a Chromium browser's list shows
         // it; "No logins for this site" says nothing more.
         let none = SuggestRows.build(.init(managers: [.init(provider: "bitwarden")], host: "example.com", otherPasskey: "7"))
         #expect(none.map(\.id) == ["pkother/7"])

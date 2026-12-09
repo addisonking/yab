@@ -481,7 +481,10 @@ struct TabEngineTests {
     @Test func spaceMovesCompareTheRemoteProfileRatherThanAShadowWebKitStore() {
         let browser = Browser(windowID: UUID())
         let factory = PageEngineFactory(kinds: [.chromium]) { tab, _ in ChromiumPage(tab: tab) }
-        let tab = Tab(engine: .chromium, factory: factory)
+        // A detached browser need not show the global Spaces.current. The
+        // page starts in this browser's sign-ins before testing relocation.
+        let tab = Tab(configuration: Web.configuration(store: Spaces.store(for: browser.spaceID)),
+                      engine: .chromium, factory: factory)
         let privateTab = Tab(shy: true, engine: .chromium, factory: factory)
         tab.delegate = browser
         privateTab.delegate = browser

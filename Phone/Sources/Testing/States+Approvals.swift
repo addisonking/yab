@@ -73,7 +73,7 @@ extension StateCatalog {
             tray.go(.cards)
             await ApprovalFixtures.wait(0.4)
             tray.go(.newCard)
-            tray.cardForm = .init(number: "4242 4242 4242 4242", expires: "08 / 29", csc: "123", name: "Sam Rivera")
+            tray.cardForm = .init(number: "4242 4242 4242 4242", expires: "08 / 29", csc: "123", name: "Serena Kirkwood")
         },
         NamedState("approval.pay.newPlace", "Add Address", "The address form filled, Save Address ready.") { app in
             await ApprovalFixtures.ask(app, .pay)
@@ -82,7 +82,7 @@ extension StateCatalog {
             tray.go(.places)
             await ApprovalFixtures.wait(0.4)
             tray.go(.newPlace)
-            tray.placeForm = .init(name: "Sam Rivera", street: "1 Main St", apt: "Apt 4", city: "Brooklyn", postal: "11201")
+            tray.placeForm = .init(name: "Serena Kirkwood", street: "1 Main St", apt: "Apt 4", city: "Brooklyn", postal: "11201")
         },
         NamedState("approval.pay.picked", "Another card", "Amex picked: back on the first body, its row lit.") { app in
             await ApprovalFixtures.ask(app, .pay)
@@ -274,29 +274,29 @@ enum ApprovalFixtures {
             return (r, D(id: id, verb: "Pay $42.10", pay: .init(
                 site: "amazon.com", item: "AirPods Pro ear tips \u{00B7} 2 items", amount: "$42.10", delivery: "Arrives Thursday, Oct 23 \u{00B7} free",
                 cards: [.init(id: "c1", brand: "Visa", last4: "6411", name: "Chase Sapphire"),
-                        .init(id: "c2", brand: "American Express", last4: "1005", name: "Sam Rivera"),
+                        .init(id: "c2", brand: "American Express", last4: "1005", name: "Serena Kirkwood"),
                         .init(id: "c3", brand: "Mastercard", last4: "5100", name: "Revolut")],
                 places: [.init(id: "p1", line: "14 Grand St, New York", who: "Home"),
                          .init(id: "p2", line: "548 Market St, San Francisco", who: "Office")],
                 card: "c1", place: "p1", takesCard: true, takesPlace: true)))
         case .mails:
             guard let r = request("mail.send:3", "Send these 3 mails?", ["mail.google.com", "3 mails"]) else { return nil }
-            let me = D.Person(name: "Sam Rivera", address: "sam@mail.example")
+            let me = D.Person(name: "Serena Kirkwood", address: "samcloud@example.test")
             return (r, D(id: id, verb: "Send All 3", mails: [
                 .init(id: "m1", from: me, to: [.init(name: "Anna Petrova", address: "anna@studio.co")], subject: "Re: Contract",
-                      body: "Hi Anna,\n\nThe signed copy is attached. I initialed each page and signed the last one, as you asked.\n\nTwo small things for next time: the payment schedule in section 4 says net 30, but the invoice template still says net 15. And could the studio send the final files as a single zip?\n\nThanks for the quick turnaround, this was easy.\n\nSam",
+                      body: "Hi Anna,\n\nThe signed copy is attached. I initialed each page and signed the last one, as you asked.\n\nTwo small things for next time: the payment schedule in section 4 says net 30, but the invoice template still says net 15. And could the studio send the final files as a single zip?\n\nThanks for the quick turnaround, this was easy.\n\nSerena",
                       files: [.init(id: "f1", name: "contract-signed.pdf", bytes: 412_000, kind: "pdf", pages: 3, previews: 1)]),
                 .init(id: "m2", from: me, to: [.init(name: "Tom Lee", address: "tom@acme.com")], bcc: [.init(name: "Priya Shah", address: "priya@acme.com")], subject: "Re: Friday",
-                      body: "Hi Tom,\n\nFriday at 3pm works. I booked the small room on the 4th floor, the one with the screen.\n\nI'll bring the October numbers and the two designs we talked about. If Priya can join, even better.\n\nSee you then,\nSam"),
-                .init(id: "m3", from: me, to: [.init(name: "HR \u{00B7} Northwind", address: "hr@northwind.example")], subject: "Onboarding form",
-                      body: "Hi,\n\nThe completed onboarding form is attached, with the bank details on page 2.\n\nMy start date stays November 3. Let me know if anything is missing.\n\nBest,\nSam Rivera",
+                      body: "Hi Tom,\n\nFriday at 3pm works. I booked the small room on the 4th floor, the one with the screen.\n\nI'll bring the October numbers and the two designs we talked about. If Priya can join, even better.\n\nSee you then,\nSerena"),
+                .init(id: "m3", from: me, to: [.init(name: "HR \u{00B7} 2labs", address: "hr@2labs.dev")], subject: "Onboarding form",
+                      body: "Hi,\n\nThe completed onboarding form is attached, with the bank details on page 2.\n\nMy start date stays November 3. Let me know if anything is missing.\n\nBest,\nSerena Kirkwood",
                       files: [.init(id: "f2", name: "onboarding-form.pdf", bytes: 188_000, kind: "pdf", pages: 2, previews: 1)]),
             ]))
         case .mail:
             guard let r = request("mail.send:1", "Send this mail to Marc Chen?", ["mail.google.com", "To marc@northfund.vc, Subject: Yab · October update"]) else { return nil }
-            let body = "Hi Marc,\n\nHere is October in one page, with the details in the attached PDF.\n\nUsers: 4,812 weekly active, up 31% from September. Most of the growth came from people switching from Arc.\n\nRetention: week-4 retention is 46%, up from 39%. The agent chat is the feature people come back for.\n\nRevenue: 212 paying members, $4,240 MRR. We started charging on October 2.\n\nShipping: Mail is out of beta, sync between Macs is live, and the iPhone app is in TestFlight with 300 testers.\n\nNext month: open the iPhone app to everyone, launch on Product Hunt on November 17, and hire a second iOS engineer.\n\nThe one ask: if you know senior iOS engineers who care about motion, I would love an intro.\n\nThanks,\nSam"
+            let body = "Hi Marc,\n\nHere is October in one page, with the details in the attached PDF.\n\nUsers: 4,812 weekly active, up 31% from September. Most of the growth came from people switching from Arc.\n\nRetention: week-4 retention is 46%, up from 39%. The agent chat is the feature people come back for.\n\nRevenue: 212 paying members, $4,240 MRR. We started charging on October 2.\n\nShipping: Mail is out of beta, sync between Macs is live, and the iPhone app is in TestFlight with 300 testers.\n\nNext month: open the iPhone app to everyone, launch on Product Hunt on November 17, and hire a second iOS engineer.\n\nThe one ask: if you know senior iOS engineers who care about motion, I would love an intro.\n\nThanks,\nSerena"
             return (r, D(id: id, verb: "Send", mails: [
-                .init(id: "m1", from: .init(name: "Sam Rivera", address: "sam@mail.example"),
+                .init(id: "m1", from: .init(name: "Serena Kirkwood", address: "samcloud@example.test"),
                       to: [.init(name: "Marc Chen", address: "marc@northfund.vc")], subject: "Yab \u{00B7} October update", body: body,
                       files: [.init(id: "f1", name: "yab-october.pdf", bytes: 1_100_000, kind: "pdf", pages: 6, previews: 1)]),
             ]))
@@ -310,7 +310,7 @@ enum ApprovalFixtures {
             let now = Date().timeIntervalSince1970
             return (r, D(id: id, verb: "Archive 14", mails: senders.enumerated().map { i, s in
                 .init(id: "a\(i)", from: .init(name: s.0, address: "news@\(s.0.lowercased().filter(\.isLetter)).com"),
-                      to: [.init(name: "Sam Rivera")], subject: s.1,
+                      to: [.init(name: "Serena Kirkwood")], subject: s.1,
                       body: "\(s.1).\n\nA newsletter: nobody wrote to you personally, and nothing in it waits for an answer.\n\nUnsubscribe \u{00B7} View in browser",
                       date: now - Double(i) * 3600 * 5)
             }))
@@ -324,7 +324,7 @@ enum ApprovalFixtures {
             guard let r = request("message:mom", "Send to Mom?", ["mail.google.com", "Running 10 minutes late, start without me"]) else { return nil }
             return (r, D(id: id, verb: "Send", text: "Running 10 minutes late, start without me", person: .init(name: "Mom")))
         case .signIn:
-            guard let r = request("signin:github.com", "Sign in to github.com?", ["github.com"], choices: ["samrivera", "sam-work", "yab-test"]) else { return nil }
+            guard let r = request("signin:github.com", "Sign in to github.com?", ["github.com"], choices: ["serenacloud", "serena-2labs", "yab-test"]) else { return nil }
             return (r, nil)
         case .search, .searchOld:
             guard let r = request("mail.read", "Search your mail?", ["Reply to testers", "once for this chat"], tab: "chat:" + Self.tab) else { return nil }
@@ -333,12 +333,12 @@ enum ApprovalFixtures {
                          text: "Looks for \u{201C}Yab 0.32 newer_than:7d\u{201D}\nClaude reads what it finds on your plan, under Anthropic\u{2019}s terms. Yab keeps no copy."))
         case .oldMails:
             // As Yab 0.34.2 asks from the tab its agent is on: the lines only.
-            let draft = "1. To dana.kim@example.com · Re: Yab 0.32\nHey Dana, Yab 0.34.4 is out: each mail account now has a \"Show in All Accounts\" switch in Settings › Mail.\n\n"
-                + "2. To ivo.lane@example.com · Re: Yab 0.33.3\nHey Ivo, in 0.34.3 Auto no longer picks a model you don't have, and Cursor's models show up in every list.\n\n"
-                + "3. To hugo.kern@example.com · Re: Yab 0.33.3\nHey Hugo, the gray space left after closing DevTools is gone.\n\n"
-                + "4. To greta.hall@example.com · Re: Yab 0.34\nHey Greta, the crash on opening a second window is fixed in 0.34.4."
+            let draft = "1. To reader-one@example.test · Re: Yab 0.32\nHey Dane, Yab 0.34.4 is out: each mail account now has a \"Show in All Accounts\" switch in Settings › Mail.\n\n"
+                + "2. To reader-two@example.test · Re: Yab 0.33.3\nHey Ilya, in 0.34.3 Auto no longer picks a model you don't have, and Cursor's models show up in every list.\n\n"
+                + "3. To reader-three@example.test · Re: Yab 0.33.3\nHey Henrique, the gray space left after closing DevTools is gone.\n\n"
+                + "4. To reader-four@example.test · Re: Yab 0.34\nHey Gabi, the crash on opening a second window is fixed in 0.34.4."
             guard let r = request("mail.send:4", "Send these 4 mails?",
-                                  ["x.com", "To Dana Kim; ivo.lane@example.com; hugo.kern@example.com; greta.hall@example.com", draft]) else { return nil }
+                                  ["x.com", "To Dane Kapoor; reader-two@example.test; reader-three@example.test; reader-four@example.test", draft]) else { return nil }
             return (r, nil)
         case .lines:
             guard let r = request("press:post", "Post?", ["x.com", "Reply to @arcinternet: same here, the new sidebar is great"]) else { return nil }

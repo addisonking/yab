@@ -2,8 +2,8 @@ import Foundation
 
 // What agents know about sites before they get there.
 //
-// A skill is a folder with a SKILL.md in it, the format Claude Code
-// reads too: frontmatter (name, description, the sites it is for, the words
+// A skill is a folder with a SKILL.md in it, the format Claude Code and an agent browser
+// read too: frontmatter (name, description, the sites it is for, the words
 // that call for it) and a page of Markdown on how the site works for an agent
 // with yab's tools. yab ships its own (Skills/ beside the sources, copied
 // into the app's Resources by build.sh); yours live in the browser's folder,

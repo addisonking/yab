@@ -94,7 +94,7 @@ final class ChromiumDRMResources: NSObject, WKURLSchemeHandler {
         let body = Self.bytes(from: sourced) ?? Data(sourced.utf8)
         // An extension page's own scripts run in its frame's page world, where
         // the isolated-world API never exists. Serving the page installs the
-        // API there directly, the way Chrome gives an extension page its own
+        // API there directly, the way a Chromium browser gives an extension page its own
         // runtime; the bridge then holds every message to WebKit's own word
         // for which frame sent it.
         var document = body

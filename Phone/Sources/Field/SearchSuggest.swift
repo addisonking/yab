@@ -1,6 +1,7 @@
 import UIKit
 
-/// The engine's own completions for the words typed: asked 120 ms after the last key, never in test runs. The rows take
+/// The engine's own completions for the words typed, as the system browser and Arc show
+/// them: asked 120 ms after the last key, never in test runs. The rows take
 /// them only while they still start with the words.
 @MainActor
 @Observable
@@ -59,8 +60,8 @@ final class SearchSuggest {
     }
 
     /// The address that asks this engine, the Mac's own (SearchSuggestions).
-    /// Google's chrome-omni client is the one that fixes spelling, misspelled
-    /// non-Latin words included; its firefox client answers such words with nothing.
+    /// Google's chrome-omni client is the one that fixes spelling ("engar
+    /// rayft" → "edgar rayt", in Cyrillic); its firefox client answers such words with nothing.
     nonisolated static func url(for words: String, engine: SearchEngine, languages: [String]) -> URL? {
         guard !words.isEmpty else { return nil }
         let base: String

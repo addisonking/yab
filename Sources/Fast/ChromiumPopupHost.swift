@@ -450,7 +450,7 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
             popup?.onCursor = { [weak self] in self?.applyCursor() }
         }
     }
-    /// Like Chromium's view (and a page's, ChromiumPage.inputContext): an input
+    /// Like a Chromium browser's view (and a page's, ChromiumPage.inputContext): an input
     /// context only while the focused element takes text or a composition is
     /// open, so no input method works, and no input-mode badge shows, over a
     /// button, a list or a password field.
@@ -481,7 +481,7 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
     private var imeKeys: Set<UInt16> = []
     override var acceptsFirstResponder: Bool { true }
 
-    /// The page's layer fills this view, as Chromium's flipped layer fills its
+    /// The page's layer fills this view, as a Chromium browser's flipped layer fills its
     /// window (DisplayCALayerTree: width and height sizable). Chromium draws
     /// the page from the top of that layer, and the layer hangs from this
     /// view's bottom (AppKit's layers are not flipped): sized on its own, to
@@ -527,8 +527,14 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
         popup?.cursor.set()
     }
     private func moved(_ event: NSEvent) {
+        // A popover's first responder also hears events from the window
+        // behind it. Those locations belong to that window, not this view.
+        // Forwarding them after its own tracking event erases popup hover.
+        guard let window, event.window === window else { return }
         if lastPointerMove === event { return }
         lastPointerMove = event
+        let point = convert(event.locationInWindow, from: nil)
+        guard bounds.contains(point) else { return }
         applyCursor(); pointer("mouseMove", event)
     }
     override func mouseMoved(with event: NSEvent) {
@@ -536,7 +542,22 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
         // owner actually delivered that same event.
         moved(event)
     }
-    override func mouseExited(with event: NSEvent) { pointer("mouseLeave", event); NSCursor.arrow.set() }
+    override func mouseExited(with event: NSEvent) {
+        // Replacing a tracking area (or its key-window activation) can leave
+        // an exit queued after the pointer has entered its replacement. The
+        // current popup's hit target decides whether hover really ended;
+        // the old exit's coordinates can be from the parent window.
+        guard let window else { return }
+        let point = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        if bounds.contains(point), let content = window.contentView,
+           let frame = content.superview,
+           let hit = content.hitTest(frame.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)),
+           hit === self || hit.isDescendant(of: self) {
+            popupTrace("popup ignores stale exit window \(event.windowNumber), current \(window.windowNumber), pointer \(point)")
+            return
+        }
+        pointer("mouseLeave", event); NSCursor.arrow.set()
+    }
     override func cursorUpdate(with event: NSEvent) { applyCursor() }
     private func pointer(_ kind: String, _ event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
@@ -545,7 +566,7 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
     }
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
-        // A click ends the composition with what it holds, as Chromium's view does.
+        // A click ends the composition with what it holds, as a Chromium browser's view does.
         finishComposition()
         pointer("mouseDown", event)
     }
@@ -564,7 +585,7 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
     }
     override func keyDown(with event: NSEvent) {
         // Escape while composing is the input method's (it cancels the
-        // composition); otherwise it closes the popup, as in Chromium.
+        // composition); otherwise it closes the popup, as in a Chromium browser.
         if event.keyCode == 53, !hasMarkedText() { ChromiumPopupHost.shared.close(); return }
         // The popover's window may have become key after the field's state
         // came: the input method answers only its active context.
@@ -636,7 +657,7 @@ class ChromiumPopupInput: NSView, NSTextInputClient {
 
     // NSTextInputClient: what the input method composes and commits goes to
     // the popup's own view in YabCore (popup.input "compose", "text",
-    // "unmark"), which shows the composition as Chromium's does.
+    // "unmark"), which shows the composition as a Chromium browser's does.
     override func insertText(_ string: Any) {
         insertText(string, replacementRange: NSRange(location: NSNotFound, length: 0))
     }

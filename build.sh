@@ -108,6 +108,18 @@ unlock_found_keychain() {
 
 . scripts/runs/power.sh
 yab_route_on_battery ./build.sh "$@"
+# The Mac's compile lock: the one a farm job is told (YAB_BUILD_LOCK), else
+# the one the farm's config names (compile_lock in farm-hosts.json, read by
+# ./farm lockpath), so a build started by hand waits its turn with farm jobs
+# and the queue's probe sees it.
+if [ -z "${YAB_BUILD_LOCK:-}" ]; then
+  # The installed farm runtime, else a checkout of the separate farm repository.
+  farm_runtime="$HOME/.local/state/yab-farm/runtime"
+  [ -f "$farm_runtime/farm.py" ] || farm_runtime="${FARM_HOME:-$HOME/Documents/GitHub/farm}/runtime"
+  YAB_BUILD_LOCK="$(python3 "$farm_runtime/farm.py" lockpath 2>/dev/null)" || YAB_BUILD_LOCK=""
+  case "$YAB_BUILD_LOCK" in /*.lock) ;; *) YAB_BUILD_LOCK=/tmp/yab-build.lock ;; esac
+fi
+export YAB_BUILD_LOCK
 # Hold the lock around the whole build and recheck power after queueing.
 if [ -z "${YAB_BUILD_LOCK_HELD:-}" ]; then
   mkdir -p build
@@ -122,12 +134,12 @@ if [ -z "${YAB_BUILD_LOCK_HELD:-}" ]; then
     && python3 scripts/runs/build_cache.py app-valid "$APP_HIT"; then
     exec lockf -k build/.app.lock env YAB_BUILD_LOCK_HELD=app-cache YAB_APP_HIT="$APP_HIT" bash "$0" "$@"
   fi
-  if [ -t 2 ] && ! lockf -k -s -t 0 /tmp/yab-build.lock true 2>/dev/null; then
+  if [ -t 2 ] && ! lockf -k -s -t 0 "${YAB_BUILD_LOCK:-/tmp/yab-build.lock}" true 2>/dev/null; then
     echo "Waiting for another yab build on this Mac…" >&2
   fi
   # This checkout's lock first, then the Mac's: the order a cache hit that
   # falls back to compiling takes them too.
-  exec lockf -k build/.app.lock lockf -k -s /tmp/yab-build.lock env YAB_BUILD_LOCK_HELD=1 bash "$0" "$@"
+  exec lockf -k build/.app.lock lockf -k -s "${YAB_BUILD_LOCK:-/tmp/yab-build.lock}" env YAB_BUILD_LOCK_HELD=1 bash "$0" "$@"
 fi
 export YAB_BUILD_ACTIVE=1
 
@@ -210,7 +222,7 @@ compile() {
 if [ -n "${YAB_APP_HIT:-}" ]; then
   if ! python3 scripts/runs/build_cache.py app-restore "$YAB_APP_HIT" "$APP" --build "$BUILD"; then
     echo "app cache: ${YAB_APP_HIT:0:12} went away; compiling" >&2
-    exec env -u YAB_APP_HIT YAB_APP_CACHE=0 lockf -k -s /tmp/yab-build.lock env YAB_BUILD_LOCK_HELD=1 bash "$0" "$@"
+    exec env -u YAB_APP_HIT YAB_APP_CACHE=0 lockf -k -s "${YAB_BUILD_LOCK:-/tmp/yab-build.lock}" env YAB_BUILD_LOCK_HELD=1 bash "$0" "$@"
   fi
   # A dSYM left by an earlier compile here would describe another binary.
   rm -rf "$APP.dSYM"
@@ -701,12 +713,18 @@ SWIFT
 printf '%s\n' '["AppIntent","AppEntity"]' > "$INTENTS/protocols.json"
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
 TRIPLE="$(uname -m)-apple-macosx$MINIMUM"
+# One spelling of the source for the compiler's constant values and the
+# processor's list, which matches them by path: in a tree reached through a
+# symlink (the farm's rev trees, /Users/Shared/yab-lanes) $PWD and the
+# compiler's own working directory differ, and every action was refused
+# ("Unable to find matching source file").
+INTENT_SOURCE="$(pwd -P)/Sources/Fast/SystemIntents.swift"
 xcrun swiftc -parse-as-library -whole-module-optimization -c \
   -module-name Fast -target "$TRIPLE" -sdk "$SDK" \
   -Xfrontend -const-gather-protocols-file -Xfrontend "$INTENTS/protocols.json" \
   -emit-const-values-path "$INTENTS/Fast.swiftconstvalues" \
-  Sources/Fast/SystemIntents.swift "$INTENTS/bridge.swift" -o "$INTENTS/Fast.o"
-printf '%s\n' "$PWD/Sources/Fast/SystemIntents.swift" > "$INTENTS/sources.list"
+  "$INTENT_SOURCE" "$INTENTS/bridge.swift" -o "$INTENTS/Fast.o"
+printf '%s\n' "$INTENT_SOURCE" > "$INTENTS/sources.list"
 printf '%s\n' "$PWD/$INTENTS/Fast.swiftconstvalues" > "$INTENTS/const.list"
 xcrun appintentsmetadataprocessor --output "$PWD/$APP/Contents/Resources" \
   --toolchain-dir "$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain" \
@@ -801,7 +819,10 @@ open(sys.argv[3], 'wb').write(plistlib.dumps(entitlements))
 print('profile: ' + (', '.join(key.rsplit('.', 1)[-1] for key in carried) or 'nothing restricted'))
 PYPROFILE
   then
-    cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+    # A profile downloaded at 0600 stays owner-only in the app. Another
+    # macOS account can't read a sealed file, so its strict validation fails
+    # and the owner's Safe Storage broker refuses every helper (#1268).
+    install -m 0644 "$PROFILE" "$APP/Contents/embedded.provisionprofile"
     ENTITLEMENTS="build/entitlements.plist"
   fi
 fi

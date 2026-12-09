@@ -137,7 +137,7 @@ final class DaysModel: ObservableObject {
     /// A day's row in Memory: its threads in a line.
     func summary(_ note: MemoryNote) -> String? { DaysModel.summary(threads[note.day] ?? []) }
 
-    /// "4 threads · Show HN draft, SFO flights, Arc and Dia pricing, tax forms".
+    /// "4 threads · Show HN draft, SFO flights, Arc and Dia pricing, an agent browser".
     static func summary(_ threads: [DayThread]) -> String? {
         guard !threads.isEmpty else { return nil }
         let names = threads.sorted { $0.start > $1.start }.map(\.topic)

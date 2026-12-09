@@ -789,7 +789,7 @@ enum Vault {
     ///
     /// `already`: the password manager the password came from asked the
     /// person for it just now (Apple Passwords' Touch ID, 1Password's
-    /// approval), as the iCloud Passwords extension asks once.
+    /// approval), as a Chromium browser with the iCloud Passwords extension asks once.
     /// A pick the person made goes without a second question, and the grace
     /// starts from that yes as from Yab's own. An agent's fill is still
     /// asked: the manager's question didn't say which sign-in it was for.
@@ -947,8 +947,8 @@ enum Vault {
         var kept = 0, changed = 0, skipped = found.skipped
         for login in found.logins {
             let before = secret(host: login.host, user: login.user)
-            // Its two-factor key, which Safari, 1Password, Bitwarden and the
-            // rest write beside the password: codes come from Yab too.
+            // Its two-factor key, as the system browser, 1Password, Bitwarden and the
+            // rest write one beside the password: codes come from Yab too.
             if let code = found.codes[login.host + "\u{1}" + login.user], OneTime.text(host: login.host, user: login.user) != code {
                 OneTime.save(code, host: login.host, user: login.user)
             }

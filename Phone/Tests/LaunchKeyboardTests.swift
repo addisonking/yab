@@ -2,7 +2,7 @@ import XCTest
 @testable import YabPhone
 
 /// When Yab opens on New Tab's field with the keyboard up (request 1086):
-/// a tab comes back as it was, and a page just being read is kept in front.
+/// Arc Search's rule, with a page just being read kept in front.
 @MainActor
 final class LaunchKeyboardTests: XCTestCase {
     private typealias S = LaunchKeyboard.Situation
@@ -14,7 +14,7 @@ final class LaunchKeyboardTests: XCTestCase {
     }
 
     func testComingBackKeepsThePageUnlessNoTabIsOpen() {
-        // Reactivated with a tab, the tab; with none, the search bar.
+        // Arc Search: reactivated with a tab, the tab; with none, the search bar.
         XCTAssertFalse(LaunchKeyboard.opens(S(moment: .back, away: 3 * 60 * 60)))
         XCTAssertFalse(LaunchKeyboard.opens(S(moment: .back, scrolled: 0, away: 24 * 60 * 60)))
         XCTAssertTrue(LaunchKeyboard.opens(S(moment: .back, hasTab: false, away: 5)))
@@ -24,7 +24,7 @@ final class LaunchKeyboardTests: XCTestCase {
         let reading = LaunchKeyboard.readingDepth + 1
         XCTAssertFalse(LaunchKeyboard.opens(S(moment: .launch, scrolled: reading, away: 60)))
         XCTAssertFalse(LaunchKeyboard.opens(S(moment: .launch, scrolled: 4000, away: LaunchKeyboard.readingHold - 1)))
-        // Long away, or never known to have gone: a new search.
+        // Long away, or never known to have gone: a new search, as Arc Search.
         XCTAssertTrue(LaunchKeyboard.opens(S(moment: .launch, scrolled: reading, away: LaunchKeyboard.readingHold)))
         XCTAssertTrue(LaunchKeyboard.opens(S(moment: .launch, scrolled: reading, away: nil)))
         // Near the top is not reading.

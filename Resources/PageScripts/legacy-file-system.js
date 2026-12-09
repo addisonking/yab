@@ -411,7 +411,7 @@
 
   // Where a filesystem: URL is loaded. An image or link gets the blob: URL
   // once it's made, at once when it already was, so a src set again stays
-  // put, and reads back the filesystem: URL, as in Chromium. A file that
+  // put, and reads back the filesystem: URL, as in Chrome. A file that
   // isn't there leaves the URL as it was, so the image fails as it would.
   const shown = new WeakMap();
   const hook = (proto, prop) => {

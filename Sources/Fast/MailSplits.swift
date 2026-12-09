@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Splits (docs/mail.md, Splits): the inbox divided by who writes and what
-// the mail is. A split is a rule: the people and
+// the mail is, as a mail app divides it. A split is a rule: the people and
 // domains it gathers, words, a search in Gmail's own words (MailQuery), and
 // kinds of mail as this Mac reads them (MailSense: a bill, an invite, a
 // delivery). Five come with mail, each off until turned on: VIP, Team,

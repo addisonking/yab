@@ -17,7 +17,7 @@ struct ExtensionScriptBudgetGrantTests {
     @MainActor
     private final class Fixture {
         let signIn = UUID()
-        // Shaped as Chrome's, so a Chromium row can name it.
+        // Shaped as a Chromium browser's, so a Chromium row can name it.
         let id = String((0..<32).map { _ in "abcdefghijklmnop".randomElement()! })
         let root: URL
         let owner: Extensions

@@ -609,7 +609,7 @@ struct EmojiWaiting: View {
     }
 }
 
-/// The card's foot, floating over what it holds: on the
+/// The card's foot, floating over what it holds, as a launcher's does: on the
 /// left, in a place of the field's own, its name on glass, the way back;
 /// then what is chosen, when it needs saying; on the right one glass pill,
 /// what Return does, any featured actions, and Actions, with their keys.

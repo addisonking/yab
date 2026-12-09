@@ -54,7 +54,7 @@ struct Motion: Sendable {
     /// The iPad sidebar and the page edge travel together, without bounce.
     static let tabletSidebar = settle("tabletSidebar", 0.3)
 
-    /// The fold (measured frame by frame, 2026-10-09): one
+    /// The fold as the system browser's (its recording, 2026-10-09, frame by frame): one
     /// movement, easing in and out, in which the plate shrinks to a capsule
     /// round its words and sinks, while ‹ and the stack slide in toward it,
     /// shrinking, and melt. The same way back.
@@ -94,10 +94,10 @@ struct Motion: Sendable {
     /// the frame, the field, the dark and the words (FieldModel.travel).
     static let spacesMorph = spring("spacesMorph", response: 0.42)
     static let fieldRowsOut = easeIn("fieldRowsOut", 0.15)
-    /// The search sheet rising on the keyboard and going: 90 % in 0.12 s,
-    /// there in 0.25 s, no overshoot.
+    /// The search sheet rising on the keyboard and going: a search app's, measured from
+    /// its film (90 % in 0.12 s, there in 0.25 s, no overshoot).
     static let searchSheet = spring("searchSheet", response: 0.25)
-    /// The field growing out of the plate or + as the sheet rises under it.
+    /// The field growing out of the plate or + as the sheet rises under it (Arc Search's).
     static let searchSheetMorph = spring("searchSheetMorph", response: 0.32)
     /// A new page chosen: the sheet goes up to the top and becomes the page.
     static let searchSheetUp = spring("searchSheetUp", response: 0.26)

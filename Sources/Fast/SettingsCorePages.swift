@@ -231,7 +231,7 @@ struct WebsitesPage: View {
     }
 }
 
-/// A line a setting: its answer across from its name, the
+/// A line a setting, as a launcher's: its answer across from its name, the
 /// window's ways of sitting shown as pictures in their menu, and the
 /// fonts, set once, behind Customize….
 struct AppearancePage: View {
@@ -529,6 +529,13 @@ struct TabsPage: View {
                     .controlSize(.small)
             }
             .settingsAnchor("player")
+            SettingsRow("Show recent pages on pin hover", detail: "Show “Recent here” when you hover a pinned site.") {
+                Toggle(SettingsWords.text("Show recent pages on pin hover"), isOn: $prefs.pinRecentHover)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            .settingsAnchor("pin-recent-hover")
             SettingsRow("Your next meeting", detail: meetingKey.keys.map { "Show a meeting countdown on pinned calendars. Join from any app with \($0.settingsHint)." } ?? "Show a meeting countdown and Join button on pinned calendars.") {
                 Toggle("Your next meeting", isOn: Binding(
                     get: { meetings.wanted },
@@ -982,6 +989,7 @@ struct HistoryPage: View {
 struct AboutPage: View {
     @ObservedObject var browser: Browser
     @ObservedObject var model: SettingsModel
+    @State private var chromium = ChromiumProcess.shared.chromiumVersion
     var body: some View {
         Section {
             VStack(spacing: 4) {
@@ -992,6 +1000,11 @@ struct AboutPage: View {
                 // The name and the line the welcome says first.
                 Text("yet another browser.").font(.system(size: 20, weight: .semibold))
                 Text("Version \(Updater.version)").foregroundStyle(.secondary)
+                // The engine's own number, as the helper read it from CEF;
+                // absent on WebKit and before the helper says hello.
+                if let chromium {
+                    Text("Chromium \(chromium)").foregroundStyle(.secondary)
+                }
                 Text("A browser for your Mac.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -1004,6 +1017,13 @@ struct AboutPage: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 10)
             .accessibilityElement(children: .combine)
+            .task {
+                // Pages run on Chromium, so its helper is up or starting
+                // from launch: wait for its hello.
+                guard chromium == nil, PageEngineFactory.chromiumEnabled,
+                      let core = try? await ChromiumProcess.shared.connection() else { return }
+                chromium = await core.chromiumVersion
+            }
         }
         StampAboutSection()
         Section {
@@ -1059,7 +1079,7 @@ struct SafeBrowsingSettings: View {
 
 /// Settings › Privacy, "Sent to Yab": what Yab sends about you, crash
 /// reports and the count of active days, beside the blocker and the data
-/// cleared, since data collection is a privacy matter. Only where
+/// cleared, as another browser keeps its data collection under privacy. Only where
 /// there is somewhere to send them.
 struct SentToYabSettings: View {
     @AppStorage(Crashes.key, store: Store.settings) private var sendsCrashes = false

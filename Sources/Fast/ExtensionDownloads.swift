@@ -14,7 +14,7 @@ import WebKit
 // extension, so the shim asks (`downloads.events`) and the answer waits here
 // until something happens, at most 25 s, and only in a context that listens.
 // What happens while an extension's worker sleeps is kept for it and the
-// worker is woken, as Chromium wakes it for the event. Nothing of this runs for
+// worker is woken, as Chrome wakes it for the event. Nothing of this runs for
 // an extension without the downloads permission, and nothing at all on pages.
 
 @MainActor

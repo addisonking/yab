@@ -6,7 +6,7 @@ import WebKit
 /// Feedback472's actual page overlay, with the chat/browser still alive.
 /// A tool must report this state without restarting the document it stopped.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .timeLimit(.minutes(1)))
 struct AgentMemoryStopTests {
     private static let stopped = "This page kept taking more memory, so Yab stopped it"
     private static let notice = "The page grew to 2.0 GB of memory again after Yab loaded it again, so Yab stopped it. Don't open it again in this task; tell the user this page uses too much memory."
@@ -38,10 +38,31 @@ struct AgentMemoryStopTests {
             }
         }
 
+        /// A memory stop, and a verb with no page to guard, answers before
+        /// agentCommand returns: nil here means it did not.
         func ask(_ verb: String, _ extra: [String: Any] = [:]) -> [String: Any]? {
             var received: [String: Any]?
             begin(verb, extra) { received = $0 }
             return received
+        }
+
+        /// A page tool on a page that is not stopped answers after the page
+        /// guard (AgentSecrets.check), which runs on every engine since
+        /// 994779af1e: on a later main-actor turn, never inside the call.
+        func reply(_ verb: String, _ extra: [String: Any] = [:]) async -> [String: Any] {
+            let request: [String: Any] = ["id": Bench.short(tab), "session": Agents.script]
+            return await call(verb, request.merging(extra) { _, next in next })
+        }
+
+        func call(_ verb: String, _ request: [String: Any]) async -> [String: Any] {
+            await withCheckedContinuation { done in
+                var answered = false
+                bench.agentCommand(verb, request, browser: browser) { out in
+                    guard !answered else { return }
+                    answered = true
+                    done.resume(returning: out)
+                }
+            }
         }
 
         func begin(_ verb: String, _ extra: [String: Any] = [:], answer: @escaping ([String: Any]) -> Void) {
@@ -79,37 +100,37 @@ struct AgentMemoryStopTests {
         }
     }
 
-    @Test func anUnrelatedPageErrorKeepsItsExistingToolPath() {
+    @Test func anUnrelatedPageErrorKeepsItsExistingToolPath() async {
         let world = World(); defer { world.close() }
         world.tab.failure = "A different page error"
-        // Invalid input returns before touching WebKit. It must retain the
-        // existing fetch validation, rather than become a memory stop.
-        let response = world.ask("agent-fetch", ["url": "https://other.example.test/"])
-        #expect(response?["code"] == nil)
-        #expect((response?["error"] as? String)?.contains("own site") == true)
-        #expect(world.tab.builtPage == nil)
+        // Another page error is not a memory stop: the call takes the
+        // ordinary path, the page guard and then fetch's own validation.
+        // That guard reads the page, so it makes it (AgentBench).
+        let response = await world.reply("agent-fetch", ["url": "https://other.example.test/"])
+        #expect(response["code"] == nil)
+        #expect((response["error"] as? String)?.contains("own site") == true)
     }
 
-    @Test func aReloadNoticeIsIncludedWhenAToolFails() {
+    @Test func aReloadNoticeIsIncludedWhenAToolFails() async {
         let world = World(); defer { world.close() }
         world.tab.failure = nil
         let notice = "The page grew to 2.0 GB of memory, so Yab loaded it again at the same address: what you did on it before is gone, read it again."
         StuckWatch.notices[world.tab.id] = notice
-        let response = world.ask("agent-fetch", ["url": "https://elsewhere.example.test/"])
-        #expect((response?["error"] as? String)?.contains("own site") == true)
-        #expect((response?["error"] as? String)?.contains(notice) == true)
+        let response = await world.reply("agent-fetch", ["url": "https://elsewhere.example.test/"])
+        #expect((response["error"] as? String)?.contains("own site") == true)
+        #expect((response["error"] as? String)?.contains(notice) == true)
         #expect(StuckWatch.notices[world.tab.id] == nil)
     }
 
-    @Test func aSuccessfulNonSnapshotToolLeavesTheReloadNoticeForTheNextRead() {
+    @Test func aSuccessfulNonSnapshotToolLeavesTheReloadNoticeForTheNextRead() async {
         let world = World(); defer { world.close() }
         world.tab.failure = nil
         let notice = "Yab loaded this page again to save memory. Read it again."
         StuckWatch.notices[world.tab.id] = notice
-        let response = world.ask("agent-downloads")
-        #expect(response?["error"] == nil)
-        #expect(response?["files"] != nil)
-        #expect(response?["alerts"] == nil)
+        let response = await world.reply("agent-downloads")
+        #expect(response["error"] == nil)
+        #expect(response["files"] != nil)
+        #expect(response["alerts"] == nil)
         #expect(StuckWatch.notices[world.tab.id] == notice)
     }
 
@@ -138,20 +159,21 @@ struct AgentMemoryStopTests {
         }
     }
 
-    @Test func aSaveBatchIgnoresTheUnselectedIdTab() {
+    @Test func aSaveBatchIgnoresTheUnselectedIdTab() async {
         let world = World(privatePage: true); defer { world.close() }
         let selected = Tab(shy: true, bench: true); defer { selected.close() }
         selected.restore(url: URL(string: "https://healthy.invalid/article")!, title: "Article")
         world.browser.lay([selected, world.tab])
-        let response = world.ask("agent-pdf", ["tabs": [Bench.short(selected)], "format": "unsupported"])
-        #expect(response?["code"] == nil)
-        #expect((response?["error"] as? String)?.contains("save_page makes") == true)
-        #expect(selected.builtPage == nil)
+        // The selected tab is guarded, and so made; the stopped id tab is
+        // neither guarded nor woken, and keeps its notice.
+        let response = await world.reply("agent-pdf", ["tabs": [Bench.short(selected)], "format": "unsupported"])
+        #expect(response["code"] == nil)
+        #expect((response["error"] as? String)?.contains("save_page makes") == true)
         #expect(world.tab.builtPage == nil)
         #expect(StuckWatch.notices[world.tab.id] == Self.notice)
     }
 
-    @Test func thePersonsTryAgainCanRecoverTheSameAddress() {
+    @Test func thePersonsTryAgainCanRecoverTheSameAddress() async {
         let world = World(privatePage: true); defer { world.close() }
         let address = world.tab.address
         // This is Tab.reload's real path used by the person's Try Again,
@@ -160,12 +182,12 @@ struct AgentMemoryStopTests {
         #expect(world.tab.failure == nil)
         #expect(world.tab.address == address)
         #expect(StuckWatch.notices[world.tab.id] == nil)
-        let response = world.ask("agent-fetch", ["url": "https://elsewhere.example.test/"])
-        #expect(response?["code"] == nil)
-        #expect((response?["error"] as? String)?.contains("own site") == true)
-        let error = response?["error"] as? String ?? ""
+        let response = await world.reply("agent-fetch", ["url": "https://elsewhere.example.test/"])
+        #expect(response["code"] == nil)
+        #expect((response["error"] as? String)?.contains("own site") == true)
+        let error = response["error"] as? String ?? ""
         #expect(error.contains("Don't open") == false)
-        #expect(response?["alerts"] == nil)
+        #expect(response["alerts"] == nil)
     }
 
     @Test func navigationAwayAsTheFirstToolCallDoesNotCarryTheOldStop() {
@@ -179,7 +201,7 @@ struct AgentMemoryStopTests {
         #expect(StuckWatch.notices[world.tab.id] == nil)
     }
 
-    @Test func navigationAwayBeforeTheTerminationCallbackDetachesTheStoppedDocument() {
+    @Test func navigationAwayBeforeTheTerminationCallbackDetachesTheStoppedDocument() async {
         let world = World(privatePage: true, nativeWebKit: true); defer { world.close() }
         world.tab.failure = nil
         let oldWeb = requireNativeWebKitFixture(world.tab, "AgentMemoryStopTests")
@@ -203,9 +225,9 @@ struct AgentMemoryStopTests {
         // turn the new destination into a memory-stopped page.
         world.browser.webViewWebContentProcessDidTerminate(oldWeb)
         #expect(world.tab.failure == nil)
-        let next = world.ask("agent-fetch", ["url": "https://elsewhere.example.test/"])
-        #expect(next?["code"] == nil)
-        #expect((next?["error"] as? String)?.contains("own site") == true)
+        let next = await world.reply("agent-fetch", ["url": "https://elsewhere.example.test/"])
+        #expect(next["code"] == nil)
+        #expect((next["error"] as? String)?.contains("own site") == true)
     }
 
     @Test func navigationAcrossASpecialRouteKeepsItsExistingDispatch() {
@@ -227,7 +249,7 @@ struct AgentMemoryStopTests {
         #expect(response?["code"] == nil)
     }
 
-    @Test func aSpecialRouteReplacementDoesNotInheritTheOldTabsMemoryStop() {
+    @Test func aSpecialRouteReplacementDoesNotInheritTheOldTabsMemoryStop() async {
         for pendingStop in [false, true] {
             let world = World(privatePage: true, nativeWebKit: true); defer { world.close() }
             if pendingStop { world.tab.failure = nil }
@@ -251,10 +273,16 @@ struct AgentMemoryStopTests {
             #expect(StuckWatch.notices[world.tab.id] == nil)
             world.browser.webViewWebContentProcessDidTerminate(oldWeb)
             #expect(replacement?.failure == nil)
-            var next: [String: Any]?
-            world.bench.agentCommand("agent-fetch", ["id": world.tab.id.uuidString, "url": "https://elsewhere.example.test/", "session": Agents.script], browser: world.browser) { next = $0 }
-            #expect(next?["code"] == nil)
-            #expect((next?["error"] as? String)?.contains("own site") == true)
+            // The replacement's page is not made yet. The page guard makes
+            // it, and its yab-artifact load commits while the guard reads
+            // it, so the call may answer STALE_AGENT_TARGET (take a new
+            // snapshot) before fetch's own validation. Either way it is the
+            // ordinary path, never the old tab's memory stop.
+            let next = await world.call("agent-fetch", ["id": world.tab.id.uuidString, "url": "https://elsewhere.example.test/", "session": Agents.script])
+            #expect(next["code"] as? String != "PAGE_STOPPED_FOR_MEMORY")
+            #expect((next["error"] as? String)?.contains("Don't reload") == false)
+            #expect(next["code"] as? String == AgentBoundaryRefusal.changed.rawValue
+                    || (next["error"] as? String)?.contains("own site") == true)
         }
     }
 
@@ -294,9 +322,9 @@ struct AgentMemoryStopTests {
         #expect(world.tab.failure == Self.stopped)
         world.tab.go(to: URL(string: "about:blank")!)
         #expect(world.tab.failure == nil)
-        let next = world.ask("agent-fetch", ["url": "https://elsewhere.example.test/"])
-        #expect(next?["code"] == nil)
-        let error = next?["error"] as? String ?? ""
+        let next = await world.reply("agent-fetch", ["url": "https://elsewhere.example.test/"])
+        #expect(next["code"] == nil)
+        let error = next["error"] as? String ?? ""
         #expect(error.contains("Don't reload") == false)
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import Fast
 
-/// Google's NAVIGATION results in ⌘T's real list, as Chromium's omnibox
+/// Google's NAVIGATION results in ⌘T's real list, as a Chromium browser's omnibox
 /// lists them: a site's row among the engine's words, under the row Return
 /// takes, and once when history already goes there.
 @MainActor
@@ -77,7 +77,7 @@ struct NavigationSuggestionTests {
             #expect(!merged.list.contains { $0.engine })
             #expect(merged.list.filter { $0.url?.host() == "twitter.com" }.count == 1)
         }
-        // Another page of the site is another destination.
+        // Another page of the site is another destination, as in a Chromium browser.
         try withBrowser([visit("https://twitter.com/settings", "Settings / X", count: 9, typed: 0)]) { browser in
             let merged = answered(browser, "twitter", SearchSuggestionsTests.twitter)
             #expect(merged.list.contains { $0.engine && $0.url?.absoluteString == "https://twitter.com" })

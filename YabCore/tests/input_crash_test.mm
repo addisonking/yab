@@ -14,6 +14,7 @@
 #include INPUT_GESTURE
 #include "../src/input_view.h"
 #include "keyboard_event.h"
+#include "key_commands.h"
 
 static int nativePastes = 0;
 static int inserted = 0, marked = 0, unmarked = 0, mouseEvents = 0, keyEvents = 0;
@@ -73,6 +74,9 @@ struct Tab {
   std::vector<std::shared_ptr<QueuedKeyboardEvent>> keyboard;
   std::shared_ptr<Browser> browser;
   bool externallyHosted = false, pinched = false, closing = false, crashed = false;
+  // DispatchPageKeyboard's keys from another app (core.mm) read these;
+  // the fixture's pages are never focused by one.
+  bool focused = false, visible = false;
   uint64_t documentGeneration = 0;
   yabcore::PageZoomCache zoomRead;
   // Pointer lock (pointer_lock.inc, R2472): Input() reads these. The fixture's
@@ -170,7 +174,7 @@ static void DrainKeys(Tab& tab) {
         [(NSView*)tab.native.firstResponder isDescendantOf:content] ? tab.native.firstResponder : view;
     NSEvent* native = delivery->native;
     if (envelope.type == NSEventTypeFlagsChanged) [target flagsChanged:native];
-    else if (envelope.type == NSEventTypeKeyDown) [target keyDown:native];
+    else if (envelope.type == NSEventTypeKeyDown) KeyDown(target, native, delivery->commands);
     else [target keyUp:native];
   }
 #endif
@@ -286,9 +290,53 @@ int main(int argc, char**) { @autoreleasepool {
     onKey = nullptr; tabs["page"] = page;
   }
 #if INPUT_HAS_KEYBOARD_QUEUE
+  // R2985: the routing envelope may use safe Unicode, but the page must
+  // receive its original NUL control character, not that placeholder.
+  UniChar nulCharacter = 0;
+  NSString* nulText = [NSString stringWithCharacters:&nulCharacter length:1];
+  for (NSString* kind in @[@"keyDown", @"keyUp"]) {
+    Send(tabs.at("page"), kind, false,
+         @{@"keyCode": @49, @"modifiers": @(NSEventModifierFlagControl | NSEventModifierFlagOption),
+           @"characters": nulText, @"unmodified": @" "});
+    DrainKeys(tabs.at("page"));
+    Check(replies == 1 && !error && lastKey.keyCode == 49 &&
+          lastKey.characters.length == 1 && [lastKey.characters characterAtIndex:0] == 0,
+          "queued Control-Space delivers the original NUL payload, not the routing placeholder");
+  }
+  // The separately decoded CG payload also keeps supplementary UTF-16 on
+  // key-up, whose NSEvent.characters may be empty.
+  const UniChar supplementary[] = {0xD83E, 0xDDEA};
+  NSString* supplementaryText = [NSString stringWithCharacters:supplementary length:2];
+  for (NSString* kind in @[@"keyDown", @"keyUp"]) {
+    CGEventRef cg = CGEventCreateKeyboardEvent(nullptr, 0, [kind isEqual:@"keyDown"]);
+    CGEventKeyboardSetUnicodeString(cg, 2, supplementary);
+    CFDataRef raw = CGEventCreateData(kCFAllocatorDefault, cg);
+    NSString* encoded = [(__bridge NSData*)raw base64EncodedStringWithOptions:0];
+    Send(tabs.at("page"), kind, false,
+         @{@"keyCode": @0, @"modifiers": @0, @"characters": supplementaryText,
+           @"unmodified": supplementaryText, @"event": encoded});
+    DrainKeys(tabs.at("page"));
+    UniChar actual[4] = {}; UniCharCount count = 0;
+    CGEventKeyboardGetUnicodeString(lastKey.CGEvent, 4, &count, actual);
+    Check(replies == 1 && !error && count == 2 && actual[0] == supplementary[0] && actual[1] == supplementary[1],
+          "queued native key retains its supplementary Unicode payload through key-up");
+    CFRelease(raw); CFRelease(cg);
+  }
   Send(tabs.at("page"), @"keyDown", false, @{@"event": @"not-base64"});
   Check(replies == 1 && error && postedKeys.count == 0 && !health,
         "malformed native keyboard payload refuses before enqueue");
+  Send(tabs.at("page"), @"keyDown", false, @{@"commands": @[ @"moveLeft:; rm" ]});
+  Check(replies == 1 && error && postedKeys.count == 0 && !health,
+        "a keydown's editing commands are AppKit selector names or refused before enqueue");
+  Send(tabs.at("page"), @"keyDown", false, @{@"commands": @[ @"moveToBeginningOfParagraph:" ]});
+  Check(replies == 1 && !error && postedKeys.count == 1 && tabs.at("page").keyboard.size() == 1 &&
+        [tabs.at("page").keyboard.back()->commands isEqual:@[ @"moveToBeginningOfParagraph:" ]],
+        "a keydown's editing commands wait in the native FIFO with its event");
+  DrainKeys(tabs.at("page"));
+  Send(tabs.at("page"), @"keyUp", false, @{@"commands": @[ @"moveToBeginningOfParagraph:" ]});
+  Check(replies == 1 && !error && tabs.at("page").keyboard.size() == 1 && !tabs.at("page").keyboard.back()->commands,
+        "only a keydown carries editing commands");
+  DrainKeys(tabs.at("page"));
   Send(tabs.at("page"), @"editorKey", false, @{@"key": @"v", @"nativeCode": @9});
   Check(!replies && !commands && postedKeys.count == 1,
         "editor key waits behind the native FIFO before script dispatch");

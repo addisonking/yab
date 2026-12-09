@@ -106,7 +106,8 @@ import Testing
     }
 
     @Test func aChromiumIdGivesBackTheSiteTag() {
-        let chromium = { (id: String) in SiteNotices.Chromium(fields: ["id": id])! }
+        // Native notification type, not the opaque id prefix, owns worker identity.
+        let chromium = { (id: String) in SiteNotices.Chromium(fields: ["id": id, "type": id.hasPrefix("n#") ? 1 : SiteNotices.Chromium.workerType])! }
         #expect(chromium("p#https://a.example/#1room-7").tag == "room-7")
         #expect(chromium("p#https://a.example/#1a#b").tag == "a#b")
         #expect(chromium("p#https://a.example/#0123").tag == "")

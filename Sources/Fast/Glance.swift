@@ -108,7 +108,7 @@ final class TabGlance: ObservableObject {
     @Published private(set) var pinItems: [PinItem] = []
     /// A reply belongs to one opening or search, including when the same
     /// pin is closed and reopened before its first reply arrives.
-    private var pinRequest: UUID?
+    private var pinRequest: (id: UUID, key: String, recent: Bool)?
     typealias PinLoader = @MainActor (Tab, Browser, String, @escaping @MainActor ([PinItem]) -> Void) -> Void
     var pinLoader: PinLoader = PinList.items
     /// A pointer supplied by an isolated test world, in the tabs' space.
@@ -266,6 +266,10 @@ final class TabGlance: ObservableObject {
             .dropFirst()
             .sink { [weak self] _ in self?.drop() }
             .store(in: &watching)
+        browser.prefs.changes(\.pinRecentHover)
+            .dropFirst()
+            .sink { [weak self] on in if !on { self?.stopRecentPinHover() } }
+            .store(in: &watching)
         // The column put away, its rows gone past the edge.
         browser.peek.$out
             .dropFirst()
@@ -316,6 +320,7 @@ final class TabGlance: ObservableObject {
         if !on, through == .tab(id) { through = nil }
         // A pin: its card is a list to work in, as a shut folder's is.
         if let browser, let tab = browser.tabs.first(where: { $0.id == id }), PinList.wanted(tab) {
+            guard PinList.allowsHover(tab, in: browser) else { stopRecentPinHover(); return }
             let key = Self.pinKey(id)
             if on, let frame = browser.keySky.place(id) { folderFrames[key] = frame }
             return hoverFolder(key, on)
@@ -417,6 +422,7 @@ final class TabGlance: ObservableObject {
     /// over any other only its name, and only on the strip, where a folder
     /// can be down to its first letter.
     private func open(_ id: String) {
+        if let browser, let tab = previewPin(id), !PinList.allowsHover(tab, in: browser) { return }
         // Hung from where the folder is now, as a tab's card (show).
         if let browser { ColumnPages.of(browser)?.moved() }
         if Self.isPin(id) {
@@ -550,21 +556,52 @@ final class TabGlance: ObservableObject {
 
     /// The pin whose card is up.
     var pinTab: Tab? {
-        guard let key = shownFolder, Self.isPin(key), let id = UUID(uuidString: String(key.dropFirst(4))) else { return nil }
+        previewPin(shownFolder)
+    }
+
+    private func previewPin(_ key: String?) -> Tab? {
+        guard let key, Self.isPin(key), let id = UUID(uuidString: String(key.dropFirst(4))) else { return nil }
         return browser?.tabs.first { $0.id == id }
+    }
+
+    /// The relay sends the new value before Preferences stores it, so the
+    /// caller acts on that value rather than rereading the old preference.
+    private func stopRecentPinHover() {
+        guard let browser else { return }
+        // The admitted loader can still be reading history after its pin
+        // navigates to a live source. Invalidate that original request too.
+        let reading = pinRequest.flatMap { $0.recent ? $0.key : nil }
+        let pending = (reading != nil && underFolder == reading)
+            || (previewPin(underFolder).map { PinList.usesRecentItems($0, in: browser) } ?? false)
+        let visible = (reading != nil && shownFolder == reading)
+            || (pinTab.map { PinList.usesRecentItems($0, in: browser) } ?? false)
+        guard pending || visible || reading != nil else { return }
+        if pending {
+            coming?.cancel()
+            underFolder = nil
+        }
+        if reading != nil || pending { pinRequest = nil }
+        if visible {
+            shownFolder = nil
+            closePreview()
+        }
+        going?.cancel()
     }
 
     /// A pin's lines again, for the words typed now.
     private func listPin(_ openingKey: String? = nil, opening: Bool = false) {
         guard let browser, let key = openingKey ?? shownFolder,
               Self.isPin(key), let id = UUID(uuidString: String(key.dropFirst(4))),
-              let tab = browser.tabs.first(where: { $0.id == id }) else { return }
+              let tab = browser.tabs.first(where: { $0.id == id }),
+              PinList.allowsHover(tab, in: browser) else { return }
         let asked = query
         let request = UUID()
-        pinRequest = request
+        let recent = PinList.usesRecentItems(tab, in: browser)
+        pinRequest = (request, key, recent)
         pinLoader(tab, browser, asked) { [weak self, weak tab] items in
-            guard let self, let tab, self.pinRequest == request, self.query == asked,
-                  browser.tabs.contains(where: { $0 === tab }), PinList.wanted(tab),
+            guard let self, let tab, self.pinRequest?.id == request, self.query == asked,
+                  browser.tabs.contains(where: { $0 === tab }), PinList.wanted(tab), PinList.allowsHover(tab, in: browser),
+                  !recent || browser.prefs.pinRecentHover,
                   opening ? self.underFolder == key : self.shownFolder == key else { return }
             if self.pinItems != items { self.pinItems = items }
             if self.lit >= items.count { self.lit = 0 }
@@ -683,6 +720,7 @@ final class TabGlance: ObservableObject {
     }
 
     private func readyFolder(_ id: String) {
+        if let browser, let tab = previewPin(id), !PinList.allowsHover(tab, in: browser) { return }
         guard underFolder == id, NSEvent.pressedMouseButtons == 0, !covered,
               let frame = folderFrames[id]?.insetBy(dx: -1, dy: -1) else { return }
         if let spot = pointer() {
@@ -2117,7 +2155,7 @@ enum AgentWords {
         }
         // Busy, but its last step was in another of its tabs: that one.
         let feed = AgentFeed.shared
-        let theirs = Agents.shared.browser?.tabs.filter { $0.worker == session.id } ?? []
+        let theirs = Agents.shared.liveBrowsingWindow(of: session.id)?.tabs.filter { $0.worker == session.id } ?? []
         if let latest = theirs.max(by: { (feed.last[$0.id]?.count ?? 0) < (feed.last[$1.id]?.count ?? 0) }),
            latest.id != tab.id, feed.last[latest.id] != nil {
             return "Working in \(latest.label)"

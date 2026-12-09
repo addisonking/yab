@@ -23,8 +23,8 @@ struct PrivateTabAgentTests {
     }
 
     @Test func noSiteActionsOnAPrivateTab() {
-        let open = Self.tab("https://github.com/example/yab/pull/1", shy: false)
-        let shy = Self.tab("https://github.com/example/yab/pull/1", shy: true)
+        let open = Self.tab("https://github.com/serenacloud/yab/pull/1", shy: false)
+        let shy = Self.tab("https://github.com/serenacloud/yab/pull/1", shy: true)
         #expect(Hints.shared.actions(on: shy).isEmpty)
         // The same page, not private, keeps what its skill offers.
         #expect(Hints.shared.actions(on: open).count == Skills.actions(for: open.address).count)

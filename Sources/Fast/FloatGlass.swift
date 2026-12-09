@@ -47,7 +47,7 @@ final class FloatGlass: NSView {
         contents.autoresizingMask = [.width, .height]
         content = contents
 
-        if #available(macOS 26.0, *) {
+        if LiquidGlass.native, #available(macOS 26.0, *) {
             let glass = NSGlassEffectView(frame: area)
             // Clear is the media overlay variant; its caller supplies the
             // dimming behind the glass and bright foreground marks.

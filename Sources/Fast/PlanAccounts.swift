@@ -93,6 +93,11 @@ final class PlanAccounts: ObservableObject {
     @Published private(set) var usual: [String: PlanAccount] = [:]
     /// Accounts whose CLI says they are signed out.
     @Published private(set) var signedOut: Set<String> = []
+    /// Accounts the CLI itself said are signed out (`auth status`, or a run
+    /// refused for its token). A passive look reads only the files the CLI
+    /// leaves behind, and they keep the email after the token goes, so only
+    /// the CLI saying signed in again, or a sign-in, takes one off.
+    @Published private(set) var lost: Set<String> = []
     /// The CLI an account is being added to, while its sign-in is open.
     @Published private(set) var adding: String?
     /// Where the add is, for its row's words.
@@ -145,6 +150,7 @@ final class PlanAccounts: ObservableObject {
         if let data = settings.data(forKey: "plans.usual"),
            let saved = try? JSONDecoder().decode([String: PlanAccount].self, from: data) { usual = saved }
         signedOut = Set(settings.stringArray(forKey: "plans.signedOut") ?? [])
+        lost = Set(settings.stringArray(forKey: "plans.lost") ?? [])
         if let data = settings.data(forKey: "plans.heard"),
            let saved = try? JSONDecoder().decode([String: HeardPlan].self, from: data) { heardPlans = saved }
         for cli in AgentSetupModel.clis where cli != "gemini" && usual[cli] == nil { usual[cli] = PlanAccount(id: cli, cli: cli) }
@@ -155,6 +161,17 @@ final class PlanAccounts: ObservableObject {
         settings.set(order, forKey: "plans.order")
         settings.set(try? JSONEncoder().encode(usual), forKey: "plans.usual")
         settings.set(Array(signedOut).sorted(), forKey: "plans.signedOut")
+        settings.set(Array(lost).sorted(), forKey: "plans.lost")
+    }
+
+    /// The CLI said this account is signed out: tasks stop starting on it,
+    /// and the lists say so, until it is signed in again.
+    func lostSignIn(_ id: String?, cli: String) {
+        let id = id ?? cli
+        guard account(id) != nil else { return }
+        lost.insert(id)
+        signedOut.insert(id)
+        save()
     }
 
     private func saveQuotas() {
@@ -276,6 +293,7 @@ final class PlanAccounts: ObservableObject {
     func heard(_ account: PlanAccount, signedIn: Bool, revision: Int) {
         guard self.account(account.id) == account, identityRevision(account.id) == revision,
               signedOut.contains(account.id) == signedIn else { return }
+        if signedIn, lost.contains(account.id) { return }
         if signedIn { signedOut.remove(account.id) } else { signedOut.insert(account.id) }
         save()
     }
@@ -450,6 +468,10 @@ final class PlanAccounts: ObservableObject {
                 guard permit.valid else { asking[account.id] = nil; return }
                 if let said = await Self.usage(cli, binary: binary, env: env, in: folder, permit: permit), permit.valid {
                     if cli == "codex" { heard(codexAsked: said, on: account.id) } else { heard(claudeUsage: said, on: account.id) }
+                } else if permit.valid {
+                    // No usage: its CLI says whether it is still signed in,
+                    // so the lists stop offering a plan whose token went.
+                    await remember(account, binary: binary, base: found.env, permit: permit)
                 }
                 if cli == "codex", permit.valid { await renew(account.id, binary: binary, env: env, in: folder, permit: permit) }
                 asking[account.id] = nil
@@ -606,6 +628,16 @@ final class PlanAccounts: ObservableObject {
     }
 
     /// Words that mean a plan turned a request away for its limits.
+    /// What a CLI says when its sign-in is gone: Claude Code's "Your access
+    /// token could not be refreshed. Please log out and sign in again.",
+    /// its "Please run /login", an expired or revoked OAuth token.
+    nonisolated static func signedOutWords(_ said: String) -> Bool {
+        let lower = said.lowercased()
+        return ["could not be refreshed", "please run /login", "not logged in", "oauth token has expired",
+                "oauth token has been revoked", "invalid_grant", "log out and sign in again", "authentication_error"]
+            .contains { lower.contains($0) }
+    }
+
     nonisolated static func limitWords(_ said: String) -> Bool {
         let lower = said.lowercased()
         return ["usage limit", "usage_limit", "rate limit", "rate_limit", "hit your", "weekly limit", "limit reached", "status\":429",
@@ -732,7 +764,7 @@ final class PlanAccounts: ObservableObject {
                 guard looking == mine else { return }
                 guard self.account(account.id) == account,
                       identityChanges[account.id, default: 0] == revision else { continue }
-                if who.signedIn { signedOut.remove(account.id) } else { signedOut.insert(account.id) }
+                if who.signedIn, !lost.contains(account.id) { signedOut.remove(account.id) } else { signedOut.insert(account.id) }
                 guard who.signedIn else {
                     // The CLI may retain the identity after its token goes.
                     var remembered = account
@@ -944,7 +976,10 @@ final class PlanAccounts: ObservableObject {
         current.email = who.email ?? account.email
         current.plan = settled(account.id, token: who.plan) ?? account.plan
         put(current)
-        if who.signedIn { signedOut.remove(account.id) } else { signedOut.insert(account.id) }
+        // Codex's `login status` reads its auth.json, which outlives a
+        // revoked token: only a sign-in takes a lost Codex account back.
+        if who.signedIn, account.cli == "codex", lost.contains(account.id) {
+        } else if who.signedIn { signedOut.remove(account.id); lost.remove(account.id) } else { signedOut.insert(account.id); lost.insert(account.id) }
         save()
     }
 
@@ -968,13 +1003,13 @@ final class PlanAccounts: ObservableObject {
             existing.plan = candidate.plan ?? existing.plan
             if heardPlans.removeValue(forKey: existing.id) != nil { saveHeard() }
             put(existing)
-            signedOut.remove(existing.id)
+            signedOut.remove(existing.id); lost.remove(existing.id)
             asked[existing.id] = nil
             save()
             return existing
         }
         extras.append(candidate)
-        signedOut.remove(candidate.id)
+        signedOut.remove(candidate.id); lost.remove(candidate.id)
         save()
         return candidate
     }
@@ -1118,7 +1153,7 @@ final class PlanAccounts: ObservableObject {
         AgentKey.keep(id, key: key)
         extras.append(account)
         order = order.filter { !$0.hasPrefix(cli) } + all(cli).map(\.id)
-        signedOut.remove(id)
+        signedOut.remove(id); lost.remove(id)
         save()
         authority.grant(cli)
         return nil
@@ -1141,7 +1176,7 @@ final class PlanAccounts: ObservableObject {
         account.tail = AgentKey.tail(key)
         put(account)
         quotas[id] = nil
-        signedOut.remove(id)
+        signedOut.remove(id); lost.remove(id)
         save()
         saveQuotas()
         authority.grant(account.cli)
@@ -1186,7 +1221,7 @@ final class PlanAccounts: ObservableObject {
         extras.removeAll { $0.id == id }
         order.removeAll { $0 == id }
         quotas[id] = nil
-        signedOut.remove(id)
+        signedOut.remove(id); lost.remove(id)
         if heardPlans.removeValue(forKey: id) != nil { saveHeard() }
         save()
         saveQuotas()

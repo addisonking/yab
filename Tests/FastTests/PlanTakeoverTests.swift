@@ -111,4 +111,37 @@ struct PlanTakeoverTests {
         let refusal = ChatItem(id: "r", kind: .message, text: words, state: .done)
         #expect(!Chat.visibleMessage(refusal, failed: true, failure: words))
     }
+
+    // 2026-12-02: Claude signed out and ChatGPT out of room, the routines
+    // failed on Claude while Gemini could have done them.
+    @Test func geminiStandsInAfterTheOtherSubscription() {
+        let everywhere = { (_: String) in true }
+        let onlyGemini = { (cli: String) in cli == "gemini" }
+        #expect(Agents.standIn(for: "claude", room: { $0 != "claude" }, here: everywhere, connected: everywhere) == "codex")
+        #expect(Agents.standIn(for: "claude", room: onlyGemini, here: everywhere, connected: everywhere) == "gemini")
+        // Gemini unable to do the work (no tools for a task nobody watches): nowhere.
+        #expect(Agents.standIn(for: "claude", room: onlyGemini, here: everywhere, connected: everywhere,
+                               takes: { $0 != "gemini" }) == nil)
+        // Its own plan with room: it stays.
+        #expect(Agents.standIn(for: "codex", room: everywhere, here: everywhere, connected: everywhere) == nil)
+        #expect(Agents.fallbacks("gemini").isEmpty)
+    }
+
+    @Test func aGoneTokenReadsAsSignedOut() {
+        #expect(PlanAccounts.signedOutWords("Your access token could not be refreshed. Please log out and sign in again."))
+        #expect(PlanAccounts.signedOutWords("Invalid API key · Please run /login"))
+        #expect(!PlanAccounts.signedOutWords("You've hit your weekly limit"))
+        #expect(!PlanAccounts.signedOutWords("Done: the rent is filed."))
+    }
+
+    // 2026-12-03: the 10:00 routine failed on ChatGPT with Codex's words.
+    @Test func codexsGoneTokenReadsAsSignedOut() {
+        #expect(PlanAccounts.signedOutWords("Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again."))
+    }
+
+    // 2026-12-03: a Gemini research task held 35 tabs at once.
+    @Test func openRemindsToCloseOnlyPastAFewTabs() {
+        #expect(Mcp.heldWords(Mcp.heldEnough).isEmpty)
+        #expect(Mcp.heldWords(Mcp.heldEnough + 1).contains("Close each one"))
+    }
 }

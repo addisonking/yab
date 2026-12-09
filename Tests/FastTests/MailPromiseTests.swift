@@ -169,7 +169,7 @@ struct MailPromiseTests {
         #expect(MailHTML.lit("<div>Sure, I <b>will</b> send them.</div>", promised: ["Sure, I will send them."])
                 == "<div>Sure, I <b>will</b> send them.</div>")
         // In text mail, across a line end, its apostrophe however it is written.
-        let text = "Hi Mark,\nSure, I’ll send them\nby Friday once the close is done.\nSam"
+        let text = "Hi Mark,\nSure, I’ll send them\nby Friday once the close is done.\nSerena"
         let lit = MailHTML.litText(text, promised: ["Sure, I'll send them by Friday once the close is done."])
         let marked = lit.runs.filter { $0.attributes.swiftUI.backgroundColor != nil }.map { String(lit[$0.range].characters) }
         #expect(marked == ["Sure, I’ll send them\nby Friday once the close is done."])

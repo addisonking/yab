@@ -4,8 +4,8 @@ import Testing
 
 struct GmailAccountLinkTests {
     @Test func accountByEmailGoesAsAuthuser() {
-        let link = URL(string: "https://mail.google.com/mail/u/sam@42nd.dev/#all/1a0ff36f10793923")!
-        #expect(Browser.gmailByPlace(link)?.absoluteString == "https://mail.google.com/mail/?authuser=sam@42nd.dev#all/1a0ff36f10793923")
+        let link = URL(string: "https://mail.google.com/mail/u/sam@2labs.test/#all/1a0ff36f10793923")!
+        #expect(Browser.gmailByPlace(link)?.absoluteString == "https://mail.google.com/mail/?authuser=sam@2labs.test#all/1a0ff36f10793923")
     }
 
     @Test func accountByPlaceStays() {

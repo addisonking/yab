@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 // Network's Search at the side and its drawer, Network conditions and
-// Request conditions, as Chromium's (DevNet.swift, DevNetPane.swift).
+// Request conditions, as a Chromium browser's (DevNet.swift, DevNetPane.swift).
 
 // MARK: - Search
 
@@ -25,7 +25,7 @@ struct NetSearchSide: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 2) {
-                // Aa and .* inside the field at its end, as Chromium's: the
+                // Aa and .* inside the field at its end, as a Chromium browser's: the
                 // words get what the side has left, never cut to "Sea".
                 HStack(spacing: 0) {
                     Symbol("magnifyingglass", size: 10).foregroundStyle(Palette.muted)
@@ -60,7 +60,7 @@ struct NetSearchSide: View {
         }
         .onChange(of: panel.focusSearch) { if panel.focusSearch { focused = true; panel.focusSearch = false } }
         // As typed: responses that came since are read too, a beat after
-        // the last key, as Chromium looks again.
+        // the last key, as a Chromium browser looks again.
         .task(id: panel.query) {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, !panel.query.isEmpty else { return }
@@ -121,8 +121,8 @@ struct NetSearchSide: View {
                                     }
                                     .font(DevMono.font(11))
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.leading, 20) // design: a hit under its request's name, as Chromium's
-                                    .padding(.trailing, 8) // design: a hit under its request's name, as Chromium's
+                                    .padding(.leading, 20) // design: a hit under its request's name, as a Chromium browser's
+                                    .padding(.trailing, 8) // design: a hit under its request's name, as a Chromium browser's
                                     .frame(height: 20)
                                     .contentShape(Rectangle())
                                 }
@@ -372,7 +372,7 @@ struct NetDrawerView: View {
     }
 }
 
-/// User agents to pretend to be, as Chromium's list has them.
+/// User agents to pretend to be, as a Chromium browser's list has them.
 enum NetAgents {
     static let all: [(String, String)] = [
         ("Chrome on Mac", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"),

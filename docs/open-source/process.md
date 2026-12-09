@@ -60,13 +60,21 @@ A human merges, always:
 
 A maintainer may push small fixes to a contributor's branch (with "Allow edits by maintainers") rather than ask for another round.
 
+Yab is developed in a private repository, and the public `main` is
+refreshed from it with every release ([sync.md](sync.md)). So after the
+merge, a maintainer ports the squash commit into the private repository with
+`scripts/open-source/port-pr.sh N`. It keeps the contributor as the author
+and adds `Public-Commit:` and `Public-PR:` trailers. Until a release carries
+that port, the release's sync refuses to replace the public tree, so a
+merged pull request can never be erased.
+
 ### 6. Release
 
 Releases are cut from `main` on the owner's go, on the maintainers' Macs (signing, notarization and the patched CEF build live there, not in GitHub). Each release:
 
 - adds its lines to the release notes, newest first, which feeds the in-app "What's new", the site's changelog and the appcast;
 - goes to the Nightly channel first and to Stable after it has run clean;
-- closes the issues it fixed, or comments on already-closed ones, with the version that has the fix, and adds `fixed in release`.
+- tells the issues it fixed: "Fixed in Yab X.Y.Z.", the `fixed in release` label, and closed as completed (see "Issues follow the register" below).
 
 Say "fixed" only once the reporter's scenario has passed on a built app. A merged pull request alone is "fix merged, not yet released".
 
@@ -82,6 +90,23 @@ The maintainers run coding agents (Claude Code, Codex) on the same issues contri
 
 The maintainers' internal request register (a database of every report, its reporters and what they were told) stays private, because it holds people's contact details. Its rows link to the public issue, and the issue is where the public state lives.
 
+## Issues follow the register
+
+Each register row with a public issue carries its number, and the issue follows the row's status. Nothing runs on a timer: an issue is told when a maintainer changes its row, and at every release.
+
+| Register status | Issue |
+| --- | --- |
+| In progress | label `in progress`, and once: "I'm working on this now." |
+| Fixed, not released | label `fix merged` |
+| Shipped | "Fixed in Yab X.Y.Z.", label `fixed in release`, closed as completed |
+| Won't | closed as not planned; an `arc-divergent` issue gets the wording from [CONTRIBUTING.md](../../CONTRIBUTING.md#product-conventions) |
+| Stale | label `needs repro`, and once a line asking for steps |
+| back to an open status | those labels come off; reopened only if it was closed this way |
+
+Each comment goes out once, ever; only `in progress`, `fix merged` and `needs repro` are added and removed, never other labels; and a person's issue is closed only when its row is Shipped or Won't. New register rows get a scrubbed public issue (no names, emails or private details), and an issue a person opens gets a register row linked to it.
+
+After each Nightly is published, `release.sh` runs `scripts/open-source/issues.sh <version>` in the background, right after the register's rows for that release move to Shipped. It never fails a release; it logs to `~/Library/Logs/yab-issues-<version>.log`, and `YAB_ISSUES_SYNC=0` skips it. The register side (its commands, columns and dry run) lives with the register, in the maintainers' private site repository.
+
 ## Setting it up
 
 What the owner adds or changes before the repository goes public. Nothing here is done yet.
@@ -95,7 +120,7 @@ None. CI builds and signs ad hoc. No signing certificate, notarization credentia
 - **Actions › General › Fork pull request workflows from outside collaborators:** "Require approval for all outside collaborators". A maintainer presses Approve before a newcomer's workflows run.
 - **Actions › General › Workflow permissions:** "Read repository contents" by default (each workflow asks for the little more it needs).
 - **Actions › Runners:** no self-hosted runners on this repository or its organization's public runner groups, ever.
-- **Branches › main:** a ruleset requiring a pull request, 1 approving review from a code owner, dismissal of stale approvals on new pushes, the status checks "Parse and design checks", "Build Yab Dev" and "Swift tests", linear history, and no force pushes.
+- **Branches › main:** a ruleset requiring a pull request, 1 approving review from a code owner, dismissal of stale approvals on new pushes, the status checks "Parse and design checks", "Build Yab Dev" and "Swift tests", linear history, and no force pushes. The release sync pushes its commit straight to `main` ([sync.md](sync.md)), so the account it pushes as is on the ruleset's bypass list (repository admins); the bypass covers the pull request and status check rules, never force pushes.
 - **Code security:** enable private vulnerability reporting, Dependabot alerts, and secret scanning with push protection.
 - **General:** allow squash merging only; enable "Always suggest updating pull request branches"; enable Discussions if wanted.
 - **Labels:** run the "Labels" workflow once (Actions › Labels › Run workflow) to create everything in `.github/labels.yml`.

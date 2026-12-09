@@ -48,10 +48,31 @@ public struct MailtoLink: Equatable {
     /// its draft by.
     public var people: [String] { (to + cc + bcc).map { $0.lowercased() } }
 
-    /// "a@x.com,b@y.com", percent-encoded or not, as the addresses that read as one.
+    /// "a@x.com,b@y.com", percent-encoded or not, as the addresses that read
+    /// as one. A page that encodes the whole list (encodeURIComponent) writes
+    /// its commas as %2C, which part it too; a comma inside quotes is part of
+    /// an address ("last,first"@x.com). The list is parted as written and
+    /// each part read alone, so one that doesn't decode leaves the others.
     static func addresses(_ list: String) -> [String] {
-        list.split(separator: ",").compactMap { part in
-            let address = (String(part).removingPercentEncoding ?? String(part)).trimmingCharacters(in: .whitespaces)
+        var parts = [""]
+        var quoted = false, escaped = false
+        var rest = Substring(list)
+        while let first = rest.first {
+            var character = first
+            var written = String(first)
+            if first == "%", let byte = UInt8(rest.dropFirst().prefix(2), radix: 16), byte < 0x80 {
+                character = Character(Unicode.Scalar(byte))
+                written = String(rest.prefix(3))
+            }
+            rest = rest.dropFirst(written.count)
+            if escaped { escaped = false }
+            else if quoted, character == "\\" { escaped = true }
+            else if character == "\"" { quoted.toggle() }
+            else if character == ",", !quoted { parts.append(""); continue }
+            parts[parts.count - 1] += written
+        }
+        return parts.compactMap { part in
+            let address = (part.removingPercentEncoding ?? part).trimmingCharacters(in: .whitespaces)
             return MailAddress.valid(address) ? address : nil
         }
     }

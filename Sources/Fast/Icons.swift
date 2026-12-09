@@ -61,17 +61,17 @@ final class Favicons {
     private var own = Held(limit: 300)
     private var ownFailed: Set<String> = []
     /// The icon each tab wears that its page named for itself (`wearOwn`),
-    /// one per tab: an icon arriving for the site
+    /// as a Chromium browser keeps a favicon per tab: an icon arriving for the site
     /// goes on the site's tabs that wear the site's, not over these. A
     /// Notion tab wearing its page's icon took the next one kept for
     /// notion.so, the other Notion tab's.
     private let worn = NSMapTable<Tab, NSImage>.weakToWeakObjects()
-    /// Each tab's latest ask (`fetch(for:)`), as Chromium drops a download
+    /// Each tab's latest ask (`fetch(for:)`), as a Chromium browser drops a download
     /// its page's newer icons replaced: what an older ask brings in late
     /// is not worn over a newer one's.
     private let asked = NSMapTable<Tab, NSNumber>.weakToStrongObjects()
 
-    /// The icon each page last wore, by its address (`page`), as Chromium's
+    /// The icon each page last wore, by its address (`page`), as a Chromium browser's
     /// history keeps one per page URL (FaviconService's icon mapping, page
     /// URL to icon URL) and finds a page's by its address before the page
     /// is in, the host's only for a page with none (fallback_to_host).
@@ -305,7 +305,7 @@ final class Favicons {
             if let old { dropped.insert(old); pageOrder.removeAll { $0 == key } }
             pageOrder.append(key)
         }
-        // The pages worn longest ago go past the limit, as Chromium's history
+        // The pages worn longest ago go past the limit, as a Chromium browser's history
         // lets its favicons go with the visits.
         while pageOrder.count > Favicons.pageLimit {
             if let old = table.removeValue(forKey: pageOrder.removeFirst()) { dropped.insert(old) }
@@ -611,7 +611,7 @@ final class Favicons {
     ///
     /// An icon written into the page (`data:`, or a `blob:` its script
     /// made) is that page's alone, even where the site has none kept:
-    /// Notion's emoji is one page's, and kept for notion.so it would go on
+    /// Notion's emoji is one page's, and kept as notion.so's it would go on
     /// every Notion tab, its bookmarks and its row under the field.
     nonisolated static func plan(kept: Bool, source: String, fresh: Bool, names: String?,
                                  changed: Bool, shy: Bool, rechecked: Bool) -> Plan {
@@ -643,7 +643,7 @@ final class Favicons {
     ///
     /// One already had this session is worn again without asking, a
     /// script's change too: a page that switches between two icons (an
-    /// unread count, a timer's) is followed at every switch, as Chromium
+    /// unread count, a timer's) is followed at every switch, as a Chromium browser
     /// and Arc follow it, and fetches each only once. `refresh`, a
     /// script's change, asks again for one that failed.
     private func wearOwn(_ candidates: [URL], on tab: Tab, at page: URL, dark: Bool, otherwise kept: NSImage?, refresh: Bool = false,
@@ -1347,6 +1347,11 @@ final class Favicons {
 /// without pause is told at most every `settle` milliseconds.
 /// The icons the page came with are written down (`__yabIconBorn`), for
 /// the probe to tell them from those its script put in.
+/// It also tells once when it starts (0): the head is parsed and its icons
+/// named, so the icon is asked for then, not only when the page finishes
+/// loading. A google.com search reloads itself into another document at
+/// once (`&sei=`), and that one can go on loading for good: its tab wore a
+/// letter (row 3104). The finish still asks for a page with no head.
 final class IconRelay: NSObject, PageScriptReceiving {
     static let name = "yabIcon"
     weak var tab: Tab?
@@ -1359,9 +1364,15 @@ final class IconRelay: NSObject, PageScriptReceiving {
                let title = snapshot["title"], let icon = snapshot["icon"] {
                 tab.observedCountIcon(title: title, icon: icon)
             } else {
-                Favicons.shared.fetch(for: tab, changed: true)
+                Favicons.shared.fetch(for: tab, changed: IconRelay.changed(by: message.body))
             }
         }
+    }
+
+    /// Whether a tell is a change the page's script made (1) rather than
+    /// the page's own icons, named once its head is parsed (0).
+    static func changed(by body: Any) -> Bool {
+        (body as? NSNumber)?.intValue != 0
     }
 
     /// How long a change waits to be told, in milliseconds: a moment for it
@@ -1429,6 +1440,7 @@ final class IconRelay: NSObject, PageScriptReceiving {
         attributes: true, attributeOldValue: true, attributeFilter: ['href', 'rel', 'media', 'sizes', 'type'] });
       prove();
       var seen = icons(), timer = 0;
+      h.postMessage(0);
       function tell() {
         timer = 0;
         var now = icons();

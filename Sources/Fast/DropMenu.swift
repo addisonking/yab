@@ -228,7 +228,7 @@ final class DropList: ObservableObject {
     var pick: (Int?) -> Void = { _ in }
 
     /// Told when a box is ticked or cleared, with every line that is on:
-    /// a list of boxes stays open while they change.
+    /// a list of boxes stays open while they change, as a launcher's filters do.
     var ticked: ((Set<Int>) -> Void)?
     /// How tall it grows before it scrolls.
     let tallest: CGFloat
@@ -479,7 +479,7 @@ struct DropListView: View {
 }
 
 /// A row's box: a rounded square outline, filled in the words' ink with a
-/// tick in the plate's when on.
+/// tick in the plate's when on, as a launcher's filters draw theirs.
 struct DropBox: View {
     let on: Bool
 
@@ -526,7 +526,7 @@ enum DropPopup {
         let width = asked ?? max(face.width + 2 * DropListView.pad, widest(list) + 2 * DropListView.pad, 180)
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? .infinite
         // The words in the list stand under the words on the face, the
-        // list running past the window's edge if it must.
+        // list running past the window's edge as a launcher's does.
         var x = trailing ? face.maxX + DropListView.pad - width : face.minX - DropListView.pad
         x = min(max(x, screen.minX + 8), screen.maxX - width - 8)
         var y = face.minY - 4 - height
@@ -577,7 +577,7 @@ enum DropPopup {
         panel.alphaValue = fade ? 0 : 1
         panel.makeKeyAndOrderFront(nil)
         // The search takes the keyboard as the list comes up, so typing
-        // filters at once.
+        // filters at once, as in a launcher.
         host.layoutSubtreeIfNeeded()
         panel.focusSearch()
         guard fade else { return }

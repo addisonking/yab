@@ -1,6 +1,8 @@
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 63b674b..1eda2fb 100644
 --- a/cef/libcef/browser/browser_contents_delegate.cc
 +++ b/cef/libcef/browser/browser_contents_delegate.cc
-@@ -15,6 +15,7 @@
+@@ -16,6 +16,7 @@
  #include "cef/libcef/browser/native/cursor_util.h"
  #include "cef/libcef/common/api_version_util.h"
  #include "cef/libcef/common/frame_util.h"
@@ -8,12 +10,10 @@
  #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
  #include "chrome/common/chrome_result_codes.h"
  #include "components/input/native_web_keyboard_event.h"
-@@ -655,6 +656,30 @@
-       handler->OnLoadingProgressChange(browser(), progress);
-     }
+@@ -734,6 +735,30 @@ void CefBrowserContentsDelegate::LoadProgressChanged(double progress) {
    }
-+}
-+
+ }
+ 
 +// Chrome's startup ends (the after-startup queue and the BEST_EFFORT fence of
 +// AfterStartupTaskUtils) on its startup tab: first painted, or loaded and
 +// idle. CEF opens no such tab, and an embedder's pages come later, often
@@ -36,12 +36,16 @@
 +void CefBrowserContentsDelegate::OnVisibilityChanged(
 +    content::Visibility visibility) {
 +  MaybeEndStartup(web_contents());
- }
- 
++}
++
  void CefBrowserContentsDelegate::DidStopLoading() {
+   // Notify all renderers that loading has stopped. We used to use
+   // RenderFrameObserver::DidStopLoading in the renderer process but that was
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 5314544..5ced397 100644
 --- a/cef/libcef/browser/browser_contents_delegate.h
 +++ b/cef/libcef/browser/browser_contents_delegate.h
-@@ -163,6 +163,8 @@
+@@ -171,6 +171,8 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
    void PrimaryMainDocumentElementAvailable() override;
    void LoadProgressChanged(double progress) override;
    void DidStopLoading() override;
@@ -50,9 +54,11 @@
    void DidFinishNavigation(
        content::NavigationHandle* navigation_handle) override;
    void DidFailLoad(content::RenderFrameHost* render_frame_host,
+diff --git a/chrome/browser/after_startup_task_utils.cc b/chrome/browser/after_startup_task_utils.cc
+index dfa3f2c..24a619c 100644
 --- a/chrome/browser/after_startup_task_utils.cc
 +++ b/chrome/browser/after_startup_task_utils.cc
-@@ -425,6 +425,11 @@
+@@ -464,6 +464,11 @@ bool AfterStartupTaskUtils::IsBrowserStartupComplete() {
    return ::IsBrowserStartupComplete();
  }
  
@@ -62,11 +68,13 @@
 +}
 +
  void AfterStartupTaskUtils::UnsafeResetForTesting() {
-   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-   DCHECK(GetAfterStartupTasks().empty());
+   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
+   CHECK(GetAfterStartupTasks().empty(), base::NotFatalUntil::M162);
+diff --git a/chrome/browser/after_startup_task_utils.h b/chrome/browser/after_startup_task_utils.h
+index c4f8e38..70af1af 100644
 --- a/chrome/browser/after_startup_task_utils.h
 +++ b/chrome/browser/after_startup_task_utils.h
-@@ -112,6 +112,12 @@
+@@ -113,6 +113,12 @@ class AfterStartupTaskUtils {
    // PostTask() API instead.
    static bool IsBrowserStartupComplete();
  

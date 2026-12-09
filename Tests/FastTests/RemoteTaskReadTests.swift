@@ -307,7 +307,9 @@ private final class RemoteReadSite: @unchecked Sendable {
             guard head.range(of: Data("\r\n\r\n".utf8)) != nil else {
                 if complete { self.finish(connection) } else { self.receive(connection, head) }; return
             }
-            self.requestHeader = String(decoding: head, as: UTF8.self)
+            let header = String(decoding: head, as: UTF8.self)
+            // A later favicon request must not replace the owned document's cookie evidence.
+            if header.hasPrefix("GET /owned-read ") { self.requestHeader = header }
             let body = Data("<!doctype html><title>Owned native read page</title><body><h1>Owned actual HTTP response</h1><p>Only disposable loopback data.</p></body>".utf8)
             var response = Data("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
             response.append(body)

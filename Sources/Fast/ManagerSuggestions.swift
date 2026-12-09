@@ -177,9 +177,9 @@ enum SuggestRows {
 
     static func build(_ input: Input) -> [SuggestRow] {
         var rows = listed(input)
-        // Under a pending conditional get, the passkey footer: after the rows,
+        // Under a pending conditional get, Chrome's footer: after the rows,
         // before All Passwords. It stands alone where nothing else would
-        // say anything but where Yab looked.
+        // say anything but where Yab looked, as a Chromium browser's list does.
         guard let request = input.otherPasskey else { return rows }
         if rows.first?.kind == .nothing { rows = [] }
         let footer = SuggestRow(kind: .otherPasskey(request), group: (rows.last?.group ?? 0) + 1,
@@ -209,7 +209,7 @@ enum SuggestRows {
         }
         let connected = !input.managers.isEmpty
         // The site's passkeys first, one row each, a passkey and a password
-        // of the same name both.
+        // of the same name both, as a Chromium browser lists them.
         let keys = input.passkeys.map {
             SuggestRow(kind: .passkey($0), group: -1, title: $0.user.isEmpty ? "No name" : $0.user, detail: $0.detail, host: host)
         }
@@ -381,7 +381,7 @@ enum SuggestRows {
         return keys + rows
     }
 
-    /// A strong password: four groups of four, letters
+    /// A strong password as the system browser makes them: four groups of four, letters
     /// and digits, no look-alikes.
     static func strongPassword() -> String {
         let letters = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
@@ -666,7 +666,7 @@ extension Browser {
             pickedInto = tab.id
             ChromiumWebAuthn.choose(key)
         case .otherPasskey(let request):
-            // The footer opens the modal sheet for the same request.
+            // The modal sheet for the same request, as a Chromium browser's footer opens its dialog.
             dropChoice()
             noteFilled(tab)
             pickedInto = tab.id
@@ -738,7 +738,8 @@ extension Browser {
     }
 
     /// A sign-in filled shows as itself, the name and the dots in its boxes:
-    /// no green dot or source tag on them (asked 2026-10-27). Cards and addresses keep theirs.
+    /// no green dot or source tag on them (asked 2026-10-27), as the system browser's
+    /// and Radian's fills have none. Cards and addresses keep theirs.
     func markFilled(_ tab: Tab, from source: String) {}
 
     private func noteFilled(_ tab: Tab) {

@@ -1,6 +1,8 @@
---- a/cef/BUILD.gn	2026-10-26 23:23:13
-+++ b/cef/BUILD.gn	2026-10-26 23:25:55
-@@ -1115,6 +1115,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index 48b4d56..0c36be1 100644
+--- a/cef/BUILD.gn
++++ b/cef/BUILD.gn
+@@ -1152,6 +1152,8 @@ source_set("libcef_static") {
        "libcef/browser/views/view_util_mac.mm",
        "libcef/browser/views/external_consent.cc",
        "libcef/browser/views/external_consent.h",
@@ -9,8 +11,10 @@
        "libcef/browser/views/external_host_mac.h",
        "libcef/browser/views/external_host_mac.mm",
        "libcef/browser/views/external_text_input.h",
---- a/cef/include/cef_browser.h	2026-10-26 23:23:13
-+++ b/cef/include/cef_browser.h	2026-10-26 23:25:55
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index df3ce3f..e63f508 100644
+--- a/cef/include/cef_browser.h
++++ b/cef/include/cef_browser.h
 @@ -51,6 +51,7 @@
  
  // Experimental Yab source-build capability, absent from official CEF SDKs.
@@ -19,7 +23,7 @@
  
  class CefBrowserHost;
  class CefClient;
-@@ -1137,6 +1138,18 @@
+@@ -1169,6 +1170,18 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    ///
    /*--cef(added=experimental)--*/
    virtual bool SetPageFrozen(bool frozen) = 0;
@@ -36,10 +40,12 @@
 +  /*--cef(added=experimental)--*/
 +  virtual bool FinishNativePrint(const CefString& request) = 0;
  #endif
- };
  
---- a/cef/include/cef_display_handler.h	2026-10-26 23:23:13
-+++ b/cef/include/cef_display_handler.h	2026-10-26 23:25:55
+ #if CEF_API_ADDED(15800)
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index 793989a..f174b65 100644
+--- a/cef/include/cef_display_handler.h
++++ b/cef/include/cef_display_handler.h
 @@ -53,6 +53,7 @@
  #define CEF_YAB_SELECT_MENU_VERSION 1
  #define CEF_YAB_EXTENSION_HOOKS_VERSION 1
@@ -48,7 +54,7 @@
  
  ///
  /// Implement this interface to handle events related to browser display state.
-@@ -262,6 +263,27 @@
+@@ -262,6 +263,27 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual void OnPageDiscardedChange(CefRefPtr<CefBrowser> browser,
                                       bool discarded) {}
@@ -76,8 +82,10 @@
  #endif
  
  #if CEF_API_ADDED(13700)
---- a/cef/libcef/browser/browser_host_base.cc	2026-10-26 23:23:13
-+++ b/cef/libcef/browser/browser_host_base.cc	2026-10-26 23:25:55
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index f73ea09..a47b836 100644
+--- a/cef/libcef/browser/browser_host_base.cc
++++ b/cef/libcef/browser/browser_host_base.cc
 @@ -33,6 +33,9 @@
  #include "content/public/browser/download_manager.h"
  #include "content/public/browser/download_request_utils.h"
@@ -88,12 +96,10 @@
  #include "base/functional/callback_helpers.h"
  #include "content/public/browser/file_select_listener.h"
  #include "content/public/browser/navigation_controller.h"
-@@ -1069,6 +1072,20 @@
-   }
-   web_contents->SetPageFrozen(frozen);
+@@ -1081,6 +1084,20 @@ bool CefBrowserHostBase::SetPageFrozen(bool frozen) {
    return true;
-+}
-+
+ }
+ 
 +bool CefBrowserHostBase::FinishNativePrint(const CefString& request) {
 +  if (!CEF_CURRENTLY_ON_UIT()) {
 +    DCHECK(false) << "called on invalid thread";
@@ -106,12 +112,16 @@
 +#else
 +  return false;
 +#endif
- }
- 
++}
++
  void CefBrowserHostBase::ReplaceMisspelling(const CefString& word) {
---- a/cef/libcef/browser/browser_host_base.h	2026-10-26 23:23:13
-+++ b/cef/libcef/browser/browser_host_base.h	2026-10-26 23:25:55
-@@ -285,6 +285,7 @@
+   if (!CEF_CURRENTLY_ON_UIT()) {
+     CEF_POST_TASK(
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 58c01de..d1fe853 100644
+--- a/cef/libcef/browser/browser_host_base.h
++++ b/cef/libcef/browser/browser_host_base.h
+@@ -290,6 +290,7 @@ class CefBrowserHostBase : public CefBrowserHost,
    bool IsPageDiscarded() override;
    bool RestoreDiscardedPage() override;
    bool SetPageFrozen(bool frozen) override;
@@ -119,8 +129,10 @@
  
    // CefBrowser methods:
    bool IsValid() override;
---- a/cef/libcef/browser/views/external_host_mac.mm	2026-10-26 23:23:13
-+++ b/cef/libcef/browser/views/external_host_mac.mm	2026-10-26 23:25:55
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index 0f305ec..e44e0a3 100644
+--- a/cef/libcef/browser/views/external_host_mac.mm
++++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -22,6 +22,7 @@
  #include "cef/include/cef_values.h"
  #include "mojo/public/cpp/bindings/receiver.h"
@@ -129,7 +141,7 @@
  #include "chrome/browser/extensions/external_action_origin.h"
  #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
  #include "ui/compositor/compositor.h"
-@@ -457,6 +458,7 @@
+@@ -457,6 +458,7 @@ void InstallExtensionHooks() {
    hooks.popup_closed = &PopupClosed;
    hooks.tab_created = &TabCreated;
    InstallConsentHooks();
@@ -137,92 +149,9 @@
  }
  
  bool ReplySelect(CefRefPtr<CefBrowserView> browser_view, int token, int index) {
---- a/chrome/browser/extensions/external_action_origin.h	2026-10-26 23:23:13
-+++ b/chrome/browser/extensions/external_action_origin.h	2026-10-26 23:25:55
-@@ -57,6 +57,13 @@
-       nullptr;
-   // |dialog| is closing (answered, canceled, profile or extension gone).
-   void (*uninstall_closed)(ExtensionUninstallDialog* dialog) = nullptr;
-+  // A page-initiated print (window.print or the PDF viewer) is about to open
-+  // Chrome's print preview. Return true to take over: |done| ends the original
-+  // native request (renderer resumes, "afterprint") and must run exactly once.
-+  bool (*print_request)(content::WebContents* contents,
-+                        content::RenderFrameHost* frame,
-+                        bool scripted,
-+                        base::OnceClosure done) = nullptr;
- };
- inline ExternalExtensionHooks& GetExternalExtensionHooks() {
-   static ExternalExtensionHooks hooks;
---- a/chrome/browser/printing/print_view_manager.cc	2026-10-25 13:28:58
-+++ b/chrome/browser/printing/print_view_manager.cc	2026-10-26 23:25:55
-@@ -3,6 +3,8 @@
- // found in the LICENSE file.
- 
- #include "chrome/browser/printing/print_view_manager.h"
-+#include "base/functional/callback_helpers.h"
-+#include "chrome/browser/extensions/external_action_origin.h"
- 
- #include <map>
- #include <memory>
-@@ -576,6 +578,18 @@
-     }
-   }
- 
-+  if (auto hook = extensions::GetExternalExtensionHooks().print_request) {
-+    // The embedder shows its own print UI. Unblock the renderer for its PDF
-+    // generation; the script stays suspended until |done| finishes the request.
-+    if (hook(web_contents(), print_preview_rfh_, /*scripted=*/true,
-+             base::BindOnce(&PrintViewManager::PrintPreviewDone,
-+                            weak_factory_.GetWeakPtr()))) {
-+      PrintPreviewAlmostDone();
-+      PrintPreviewAllowedForTesting();
-+      return;
-+    }
-+  }
-+
-   auto* dialog_controller = PrintPreviewDialogController::GetInstance();
-   CHECK(dialog_controller);
-   mojom::RequestPrintPreviewParams params;
-@@ -625,6 +639,16 @@
-   // Also check it is active. Only active RFHs should show UI elements.
-   if (!render_frame_host->IsActive()) {
-     return;
-+  }
-+
-+  if (auto hook = extensions::GetExternalExtensionHooks().print_request;
-+      hook && !params->webnode_only) {
-+    // Nothing to resume: this request has no suspended script.
-+    if (hook(web_contents(), render_frame_host, /*scripted=*/false,
-+             base::DoNothing())) {
-+      PrintPreviewAllowedForTesting();
-+      return;
-+    }
-   }
- 
-   if (params->webnode_only) {
---- /dev/null
-+++ b/cef/libcef/browser/views/external_print.h
-@@ -0,0 +1,20 @@
-+// Embedder print UI for page-initiated prints.
-+#ifndef CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_PRINT_H_
-+#define CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_PRINT_H_
-+#pragma once
-+
-+#include <string>
-+
-+namespace content {
-+class WebContents;
-+}
-+
-+namespace cef::external_host {
-+// Sets Chrome's print hook when the process runs with --yab-native-print
-+// (idempotent). UI thread.
-+void InstallPrintHooks();
-+// Finishes the print request |token| of |contents|. False if unknown.
-+bool FinishPrint(content::WebContents* contents, const std::string& token);
-+}  // namespace cef::external_host
-+
-+#endif  // CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_PRINT_H_
+diff --git a/cef/libcef/browser/views/external_print.cc b/cef/libcef/browser/views/external_print.cc
+new file mode 100644
+index 0000000..673c140
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_print.cc
 @@ -0,0 +1,137 @@
@@ -363,3 +292,96 @@
 +}
 +
 +}  // namespace cef::external_host
+diff --git a/cef/libcef/browser/views/external_print.h b/cef/libcef/browser/views/external_print.h
+new file mode 100644
+index 0000000..c81b9c5
+--- /dev/null
++++ b/cef/libcef/browser/views/external_print.h
+@@ -0,0 +1,20 @@
++// Embedder print UI for page-initiated prints.
++#ifndef CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_PRINT_H_
++#define CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_PRINT_H_
++#pragma once
++
++#include <string>
++
++namespace content {
++class WebContents;
++}
++
++namespace cef::external_host {
++// Sets Chrome's print hook when the process runs with --yab-native-print
++// (idempotent). UI thread.
++void InstallPrintHooks();
++// Finishes the print request |token| of |contents|. False if unknown.
++bool FinishPrint(content::WebContents* contents, const std::string& token);
++}  // namespace cef::external_host
++
++#endif  // CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_PRINT_H_
+diff --git a/chrome/browser/extensions/external_action_origin.h b/chrome/browser/extensions/external_action_origin.h
+index f640da0..3496b23 100644
+--- a/chrome/browser/extensions/external_action_origin.h
++++ b/chrome/browser/extensions/external_action_origin.h
+@@ -57,6 +57,13 @@ struct ExternalExtensionHooks {
+       nullptr;
+   // |dialog| is closing (answered, canceled, profile or extension gone).
+   void (*uninstall_closed)(ExtensionUninstallDialog* dialog) = nullptr;
++  // A page-initiated print (window.print or the PDF viewer) is about to open
++  // Chrome's print preview. Return true to take over: |done| ends the original
++  // native request (renderer resumes, "afterprint") and must run exactly once.
++  bool (*print_request)(content::WebContents* contents,
++                        content::RenderFrameHost* frame,
++                        bool scripted,
++                        base::OnceClosure done) = nullptr;
+ };
+ inline ExternalExtensionHooks& GetExternalExtensionHooks() {
+   static ExternalExtensionHooks hooks;
+diff --git a/chrome/browser/printing/print_view_manager.cc b/chrome/browser/printing/print_view_manager.cc
+index 49a87cb..87839c4 100644
+--- a/chrome/browser/printing/print_view_manager.cc
++++ b/chrome/browser/printing/print_view_manager.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/printing/print_view_manager.h"
++#include "base/functional/callback_helpers.h"
++#include "chrome/browser/extensions/external_action_origin.h"
+ 
+ #include <map>
+ #include <memory>
+@@ -576,6 +578,18 @@ void PrintViewManager::OnScriptedPrintPreviewCallback(
+     }
+   }
+ 
++  if (auto hook = extensions::GetExternalExtensionHooks().print_request) {
++    // The embedder shows its own print UI. Unblock the renderer for its PDF
++    // generation; the script stays suspended until |done| finishes the request.
++    if (hook(web_contents(), print_preview_rfh_, /*scripted=*/true,
++             base::BindOnce(&PrintViewManager::PrintPreviewDone,
++                            weak_factory_.GetWeakPtr()))) {
++      PrintPreviewAlmostDone();
++      PrintPreviewAllowedForTesting();
++      return;
++    }
++  }
++
+   auto* dialog_controller = PrintPreviewDialogController::GetInstance();
+   CHECK(dialog_controller);
+   mojom::RequestPrintPreviewParams params;
+@@ -627,6 +641,16 @@ void PrintViewManager::OnRequestPrintPreviewCallback(
+     return;
+   }
+ 
++  if (auto hook = extensions::GetExternalExtensionHooks().print_request;
++      hook && !params->webnode_only) {
++    // Nothing to resume: this request has no suspended script.
++    if (hook(web_contents(), render_frame_host, /*scripted=*/false,
++             base::DoNothing())) {
++      PrintPreviewAllowedForTesting();
++      return;
++    }
++  }
++
+   if (params->webnode_only) {
+     PrintPreviewForWebNode(render_frame_host);
+   }

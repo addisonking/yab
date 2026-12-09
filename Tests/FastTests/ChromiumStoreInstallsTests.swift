@@ -17,7 +17,7 @@ struct ChromiumStoreInstallsTests {
         .init(id: id(letter), version: version, location: location, path: path ?? "\(root)/\(id(letter))/\(digest)")
     }
 
-    /// A real, long-used profile on 2026-11-06: store extensions loaded unpacked from
+    /// A developer's Mac on 2026-11-06: store extensions loaded unpacked from
     /// Yab's kept packages move; a developer's folder, one already from the
     /// store and one the list doesn't call a store install stay.
     @Test func onlyStorePackagesLoadedUnpackedMove() {

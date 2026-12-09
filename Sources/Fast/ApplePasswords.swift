@@ -498,11 +498,21 @@ actor ApplePasswords {
     /// Writes one message and reads until a reply to `cmd` (or `also`), after
     /// every request before it: one reply read at a time. Messages cross as
     /// JSON bytes, which are Sendable.
-    private func exchange(_ message: [String: Any], cmd: Int, also: Int? = nil, wait: TimeInterval) async throws -> [String: Any] {
+    private func exchange(_ message: [String: Any], cmd: Int, also: Int? = nil, wait: TimeInterval,
+                          owner: (generation: UUID, pairing: UUID)? = nil,
+                          maySend: @escaping @Sendable () async -> Bool = { true }) async throws -> [String: Any] {
         let sent = try JSONSerialization.data(withJSONObject: message)
         let previous = tail
         let task = Task<Data, Error> {
             _ = await previous?.value
+            // Waiting our turn is not a continuing request from the person.
+            // Recheck only now, before this command can raise Apple's UI.
+            try Task.checkCancellation()
+            guard await maySend() else { throw CancellationError() }
+            try Task.checkCancellation()
+            if let owner {
+                guard generation == owner.generation, pairingID == owner.pairing, paired else { throw Failure.notPaired }
+            }
             let pipe = try running()
             if cmd == 16 || cmd == 17 { Self.log.notice("code helper request cmd \(cmd), timeout \(wait)") }
             try pipe.write(try JSONSerialization.jsonObject(with: sent))
@@ -524,12 +534,23 @@ actor ApplePasswords {
                     let shape = object["payload"].map { String(describing: type(of: $0)) } ?? "missing"
                     Self.log.notice("code helper reply cmd \(got), payload type \(shape, privacy: .public)")
                 }
-                if got == cmd || got == also { return try JSONSerialization.data(withJSONObject: object) }
+                if got == cmd || got == also {
+                    // Once written, drain its answer even if the caller went
+                    // away: it must not become the next request's reply.
+                    try Task.checkCancellation()
+                    return try JSONSerialization.data(withJSONObject: object)
+                }
             }
         }
         tail = Task { _ = try? await task.value }
         let data: Data
-        do { data = try await task.value }
+        do {
+            data = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+        }
         catch {
             if cmd == 16 || cmd == 17 { Self.log.error("code helper exchange failed cmd \(cmd)") }
             throw error
@@ -611,7 +632,8 @@ actor ApplePasswords {
     // MARK: requests
 
     private func request(_ cmd: Int, qid: String, url: String?, _ body: [String: Any],
-                         also: Int? = nil, wait: TimeInterval) async throws -> [String: Any] {
+                         also: Int? = nil, wait: TimeInterval,
+                         maySend: @escaping @Sendable () async -> Bool = { true }) async throws -> [String: Any] {
         guard paired, let session else { throw Failure.notPaired }
         let id = generation
         let pairing = pairingID
@@ -620,7 +642,8 @@ actor ApplePasswords {
         let payload = try JSONSerialization.data(withJSONObject: ["QID": qid, "SMSG": smsg])
         message["payload"] = String(decoding: payload, as: UTF8.self)
         if let url { message["url"] = url }
-        let reply = try await exchange(message, cmd: cmd, also: also, wait: wait * patience)
+        let reply = try await exchange(message, cmd: cmd, also: also, wait: wait * patience,
+                                       owner: (id, pairing), maySend: maySend)
         guard generation == id, pairingID == pairing, paired else { throw Failure.notPaired }
         var smsgBack = (reply["payload"] as? [String: Any])?["SMSG"]
         if smsgBack == nil, let text = reply["payload"] as? String, let data = text.data(using: .utf8) {
@@ -671,9 +694,9 @@ actor ApplePasswords {
     func asksBeforeFilling(_ host: String) -> Bool { asksToFill[host] ?? false }
 
     /// One login's password: the helper asks Touch ID first.
-    func password(host: String, user: String) async throws -> String {
+    func password(host: String, user: String, mayRead: @escaping @Sendable () async -> Bool = { true }) async throws -> String {
         let answer = try await request(5, qid: "CmdGetPassword4LoginName", url: host,
-                                       ["ACT": 2, "URL": host, "USR": user], wait: 120)
+                                       ["ACT": 2, "URL": host, "USR": user], wait: 120, maySend: mayRead)
         let entries = Self.entries(answer)
         let entry = entries.first { ($0["sites"] as? [String] ?? []).contains(host) && $0["USR"] as? String == user }
             ?? entries.first { $0["USR"] as? String == user } ?? entries.first
@@ -777,6 +800,8 @@ struct AppleVault: ManagerAdapter {
     let depth = ManagerVault.Depth.vault
     let saves = true
     var passwords = ApplePasswords.shared
+    /// A queued secret read still belongs to this page and the person's pick.
+    var mayReadSecret: @Sendable () async -> Bool = { true }
     /// Paired by now, asking for the code if it has to.
     var connect: @Sendable () async -> Bool = { await ApplePasswordsPairing.connected() }
 
@@ -795,8 +820,13 @@ struct AppleVault: ManagerAdapter {
         guard await passwords.isPaired else { throw ManagerVault.Failure.locked }
         let found = try await passwords.logins(for: host)
         return ManagerVault.tidy(found.map { entry in
-            ManagerVault.Login(provider: provider, item: host + "\u{1}" + entry.user, title: entry.title ?? entry.user,
-                               user: entry.user, urls: entry.sites.isEmpty ? [host] : entry.sites)
+            // Apple's paired helper returned this login for the host asked,
+            // including its shared-credential associations. Keep those sites
+            // and the queried host, so the final fill admission does not
+            // reject an entry before its password is requested from that host.
+            let urls = ManagerVault.matches(entry.sites, host: host) ? entry.sites : [host] + entry.sites
+            return ManagerVault.Login(provider: provider, item: host + "\u{1}" + entry.user, title: entry.title ?? entry.user,
+                                      user: entry.user, urls: urls)
         })
     }
 
@@ -805,7 +835,7 @@ struct AppleVault: ManagerAdapter {
     /// iCloud Passwords extension in Chrome.
     func secret(_ login: ManagerVault.Login) async throws -> ManagerVault.Secret {
         let host = String(login.item.split(separator: "\u{1}").first ?? "")
-        let password = try await passwords.password(host: host, user: login.user)
+        let password = try await passwords.password(host: host, user: login.user, mayRead: mayReadSecret)
         return ManagerVault.Secret(user: login.user, password: password, proven: await passwords.asksBeforeFilling(host))
     }
 

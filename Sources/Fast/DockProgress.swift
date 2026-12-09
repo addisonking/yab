@@ -1,6 +1,6 @@
 import AppKit
 
-// Downloads under way, on Yab's icon in the Dock, as browsers show
+// Downloads under way, on Yab's icon in the Dock, as the system browser and Chrome show
 // them (register 1006): a bar across the foot of the icon, filling with the
 // bytes of every download in every window together, from the first one
 // that starts until the last is in, stopped or failed. Then the Dock shows
@@ -89,7 +89,7 @@ final class DockProgressView: DockIconView {
     }
 
     /// The track, in a tile of `bounds`: across most of the icon, over the
-    /// foot of its art.
+    /// foot of its art, as the system browser's.
     static func track(in bounds: NSRect) -> NSRect {
         let width = (bounds.width * 0.7).rounded()
         let height = (bounds.height * 0.11).rounded()

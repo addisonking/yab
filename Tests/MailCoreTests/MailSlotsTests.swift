@@ -90,9 +90,9 @@ struct MailSlotsTests {
         let york = Self.calendar("America/New_York")
         #expect(MailSlots.text(slots, now: now, calendar: york) == "Tue 8:00–8:30, Wed 4:00–5:00 (EDT)")
         // The booking link on a line after them; alone with none picked.
-        #expect(MailSlots.text(Array(slots.prefix(1)), booking: " https://cal.com/sam ", now: now, calendar: berlin)
-                == "Tue 14:00–14:30 (CEST)\nOr book a time: https://cal.com/sam")
-        #expect(MailSlots.text([], booking: "https://cal.com/sam", now: now, calendar: berlin) == "Book a time: https://cal.com/sam")
+        #expect(MailSlots.text(Array(slots.prefix(1)), booking: " https://cal.com/serena ", now: now, calendar: berlin)
+                == "Tue 14:00–14:30 (CEST)\nOr book a time: https://cal.com/serena")
+        #expect(MailSlots.text([], booking: "https://cal.com/serena", now: now, calendar: berlin) == "Book a time: https://cal.com/serena")
         #expect(MailSlots.text([], now: now, calendar: berlin).isEmpty)
         // A week or more ahead, the date says which day.
         let later = [slots[0], DateInterval(start: slots[0].start.addingTimeInterval(7 * 86_400), duration: 1800)]
@@ -126,7 +126,13 @@ struct MailSlotsTests {
         let said = { (zone: String, at: Date) in MailSlots.said(TimeZone(identifier: zone)!, at: at) }
         #expect(said("Europe/Berlin", winter) == "CET" && said("Europe/Berlin", summer) == "CEST")
         #expect(said("America/New_York", winter) == "EST" && said("America/Los_Angeles", summer) == "PDT")
-        #expect(said("Europe/London", winter) == "GMT" && said("Europe/London", summer) == "BST")
+        // said() explicitly accepts UTC as well as GMT for a zero-offset
+        // name. Keep the winter offset and summer daylight name checked.
+        let london = TimeZone(identifier: "Europe/London")!
+        let winterName = MailSlots.said(london, at: winter)
+        #expect(london.secondsFromGMT(for: winter) == 0)
+        #expect(winterName == "GMT" || winterName == "UTC")
+        #expect(said("Europe/London", summer) == "BST")
         #expect(said("Asia/Kolkata", winter) == "IST")
         // No name in English: the offset.
         #expect(said("Europe/Moscow", winter) == "GMT+3")

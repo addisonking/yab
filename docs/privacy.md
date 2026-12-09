@@ -12,15 +12,48 @@
 | Cookies and site data | WebKit's own store for the app | The sites that set them, as in any browser. |
 | Extensions | Unpacked in `~/Library/Application Support/Yab/Extensions/`, their data in WebKit's extension store | Each extension, within the permissions you accepted when adding it. |
 | Crash reports | macOS's own, in `~/Library/Logs/DiagnosticReports`; Yab's go to its site on the next launch only if you said yes. On an iPhone, the report iOS hands Yab at its next launch (MetricKit), kept in Yab's own folder until you answer | You, and Yab's site once sent. Off until you say yes; Settings › Privacy on the Mac, Settings › About on the iPhone. |
-| Daily activity | A random installation ID in Yab's settings, and a random person ID that Sync carries to your other devices end-to-end encrypted; the site stores the IDs, which installations share a person, and the UTC days on which Yab was active, whether it was a Mac or an iPhone, and whether the Mac takes Nightly or Stable updates | You and Yab's site. Off in Settings › Privacy on the Mac (Count me in anonymous usage stats), Settings › About on the iPhone. No pages or searches are sent. |
+| Daily activity | A random installation ID in Yab's settings, and a random person ID that Sync carries to your other devices end-to-end encrypted; the site stores the IDs, which installations share a person, and the UTC days on which Yab was active, whether it was a Mac or an iPhone, and whether the Mac takes Nightly or Stable updates. On unless you turn it off. [What the IDs are](#daily-activity) | You and Yab's site. Off in Settings › Privacy on the Mac (Count me in anonymous usage stats), Settings › About on the iPhone (Share daily activity), on each device. No pages or searches are sent. |
 | Kept Store boosts | Which ones and when each was last counted, in Yab's settings; the site stores how many installations reported each boost on each day, without IDs | You and Yab's site. Off with daily activity. |
 | Invites and the member stamp | A random ID for invites alone in Yab's settings. For the stamp (You're No. …), Yab sends that ID, your first name and the first day you had Yab to the site at each launch, whether or not you sent or opened an invite. For invites, the site stores the links you made, the first names sent with them (yours, and a friend's when their Yab opens with your link), the half colors, and for best friends whether each one's Yab was open in the last few minutes, only while you let them see it. [docs/invites.md](invites.md) | You, your friends' pages, and Yab's site. |
 | Pages an agent reads | Sent to the agent's model provider while it works on your task | The provider, under its own terms. An agent never sees a private tab. |
+| Assistants in the cloud, if you link one | ChatGPT, Claude.ai and other assistants you link in Settings › AI › Assistants reach Yab through Yab's relay. It passes each of their tool calls to your Mac and Yab's answer back, and keeps a `task` sent while the Mac is offline for up to 12 hours. [What the relay sees and keeps](#assistants-in-the-cloud) | The assistant and its model provider, and the relay's operator, Yab: these calls are encrypted in transit but not end to end, unlike Sync. |
 | Sync, if you turn it on | Spaces, tabs, bookmarks, settings and a few small files of yours, each sealed on your Mac with a key only your devices have (iCloud Keychain carries it to your other Macs), kept on Yab's sync server as boxes it can't open under names it can't read | Your devices. The server sees how many records there are, their sizes and when they change. [docs/sync.md](sync.md). |
 | Handoff | The address and title of the page in front, offered to your iPhone and other Macs signed in to the same Apple ID; never from a private tab, and Yab's servers are not involved. [docs/handoff.md](handoff.md). | Your devices, over Apple's Handoff. |
 | Anything else | Nowhere. There is no account. | – |
 
 A **private tab** (`⇧⌘N`) has its own cookie jar, leaves nothing behind when it closes, and is invisible to agents: they can't list, read or act in it.
+
+## Assistants in the cloud
+
+Linking a cloud assistant is optional. An assistant's calls reach your Mac only after you type the code it shows in Settings › AI › Assistants and choose Allow. From then on the assistant sends its tool calls (open a page, read a tab, start a task) to Yab's relay, `yab-sync.21st.workers.dev` on Cloudflare Workers, and the relay passes them to Yab on your Mac over a connection the Mac keeps open. Yab's answers go back the same way. Nothing listens on your Mac. The code is in the open: `sync-server/src/host.ts`, and the protocol in [docs/assistants.md](assistants.md).
+
+**Who can read what.** The calls and answers are encrypted in transit (HTTPS and a secure WebSocket) but not end to end, so the relay's operator, Yab, can read them as they pass: what the assistant asked for, and what Yab sent back, such as a page's text, a screenshot, or mail if you allowed Mail. The assistant's own model provider sees the same content, under its own terms. Sync works differently: its records are sealed on your devices with a key only they have, and the server can't open them. Approvals an assistant waits for travel in sealed Sync, never through the relay.
+
+**What the relay keeps.**
+
+| What | How long |
+|---|---|
+| A call while your Mac is online | Not stored. Held in memory until Yab answers, at most 28 seconds. |
+| A `task` sent while your Mac is offline, with everything the assistant put in it, such as what it asked Yab to do | Deleted as soon as your Mac reconnects and receives it, when you disconnect that assistant, or 12 hours after it was sent, unsent. Any other call while the Mac is offline is answered "offline" and not kept. |
+| The journal: for each tool call, which tool, when, and how it ended (`ok`, `needs_user`, `timeout` and so on). Never what the call asked or what came back | 30 days. You can read it in Settings › AI › Assistants, under the assistant's Details. Deleted with the assistant. |
+| Each linked assistant: the name you see, which app it is, and the list of tools Yab offers it, so the relay can answer it while the Mac is away | Until you disconnect it. |
+| The assistant's sign-in tokens | Access tokens 30 days, refresh tokens 180. Revoked the moment you disconnect it. |
+| Your Mac as a host: a random ID, the computer name from System Settings › General › Sharing, when it last connected, and a digest of its secret | Kept after its last assistant is disconnected. |
+
+Disconnecting an assistant in Settings › AI › Assistants deletes its queued tasks, its journal and its tokens on the relay at once. With no assistant linked, Yab doesn't keep a connection to the relay open. The relay runs with Cloudflare's Workers Logs on, which record each request's metadata, such as its path, time and status; the relay's code writes no call or answer to them.
+
+## Daily activity
+
+Share daily activity is on unless you turn it off. On each UTC day you use Yab, it sends one count. It holds no pages, searches, history, name or email. The IDs in it are random, but they last: the site can tell that the same installation, or the same person's devices, were active on different days.
+
+- **Installation ID.** A random UUID that this copy of Yab makes the first time it counts a day (Yab for iPhone makes it at its first launch), kept as `activity.installation` in Yab's preferences, `~/Library/Preferences/dev.serafim.fast.plist` on the Mac. Sync never carries it: each Mac and each iPhone has its own. Deleting Yab from a Mac leaves its preferences in place, so a reinstalled Yab keeps the same ID. Deleting Yab from an iPhone deletes it.
+- **Person ID.** A random UUID that a Mac makes the first time it counts a day, kept as `activity.person`. Sync carries it, end-to-end encrypted, to your other Macs and iPhones, so every device in your Sync sends the same one; that is how the site counts people and not copies. Without Sync, each Mac has its own and an iPhone sends none.
+- **What the site keeps.** For each installation ID, the UTC days it was active, whether it is a Mac or an iPhone, and on a Mac its update channel; and the person ID it last sent. These rows have no expiry date.
+
+**Turning it off.** On the Mac, Settings › Privacy › Count me in anonymous usage stats; on the iPhone, Settings › About › Share daily activity. The count and the Kept Store boosts request stop on that device at once. The switch belongs to each device and Sync doesn't carry it, so turn it off on each Mac and iPhone. Turning it off doesn't delete the IDs from your preferences or the days the site already has.
+
+**Starting over with a new ID.** There is no button for it yet. On a Mac, quit Yab and run `defaults delete dev.serafim.fast activity.installation`; Yab makes a new installation ID the next time it counts a day. Without Sync you can delete `activity.person` the same way. With Sync on, the person ID is shared through Sync, and Yab has no way yet to replace it on all your devices.
+
 
 ## What Yab sends
 
@@ -37,3 +70,5 @@ Each request goes to yetanotherbrowser.com and holds what is listed here and not
 | Member stamp, `POST /api/invites/stamp` | At each launch, again when a friend's link is claimed, and once a minute while the invites ID can't be read yet. There is no setting for it. | `{"install": …, "name": …}`: the random ID for invites, and your first name: the first word of the name in Autofill › You, else of the Mac account's full name. `since`, when known: the earliest day this Mac had Yab (the day it kept, the first page in History, or the day of its stamp). `same`, only when Sync brought a stamp from another Mac: that Mac's invites ID. |
 | Invites, `POST /api/invites/status` | At each launch, and again after an invite is claimed or a best friend is reset | `{"install": …}`: the random ID for invites. |
 | Store, `GET /store/…` and `/api/store/requests` | For its list, at most every six hours; when you ask for or vote on a boost, and once a day after that | Nothing for the list and pictures. Asking, voting and the daily look at what became of your asks carry a random voter ID of their own, apart from the installation's, and what you asked for. |
+
+Sync and linked assistants talk to Yab's sync server, `yab-sync.21st.workers.dev`, not to yetanotherbrowser.com: [docs/sync.md](sync.md) and [Assistants in the cloud](#assistants-in-the-cloud).

@@ -203,7 +203,7 @@ extension Diary {
     /// the last two days' as you browse, an older day's when its page is
     /// opened (`day`). A month grouped at once never asks for a month of names.
     func nameSoon(day: String? = nil) {
-        guard db != nil else { return }
+        guard db != nil, let admission = AIUse.backgroundPermit() else { return }
         let now = Date().timeIntervalSince1970
         let scope = day == nil ? "t.start >= ?" : "t.day = ?"
         let rows = query("""
@@ -228,9 +228,11 @@ extension Diary {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 for (id, prompt) in asks {
-                    ThreadNamer.shared.name(prompt) { [weak self] naming in
-                        guard let self, let naming else { return }
-                        self.queue.async { self.named(id, naming, by: 1) }
+                    ThreadNamer.shared.name(prompt, admission: admission) { [weak self] naming in
+                        guard let self, let naming, admission.valid else { return }
+                        self.queue.async {
+                            _ = admission.perform { self.named(id, naming, by: 1) }
+                        }
                     }
                 }
             }

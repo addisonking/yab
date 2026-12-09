@@ -36,6 +36,13 @@ final class ChromiumSwipe {
     private var lastWheel: NSEvent?
     private var interrupted = false
     private var stepped: (forward: Bool, swipe: Bool, at: TimeInterval)?
+    /// Swipe between pages for the device the gesture's wheels come from,
+    /// the same policy PageView reads (`SwipeBetweenPages`).
+    var swipeTrackingEnabled: (SwipeBetweenPages.Device) -> Bool = { SwipeBetweenPages.current.allows($0) }
+    var swipeDevice: (NSEvent) -> SwipeBetweenPages.Device = { SwipeBetweenPages.device(of: $0) }
+    /// Who sent the live wheels of this gesture. Replies and timers arrive
+    /// with some other event current, so they ask for this device's switch.
+    private var device: SwipeBetweenPages.Device = .unknown
 
     init(_ page: ChromiumPage?,
          history: (@MainActor () async throws -> ChromiumHistorySnapshot)? = nil,
@@ -70,7 +77,23 @@ final class ChromiumSwipe {
                 (event.phase == [] && event.momentumPhase == []) else { return }
             interrupted = false
         }
+        if event.phase != [] || event.momentumPhase != [] { device = swipeDevice(event) }
+        guard navigationEnabled() else { forward(event); return }
         read(event)
+    }
+
+    /// Stop navigation, not the page's scrolling. Replies and hold timers
+    /// from a gesture begun before the system switch changed are stale too.
+    private func navigationEnabled() -> Bool {
+        if swipeTrackingEnabled(device) { return true }
+        if !spent || waiting || showing || observing || historyTask != nil {
+            historyTask?.cancel()
+            historyTask = nil
+            snapshot = nil
+            observing = false
+            cancelSwipe()
+        }
+        return false
     }
 
     private func forward(_ event: NSEvent) {
@@ -126,6 +149,7 @@ final class ChromiumSwipe {
                     Task.isCancelled ? "yes" : "no", snapshot == nil ? "no" : "yes")
             }
             guard let self, !Task.isCancelled, swipeGesture == mine, !spent else { return }
+            guard navigationEnabled() else { return }
             guard let snapshot else {
                 if rows.isEmpty { spent = true; settle(nil) }
                 return
@@ -372,6 +396,7 @@ final class ChromiumSwipe {
     /// Only replies from this gesture in the main document may authorize it.
     func answer(free yes: Bool, gesture: Int, finished: Bool = false) {
         guard gesture == swipeGesture else { return }
+        guard navigationEnabled() else { return }
         note("page says \(yes ? "free" : "taken") | \(swipeState)")
         if nowhere { still = yes }
         guard axis != .down, !spent else { return }
@@ -395,6 +420,7 @@ final class ChromiumSwipe {
     private var travel: CGFloat { max(0, back ? sideways : -sideways) }
 
     private func tell() {
+        guard navigationEnabled() else { return }
         guard free == true, ways != nil else { return }
 
         let travel = travel
@@ -523,6 +549,7 @@ final class ChromiumSwipe {
     }
 
     private func release(confirmed: Bool = false) {
+        guard navigationEnabled() else { return }
         // Even an earlier free reply must be checked after the last wheel:
         // the page may have consumed a later event in the same gesture.
         if !confirmed, !spent, axis == .across, !rows.isEmpty {

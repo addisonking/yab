@@ -8,14 +8,14 @@ struct DevDOMNode: Codable, Identifiable {
     var label: String
     var count: Int
     var children: [DevDOMNode]
-    /// The name as Chromium writes it: an HTML element's tag in lower case,
+    /// The name as a Chromium browser writes it: an HTML element's tag in lower case,
     /// `::before` for a pseudo-element, the doctype's `html`.
     var name: String?
     /// The attributes in their order, as name and value.
     var attrs: [[String]]?
     /// A text's or a comment's words, a shadow root's mode, the document's address.
     var value: String?
-    /// "grid" or "flex" for a box laid out so, as Chromium's badge says.
+    /// "grid" or "flex" for a box laid out so, as a Chromium browser's badge says.
     var layout: String?
     /// A plain loop: `children.lazy.compactMap { $0.find(id) }.first` ran the
     /// search twice on every level down to the node (startIndex, then the
@@ -59,13 +59,13 @@ struct DevStyle: Identifiable {
     var origin = ""
     /// The rule's line in its sheet, from 1; 0 where it has none.
     var line = 0
-    /// The ancestor this rule is inherited from, as Chromium names it ("body").
+    /// The ancestor this rule is inherited from, as a Chromium browser names it ("body").
     var inheritedFrom = ""
     /// inline, attributes, rule or pseudo.
     var kind = "rule"
     var editable = false
 
-    /// Where a rule stands, as Chromium writes it: `style.css:12`, `(index):1`
+    /// Where a rule stands, as a Chromium browser writes it: `style.css:12`, `(index):1`
     /// for the page's own document.
     static func place(_ source: String, line: Int, page: URL?) -> String {
         guard let url = URL(string: source) else { return source }
@@ -185,7 +185,7 @@ struct DevSearchLine: Identifiable {
     let text: String
 
     /// A minified file's line is one long one: the part round the first
-    /// match, as Chromium cuts it.
+    /// match, as a Chromium browser cuts it.
     static func around(_ line: String, query: String, matchCase: Bool, regex: Bool) -> String {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard trimmed.count > 160 else { return trimmed }
@@ -288,7 +288,7 @@ struct DevHeapClass: Identifiable {
     @Published var root: DevDOMNode? { didSet { linesCache = nil; indexCache = nil } }
     @Published var expanded: Set<Int> = [] { didSet { linesCache = nil } }
     @Published var selectedNode = 0
-    /// The node's closing tag is the line selected, as Chromium selects it
+    /// The node's closing tag is the line selected, as a Chromium browser selects it
     /// (a click on it, ↓ from its last child).
     @Published var selectedClose = false
     /// The lines shown, made once a change of the tree or of what is open:
@@ -313,7 +313,7 @@ struct DevHeapClass: Identifiable {
     private var indexCache: DevTreeIndex?
     func node(_ id: Int) -> DevDOMNode? { treeIndex.nodes[id] }
     /// The tree's own view, for where it is in the window: keys are the
-    /// tree's after a press in it, as in Chromium, where the tree has the focus.
+    /// tree's after a press in it, as in a Chromium browser, where the tree has the focus.
     weak var treeView: NSView?
     /// The tree in its window, AppKit's points from the bottom left.
     var treeRect: CGRect? { treeView.flatMap { $0.window == nil ? nil : $0.convert($0.bounds, to: nil) } }
@@ -695,7 +695,7 @@ extension Browser {
         }
     }
 
-    /// As Chromium opens Elements, and after each navigation: html and body
+    /// As a Chromium browser opens Elements, and after each navigation: html and body
     /// open, body selected and in view, unless a node is selected already
     /// (Inspect Element's).
     func elementsStart() {
@@ -707,7 +707,7 @@ extension Browser {
         model.elementsReveal += 1
         if body.children.isEmpty, body.count > 0 { elementsRefresh(expand: body.id) }
     }
-    /// Elements' find, as Chromium's, as the words are typed: WebKit's own
+    /// Elements' find, as a Chromium browser's, as the words are typed: WebKit's own
     /// finder (tag names, attributes, text, a CSS selector, an XPath, in
     /// every frame of the page), the first node found shown at once.
     /// `keep`: looked for again as the page changed, staying on the node
@@ -834,9 +834,9 @@ extension Browser {
         model.sourcesFocus += 1
     }
 
-    /// Every file the page loaded looked through, as Chromium's Search: each
+    /// Every file the page loaded looked through, as a Chromium browser's Search: each
     /// one that has the words lit in the list, with how many times.
-    /// Every file the page loaded looked through, as Chromium's Search
+    /// Every file the page loaded looked through, as a Chromium browser's Search
     /// (⌥⌘F): the case and a regular expression as asked, each file with
     /// its matching lines, numbered.
     func sourcesSearch(_ query: String) {

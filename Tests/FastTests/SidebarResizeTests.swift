@@ -11,7 +11,10 @@ struct SidebarResizeTests {
         let browser = Browser(windowID: UUID())
         let prefs = browser.prefs
         let old = (prefs.sidebar, prefs.sideShut, prefs.sideWidth)
+        let flankKey = "sidebar.flank"
+        let oldFlank = Store.settings.object(forKey: flankKey)
         prefs.sidebar = true; prefs.sideShut = floating; prefs.sideWidth = 240
+        prefs.sideFlank = .left
         let tabs = (0..<12).map { n in
             let tab = Tab()
             tab.restore(url: URL(string: "https://resize.invalid/\(n)")!, title: "Tab \(n)")
@@ -40,6 +43,8 @@ struct SidebarResizeTests {
             browser.dozing?.invalidate(); browser.stuck.timer?.invalidate(); browser.pressure?.cancel()
             tabs.forEach { $0.close() }
             prefs.sidebar = old.0; prefs.sideShut = old.1; prefs.sideWidth = old.2
+            if let oldFlank { Store.settings.set(oldFlank, forKey: flankKey) }
+            else { Store.settings.removeObject(forKey: flankKey) }
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
                 Store.settings.removeObject(forKey: "window.\(id.uuidString).space")

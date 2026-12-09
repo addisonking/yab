@@ -240,6 +240,11 @@ final class ContextPrivacy: @unchecked Sendable {
         }
     }
 
+    /// The clear that fences `id` here, if any, without asking for review.
+    func syncFence(_ id: String) -> Stamp? {
+        transaction { journal.tombstones[id] ?? (id.hasPrefix("memory/") ? journal.tombstones["memory"] : nil) }
+    }
+
     /// Clock order can reject a known old version. It cannot prove an
     /// unknown remote edit happened after a clear: that needs explicit review.
     func mayTakeSync(_ id: String, epoch: String, stamp: Stamp? = nil, image: String? = nil) -> Bool {

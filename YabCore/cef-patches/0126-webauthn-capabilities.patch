@@ -1,6 +1,8 @@
+diff --git a/content/browser/webauth/authenticator_common_impl.cc b/content/browser/webauth/authenticator_common_impl.cc
+index 6421681..686d5e4 100644
 --- a/content/browser/webauth/authenticator_common_impl.cc
 +++ b/content/browser/webauth/authenticator_common_impl.cc
-@@ -1297,6 +1297,16 @@
+@@ -1319,6 +1319,16 @@ void AuthenticatorCommonImpl::ContinueMakeCredentialAfterRpIdCheck(
    WebAuthenticationRequestProxy* proxy =
        GetWebAuthnRequestProxyIfActive(caller_origin);
    if (proxy) {
@@ -17,11 +19,10 @@
      if (options->remote_desktop_client_override ||
          options->remote_client_data_json) {
        // Don't allow proxying of an already proxied request.
-@@ -2217,11 +2227,25 @@
-   auto barrier_callback =
+@@ -2235,10 +2245,24 @@ void AuthenticatorCommonImpl::GetClientCapabilities(
        base::BarrierCallback<blink::mojom::WebAuthnClientCapabilityPtr>(
            kNumberOfComputedCapabilities, std::move(completion_callback));
-+
+ 
 +  // Yab: the embedder's proxy (0113) answers this frame's requests, and it
 +  // takes neither a conditional create nor an immediate get: both are
 +  // refused, as upstream refuses a proxied conditional get and so reports
@@ -35,7 +36,7 @@
 +           ->MaybeGetVirtualAuthenticatorManager(
 +               static_cast<RenderFrameHostImpl*>(GetRenderFrameHost())
 +                   ->frame_tree_node());
- 
++
    barrier_callback.Run(
        MakeCapability(client_capabilities::kRelatedOrigins, true));
 -  barrier_callback.Run(
@@ -45,7 +46,7 @@
  
    IsHybridTransportSupported(
        base::BindOnce(&MakeCapability, client_capabilities::kHybridTransport)
-@@ -2237,8 +2261,8 @@
+@@ -2254,8 +2278,8 @@ void AuthenticatorCommonImpl::GetClientCapabilities(
        caller_origin,
        base::BindOnce(&MakeCapability, client_capabilities::kConditionalGet)
            .Then(barrier_callback));
@@ -55,4 +56,4 @@
 +                                      !embedder_answers));
    if (ambient_get_enabled) {
      barrier_callback.Run(
-         MakeCapability(client_capabilities::kAmbientGet, true));
+         MakeCapability(client_capabilities::kConditionalPassiveGet, true));

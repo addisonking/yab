@@ -39,6 +39,8 @@ enum Guide {
     Settings > Tabs > Energy Saver defaults to Off for smooth scrolling. Native setting energy-saver
     accepts off, low (on battery below 20%), or unplugged. macOS Low Power Mode alone does not enable it.
     Settings opens with ⌘,; Cmd+T searches commands and settings pages, including Appearance.
+    Settings > Tabs > Show recent pages on pin hover enables Recent here, off by default;
+    settings.set.pin-recent-hover changes it through native_apply. Live pin content keeps its previews.
     Settings > Appearance has Theme (System, Light, Dark), Window, Look (color, transparency, grain and
     Glass, the bead at the transparency slider's end that makes the window frame Liquid Glass tinted with
     the space's color on macOS 26; Match Arc or Chrome under it), App icon, Sidebar (Left, Right, or Off for tabs across the top), Tab icons, Density (Comfortable, Arc's sizes, or Compact), Address bar (Hidden, Site or Full URL)
@@ -49,7 +51,7 @@ enum Guide {
     To make a website's text and content larger use Zoom In (⌘+), smaller Zoom Out (⌘-), reset Actual
     Size (⌘0). Zoom is remembered per site; it does not resize Yab's interface or change only fonts.
     Site search: a site's alias (Settings > Field > Sites) then Tab searches that site from the field;
-    Space does too while Sites' Keyboard shortcut is Space or Tab; site-search-space
+    Space does too while Sites' Keyboard shortcut is Space or Tab, as a Chromium browser's is; site-search-space
     off makes it Tab alone.
     Cmd+T's Ask answers from supplied context; action requests can continue as a task with tools.
     Neither needs Mac access to explain or change supported Yab controls. Native tools read and change

@@ -10,7 +10,7 @@
 #define YABCORE_EXTENSION_DESKTOP_MEDIA 1
 struct DesktopMediaAsk { CefRefPtr<CefExtensionDesktopMediaCallback> callback; std::string profile; std::string extension; };
 static std::map<std::string, DesktopMediaAsk> desktopMediaAsks;
-// Releasing a callback refuses, as Chromium's Cancel.
+// Releasing a callback refuses, as a Chromium browser's Cancel.
 static void ClearDesktopMedia() { desktopMediaAsks.clear(); }
 static void NativeDesktopMediaRequest(Tab* tab, CefRefPtr<CefDictionaryValue> request,
                                       CefRefPtr<CefExtensionDesktopMediaCallback> callback) {

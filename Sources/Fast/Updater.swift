@@ -369,7 +369,12 @@ final class Updater: ObservableObject {
         if case .ready = stage, let waiting = Swap.prepared { build = waiting.release.build }
         else { build = nil }
         do { try Relaunch.start(bundle: Bundle.main.bundleURL, behind: behind, installing: build) }
-        catch { return }
+        catch {
+            Failure.keep(Failure.reason(error), in: Store.settings)
+            LaunchJournal.record("update.relaunch.failed")
+            UpdateNews.shared.restartFailed()
+            return
+        }
         finishing = true
         Links.leaving = true
         NSApp.terminate(nil)

@@ -64,7 +64,7 @@ struct PrivateEmptyPage: View {
 }
 
 extension Metrics {
-    /// Private's page in New Tab, kept small. Locked: the lock (34,
+    /// Private's page in New Tab, kept small. Locked, as the system browser's: the lock (34,
     /// gray, no plate), "Private is Locked" 17 and an Unlock button, 20 apart,
     /// and nothing that says whether there is anything behind it: no count.
     /// Empty and unlocked, the mask (28), its words 16 semibold 12 under it

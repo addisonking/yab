@@ -26,6 +26,8 @@ struct AutomaticPiPEntryTests {
         let initialMaster: Bool
         let wasAllowed = AutomaticPiPSites.shared.allows(URL(string: "https://youtube.com/"))
         var nativeWindow: NSWindow?
+        /// A picture holds its controller weakly: the fixture keeps them.
+        var controllers: [NSViewController] = []
 
         init() {
             _ = NSApplication.shared
@@ -64,7 +66,8 @@ struct AutomaticPiPEntryTests {
             try #require(loaded, "Local document must load before policy assertions")
             tab.setAddressOptimistically(url)
             tab.noisy = true
-            browser.moveIn(tab)
+            // Fixture construction must not trigger the automatic departure under test.
+            browser.moveIn(tab, selecting: false)
             try #require(!tab.asleep)
             try await js(tab, """
                 window.__policy = { on: 0, pip: 0, off: 0, automaticOn: 0, automaticPiP: 0, onPolicy: 0, pipPolicy: 0, hold: '', resolve: null };
@@ -114,7 +117,10 @@ struct AutomaticPiPEntryTests {
             window.contentView = web
             nativeWindow = window
             let rect = web.convert(web.bounds, to: nil)
-            let picture = try #require(SitePiP.benchPicture(view: NSView(frame: rect), window: window, rect: rect))
+            let controller = NSViewController()
+            controllers.append(controller)
+            let picture = try #require(SitePiP.benchPicture(view: NSView(frame: rect), window: window, rect: rect, controller: controller))
+            #expect(picture.controller === controller)
             return picture
         }
 

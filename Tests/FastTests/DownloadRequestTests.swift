@@ -33,6 +33,39 @@ struct DownloadRequestTests {
         #expect(DownloadRequest.referrer(from: URL(string: "file:///secret"), to: same) == nil)
     }
 
+    private func served(_ address: String, _ type: String, _ fields: [String: String] = [:]) throws -> HTTPURLResponse {
+        let url = try #require(URL(string: address))
+        return try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                            headerFields: ["Content-Type": type].merging(fields) { $1 }))
+    }
+
+    @Test(arguments: ["application/postscript", "application/pdf"])
+    func anIllustratorFileKeepsItsNameWhateverTypeItIsServedAs(type: String) throws {
+        // macOS knows no type for .ai and adds the served one's ending:
+        // "logo.ai.ps", "logo.ai.pdf".
+        for address in ["https://cdn.example/art/logo.ai", "https://cdn.example/art/logo.ai?v=2"] {
+            let response = try served(address, type)
+            let suggested = try #require(response.suggestedFilename)
+            #expect(DownloadRequest.suggested(suggested, for: response) == "logo.ai")
+        }
+        let spaced = try served("https://cdn.example/art/my%20logo.ai", type)
+        let spacedName = try #require(spaced.suggestedFilename)
+        #expect(DownloadRequest.suggested(spacedName, for: spaced) == "my logo.ai")
+    }
+
+    @Test func onlyTheEndingTheMacAddedComesOff() throws {
+        // A script's address says nothing of the file: its type's ending stays.
+        let script = try served("https://site.example/report.php", "application/pdf")
+        #expect(DownloadRequest.suggested("report.php.pdf", for: script) == "report.php.pdf")
+        // A name the server gave is the server's.
+        let named = try served("https://cdn.example/logo.ai", "application/postscript",
+                               ["Content-Disposition": "attachment; filename=\"logo.ai.ps\""])
+        #expect(DownloadRequest.suggested("logo.ai.ps", for: named) == "logo.ai.ps")
+        // Nothing added, nothing taken.
+        let plain = try served("https://cdn.example/logo.ai", "application/illustrator")
+        #expect(DownloadRequest.suggested("logo.ai", for: plain) == "logo.ai")
+    }
+
     @Test(arguments: ["../../outside.bin", "/tmp/outside.bin", "..\\outside.bin", "outside.bin\u{0000}"])
     func serverFilenamesCannotEscapeTheChosenFolder(name: String) {
         #expect(DownloadRequest.filename(name) == "outside.bin")

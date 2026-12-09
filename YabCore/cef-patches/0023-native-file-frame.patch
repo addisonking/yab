@@ -1,6 +1,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index 33eff19..3c6c63e 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -616,6 +616,8 @@
+@@ -649,6 +649,8 @@ source_set("libcef_static") {
      "libcef/browser/download_manager_delegate.h",
      "libcef/browser/download_manager_delegate_impl.cc",
      "libcef/browser/download_manager_delegate_impl.h",
@@ -9,6 +11,8 @@
      "libcef/browser/file_dialog_manager.cc",
      "libcef/browser/file_dialog_manager.h",
      "libcef/browser/file_dialog_runner.cc",
+diff --git a/cef/include/cef_dialog_handler.h b/cef/include/cef_dialog_handler.h
+index d922885..0301d85 100644
 --- a/cef/include/cef_dialog_handler.h
 +++ b/cef/include/cef_dialog_handler.h
 @@ -38,6 +38,9 @@
@@ -21,7 +25,7 @@
  #include "include/cef_base.h"
  #include "include/cef_browser.h"
  
-@@ -62,6 +65,8 @@
+@@ -62,6 +65,8 @@ class CefFileDialogCallback : public virtual CefBaseRefCounted {
    virtual void Cancel() = 0;
  };
  
@@ -30,11 +34,10 @@
  ///
  /// Implement this interface to handle dialog events. The methods of this class
  /// will be called on the browser process UI thread.
-@@ -70,6 +75,33 @@
- class CefDialogHandler : public virtual CefBaseRefCounted {
+@@ -71,6 +76,33 @@ class CefDialogHandler : public virtual CefBaseRefCounted {
   public:
    typedef cef_file_dialog_mode_t FileDialogMode;
-+
+ 
 +#if CEF_API_ADDED(CEF_EXPERIMENTAL)
 +  ///
 +  /// Accepted Chrome native chooser for the actual requesting |frame| and
@@ -61,9 +64,13 @@
 +      const CefString& request, const CefString& reason) {}
 +#endif
 +
- 
++
    ///
    /// Called to run a file chooser dialog. |mode| represents the type of dialog
+   /// to display. |title| to the title to be used for the dialog and may be
+diff --git a/cef/libcef/browser/external_file_dialog.cc b/cef/libcef/browser/external_file_dialog.cc
+new file mode 100644
+index 0000000..a6890f9
 --- /dev/null
 +++ b/cef/libcef/browser/external_file_dialog.cc
 @@ -0,0 +1,192 @@
@@ -259,6 +266,9 @@
 +  if (it != Requests().end()) { auto held = it->second; held->DestroyListener(); }
 +}
 +}  // namespace cef::external_file
+diff --git a/cef/libcef/browser/external_file_dialog.h b/cef/libcef/browser/external_file_dialog.h
+new file mode 100644
+index 0000000..ad1d5fb
 --- /dev/null
 +++ b/cef/libcef/browser/external_file_dialog.h
 @@ -0,0 +1,14 @@
@@ -276,6 +286,8 @@
 +void CancelForContents(content::WebContents* contents);
 +}  // namespace cef::external_file
 +#endif
+diff --git a/cef/libcef/browser/file_dialog_manager.cc b/cef/libcef/browser/file_dialog_manager.cc
+index 3e5feef..e988384 100644
 --- a/cef/libcef/browser/file_dialog_manager.cc
 +++ b/cef/libcef/browser/file_dialog_manager.cc
 @@ -15,6 +15,7 @@
@@ -286,7 +298,7 @@
  #include "content/public/browser/file_select_listener.h"
  #include "content/public/browser/render_frame_host.h"
  #include "content/public/browser/web_contents.h"
-@@ -373,6 +374,7 @@
+@@ -373,6 +374,7 @@ void CefFileDialogManager::RunFileChooser(
    // ui::SelectFileDialog::Create internally and that call will be intercepted
    // by CefSelectFileDialogFactory, resulting in call to RunSelectFile below.
    // See related comments on CefSelectFileDialogFactory.
@@ -294,6 +306,8 @@
    FileSelectHelper::RunFileChooser(
        browser_->GetWebContents()->GetPrimaryMainFrame(),
        base::MakeRefCounted<CefFileSelectListener>(std::move(callback)),
+diff --git a/cef/libcef/browser/file_dialog_runner.cc b/cef/libcef/browser/file_dialog_runner.cc
+index 3e5a33f..0b5ddd1 100644
 --- a/cef/libcef/browser/file_dialog_runner.cc
 +++ b/cef/libcef/browser/file_dialog_runner.cc
 @@ -4,6 +4,7 @@
@@ -304,7 +318,7 @@
  
  #include "cef/libcef/browser/browser_host_base.h"
  #include "chrome/browser/file_select_helper.h"
-@@ -107,6 +108,7 @@
+@@ -107,6 +108,7 @@ class CefSelectFileDialog final : public ui::SelectFileDialog {
      has_multiple_file_choices_ =
          file_types ? file_types->extensions.size() > 1 : true;
  
@@ -312,7 +326,7 @@
      browser_->RunSelectFile(listener_, std::move(select_file_policy_), type,
                              title, default_path, file_types, file_type_index,
                              default_extension, owning_window);
-@@ -117,6 +119,7 @@
+@@ -117,6 +119,7 @@ class CefSelectFileDialog final : public ui::SelectFileDialog {
    }
  
    void ListenerDestroyed() override {
@@ -320,6 +334,8 @@
      if (browser_) {
        browser_->SelectFileListenerDestroyed(listener_);
      }
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index bb840bd..d6db270 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -1,4 +1,5 @@
@@ -328,7 +344,7 @@
  #include "ui/views/cocoa/native_widget_mac_ns_window_host.h"
  #include "ui/views/widget/widget.h"
  #include "cef/libcef/browser/browser_host_base.h"
-@@ -235,6 +236,7 @@
+@@ -235,6 +236,7 @@ class ExternalVisibility
        view->SetShouldUseDefaultDeadlineOnResize(bound_);
    }
    void Publish(std::optional<bool> visible) {
@@ -336,6 +352,9 @@
      if (!web_contents() || web_contents()->IsBeingDestroyed()) return;
      auto* view = static_cast<content::WebContentsImpl*>(web_contents())->GetView();
      if (view)
+diff --git a/chrome/browser/external_file_origin.h b/chrome/browser/external_file_origin.h
+new file mode 100644
+index 0000000..94d5427
 --- /dev/null
 +++ b/chrome/browser/external_file_origin.h
 @@ -0,0 +1,37 @@
@@ -376,6 +395,8 @@
 +}
 +}  // namespace external_file_origin
 +#endif
+diff --git a/chrome/browser/file_select_helper.cc b/chrome/browser/file_select_helper.cc
+index 0b9a7fa..32b1527 100644
 --- a/chrome/browser/file_select_helper.cc
 +++ b/chrome/browser/file_select_helper.cc
 @@ -3,6 +3,7 @@
@@ -386,7 +407,7 @@
  
  #include <stddef.h>
  
-@@ -669,6 +670,7 @@
+@@ -741,6 +742,7 @@ void FileSelectHelper::RunFileChooser(
    render_frame_host_ = render_frame_host;
    web_contents_ = WebContents::FromRenderFrameHost(render_frame_host);
    listener_ = std::move(listener);
@@ -394,19 +415,19 @@
    InitLifecycleObserver(web_contents_);
  
  #if !BUILDFLAG(IS_ANDROID)
-@@ -725,6 +727,11 @@
-   DCHECK(!select_file_dialog_);
+@@ -798,6 +800,11 @@ void FileSelectHelper::RunFileChooserOnUIThread(
    if (AbortIfWebContentsDestroyed())
      return;
-+
+ 
 +  if (external_file_origin::Has(this) && !external_file_origin::Get(this)) {
 +    RunFileChooserEnd();
 +    return;
 +  }
- 
++
    // RunFileChooser() hops to the thread pool and back before reaching this
    // point, so the run may already have been ended in the meantime - for
-@@ -809,6 +816,7 @@
+   // example by OnTabDeactivated() when the user switched tabs.
+@@ -899,6 +906,7 @@ void FileSelectHelper::RunFileChooserOnUIThread(
  // dialog or if the renderer was destroyed. Perform any cleanup and release the
  // reference we added in RunFileChooser().
  void FileSelectHelper::RunFileChooserEnd() {

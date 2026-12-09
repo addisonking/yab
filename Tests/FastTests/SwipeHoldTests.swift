@@ -29,7 +29,7 @@ struct SwipeHoldTests {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(Pages(), forURLScheme: "holdtest")
         let web = PageView(frame: NSRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
-        web.swipeTrackingEnabled = { true }
+        web.swipeTrackingEnabled = { _ in true }
         for n in 1...3 {
             web.load(URLRequest(url: URL(string: "holdtest://pages/\(n)")!))
             for _ in 0..<300 {

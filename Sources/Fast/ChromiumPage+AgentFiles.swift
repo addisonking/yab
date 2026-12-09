@@ -1,7 +1,7 @@
 import Foundation
 import YabCoreClient
 
-/// An agent's files, given to a Chromium page as Chromium's own automation
+/// An agent's files, given to a Chromium page as a Chromium browser's own automation
 /// gives them (Puppeteer's uploadFile, Playwright's setInputFiles): by path,
 /// into the file field (DOM.setFileInputFiles), or to the picker a press opens,
 /// intercepted in the renderer. Never the person's chooser: Chrome opens none

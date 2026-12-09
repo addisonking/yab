@@ -1,17 +1,17 @@
 import SwiftUI
 
 /// The tab stack's and All Tabs' sizes and timings. All Tabs is measured
-/// frame by frame (a 60 fps screen recording at 375 x 812 points,
-/// 2026-10-09); its numbers are fractions of the screen and of
+/// frame by frame off Arc Search's own (a 60 fps screen recording at 375 x
+/// 812 points, 2026-10-09); its numbers are fractions of the screen and of
 /// the page's content area, so they carry to any iPhone. The stack keeps
 /// our round glass under it, as the user picked in the live prototype
-/// (6mGJ7hWG v3, "Glass circle"): two cards on the page, made small
-/// enough to sit inside the circle, each with a faint rim inside its
+/// (6mGJ7hWG v3, "Glass circle"): Arc's two cards on the page, made small
+/// enough to sit inside the circle, each with Arc's faint rim inside its
 /// edge and a light shadow so they read on light and dark pages alike.
 extension Metrics {
     enum TabStack {
         /// A card: the top of its page, 22 x 24, rounded 4, inside the 48
-        /// circle: a nearly square card (26 x 28.5, corners about a
+        /// circle: Arc's nearly square card (26 x 28.5, corners about a
         /// sixth of its width) made small.
         static let cardWidth: CGFloat = 22
         static let cardHeight: CGFloat = 24
@@ -25,10 +25,10 @@ extension Metrics {
         static let frontTurn: CGFloat = 8
         static let backTurn: CGFloat = -12
         /// The card behind shows a little of what is under it and is a shade
-        /// darker: 87 % opaque under an 8 % dark veil.
+        /// darker, as Arc's: 87 % opaque under an 8 % dark veil.
         static let backOpacity: CGFloat = 0.87
         static let backVeil: CGFloat = 0.08
-        /// The rim: a hairline 0.5 inside each card's edge, white at 22 %
+        /// Arc's rim: a hairline 0.5 inside each card's edge, white at 22 %
         /// (a solid white 0.75 outside it read thick and bright), and under
         /// it a shadow 1 down and 3 soft at 18 %, only enough to part a
         /// white page's card from the circle on a light page (a layer's
@@ -65,16 +65,16 @@ extension Metrics {
         /// The cards by depth: 0 is the focus (the tab used before the one in
         /// front), 1 the one older behind it on the left, -1 the newer one on
         /// the right (the tab in front). Each: its left edge as a share of the
-        /// screen's width, and its scale of the page's content area. Measured:
+        /// screen's width, and its scale of the page's content area. Arc's:
         /// left edges 291.8, 80.5, 11.3 and -9.5 of 375; heights 536.6, 530.7,
-        /// 519.7 and 487.8 of the 688 between the status bar and the bar. The
+        /// 519.7 and 487.8 of the 688 between its status bar and its bar. The
         /// ends go on as the last steps do (12 points a card further left).
         static let depths: [(depth: CGFloat, left: CGFloat, scale: CGFloat)] = [
             (-1, 0.7781, 0.780), (0, 0.2147, 0.7714), (1, 0.0301, 0.755), (2, -0.0253, 0.709), (3, -0.0573, 0.663),
         ]
         /// Every card's middle stands at this share of the screen's height (418 of 812).
         static let middle: CGFloat = 0.5148
-        /// The corners: 24.5 on the focus card, its height's 0.0462.
+        /// The corners: 24.5 on Arc's focus card, its height's 0.0462.
         static let radius: CGFloat = 0.0462
         /// Over each card: its site's icon, 20, 18 in from the card's left
         /// edge and 8 over its top; the title (the focus card's only),
@@ -92,7 +92,7 @@ extension Metrics {
         static let veilMost: Double = 0.35
         static let iconFar: Double = 0.4
         /// New Tab: + in a wide glass capsule on the bar's middle line, as
-        /// wide as two of its height (76 x 38 measured).
+        /// wide as two of its height (Arc's 76 x 38).
         static let plusWidth: CGFloat = 96
         /// A card swiped up past 120 (or thrown, the speed carried 0.2 s) closes.
         static let closeDistance: CGFloat = 120
@@ -116,7 +116,7 @@ extension Metrics {
 /// When everything in All Tabs moves, from the recording: each movement's
 /// spring fitted to its frames (response and damping as SwiftUI's
 /// spring(response:dampingFraction:), so the frames' progress at each 60 fps
-/// frame is within 0.01 to 0.02 of the recording's). What shrinks is quick, what
+/// frame is within 0.01 to 0.02 of Arc's). What shrinks is quick, what
 /// grows slower: the page into its card 0.235, 0.92 (90 % at 0.13 s);
 /// cards back into the stack 0.22, 0.88 (90 % at 0.12 s); cards out of the
 /// stack 0.29, 0.94, starting 0.02 s after the tap (90 % at 0.19 s); a
@@ -206,7 +206,7 @@ extension Motion {
     static let tabsCardBack = spring("tabsCardBack", response: TabGalleryTiming.cardToStack.response, damping: TabGalleryTiming.cardToStack.damping)
     static let tabsScroll = spring("tabsScroll", response: TabGalleryTiming.stackToCard.response, damping: TabGalleryTiming.stackToCard.damping)
     /// A card's page picture arriving over its icon (read from the disk, or
-    /// warmed up): a quiet cross-fade.
+    /// warmed up): a quiet cross-fade, as Arc Search's cards fill in.
     static let tabPictureIn = easeOut("tabPictureIn", 0.25)
 }
 

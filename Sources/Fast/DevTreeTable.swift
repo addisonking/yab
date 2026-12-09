@@ -78,7 +78,7 @@ struct DevTreeTable: NSViewRepresentable {
         table.addTableColumn(column)
         table.dataSource = context.coordinator
         table.delegate = context.coordinator
-        // A little room above and below, as Chromium's tree has.
+        // A little room above and below, as a Chromium browser's tree has.
         scroll.contentInsets = NSEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
         scroll.automaticallyAdjustsContentInsets = false
         scroll.documentView = table
@@ -154,7 +154,7 @@ final class DevTreeTableView: NSTableView {
     private var editing: Int?
     private var open: Set<Int> = []
     private var seen = (reveal: -1, key: -1, top: -1)
-    /// A row pressed stays where it is, as in Chromium.
+    /// A row pressed stays where it is, as in a Chromium browser.
     private var pressed = 0
     /// A reveal asked before the table had its size.
     private var waiting: (() -> Void)?
@@ -331,12 +331,12 @@ final class DevTreeTableView: NSTableView {
         let box = table.rect(ofRow: row)
         let start = DevTreeMetrics.textStart(line.depth)
         let firstLine = point.y < box.minY + DevTreeMetrics.line
-        // The selected line's ⋯: its menu, as Chromium's gutter button.
+        // The selected line's ⋯: its menu, as a Chromium browser's gutter button.
         if isPicked(line), point.x < DevTreeMetrics.menu, firstLine {
             parent.menu(line.node).popUp(positioning: nil, at: NSPoint(x: 0, y: box.minY + DevTreeMetrics.line), in: table)
             return
         }
-        // The triangle; ⌥ opens or closes everything under it, as Chromium's.
+        // The triangle; ⌥ opens or closes everything under it, as a Chromium browser's.
         if line.arrow, firstLine, point.x >= start - DevTreeMetrics.arrow, point.x < start {
             parent.toggle(line.node, event.modifierFlags.contains(.option))
             return
@@ -385,7 +385,7 @@ final class DevTreeTableView: NSTableView {
     }
 
     /// The node under the pointer drawn on the page; pointing leaves the
-    /// tree, the drawing goes, as Chromium's onLeave.
+    /// tree, the drawing goes, as a Chromium browser's onLeave.
     func pointed(_ point: NSPoint?) {
         guard let table else { return }
         let row = point.map { table.row(at: $0) } ?? -1

@@ -102,4 +102,28 @@ struct WebKitLoadFailureTests {
                         withError: NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled))
         #expect(listener.failures == [navigation.pageNavigation])
     }
+
+    @Test func failedLoopbackRedirectShowsCallbackURLInTabAddress() throws {
+        let browser = Browser(windowID: UUID())
+        let tab = Tab(bench: true, engine: .webKit)
+        let provider = try #require(URL(string: "https://accounts.example.test/oauth/authorize"))
+        let callback = try #require(URL(string: "http://127.0.0.1:8085/oauth2callback?code=abc&state=xyz"))
+        tab.restore(url: provider, title: "Sign in")
+        browser.outside.append(tab)
+        guard let page = tab.page as? PageView else { Issue.record("WebKit page missing"); return }
+        page.events = browser
+        defer {
+            page.stopLoading()
+            browser.letGo()
+            browser.dozing?.invalidate()
+            browser.stuck.timer?.invalidate()
+            browser.pressure?.cancel()
+        }
+        let navigation = try #require(page.loadHTMLString("oauth", baseURL: provider))
+        let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost,
+                            userInfo: [NSURLErrorFailingURLErrorKey: callback])
+        browser.page(page, navigation: .failed(navigation.pageNavigation, error, provisional: true))
+        #expect(tab.address == callback)
+        #expect(tab.failure == PageLoadFailure.message(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost))
+    }
 }

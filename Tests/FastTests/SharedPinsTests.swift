@@ -398,6 +398,55 @@ struct SharedPinsTests {
         #expect(again.tabs.first?.everywhere == gmail.id)
     }
 
+    /// #909 changes a synced choice on the iPhone, not the Mac's actual
+    /// first-store identity. A member explicitly linked to that identity
+    /// participates too; a real separate profile remains outside the pool.
+    @MainActor @Test func sharingUsesTheActualProfileWithoutRewritingSignInChoices() throws {
+        let world = World()
+        defer { world.close() }
+        let browser = world.browser
+        let linked = world.space("Linked", own: true), isolated = world.space("Isolated", own: true)
+        let firstIndex = browser.spaces.firstIndex(where: \.isFirst)
+        let firstAt = try #require(firstIndex)
+        let linkedAt = try #require(browser.spaces.firstIndex { $0.id == linked })
+        browser.spaces[firstAt].ownSignIns = true
+        browser.spaces[linkedAt].signInWith = Space.firstID
+        Spaces.write(browser.spaces)
+        let choices = browser.spaces
+        let firstStore = Spaces.store(for: Space.firstID), linkedStore = Spaces.store(for: linked)
+        let isolatedStore = Spaces.store(for: isolated)
+        #expect(firstStore === Store.websites && linkedStore === firstStore)
+        #expect(isolatedStore !== firstStore)
+        let firstPin = world.page("https://first.909.test/")
+        browser.lay([firstPin]); browser.pin(firstPin)
+        browser.switchSpace(to: linked)
+        let linkedPin = world.page("https://linked.909.test/")
+        browser.lay([linkedPin]); browser.pin(linkedPin)
+        browser.switchSpace(to: isolated)
+        let ownPin = world.page("https://private.909.test/")
+        browser.lay([ownPin]); browser.pin(ownPin)
+        browser.switchSpace(to: Space.firstID)
+        world.share(true)
+        #expect(browser.showsShared(Space.firstID) && browser.showsShared(linked))
+        #expect(!browser.showsShared(isolated))
+        #expect(Set((browser.sharedPins ?? []).map(\.id)) == [firstPin.id, linkedPin.id],
+                "the collector includes both shared-profile rows")
+        #expect(browser.parked[linked]?.tabs.contains { $0 === linkedPin } != true,
+                "the shared pin is removed from its old linked row, not duplicated there")
+        #expect(Session.read(space: linked, window: world.id).tabs.contains { $0.id == linkedPin.id.uuidString } == false)
+        #expect(browser.parked[isolated]?.tabs.contains { $0 === ownPin } == true)
+        #expect(ownPin.everywhere == nil)
+        for choice in choices {
+            let current = try #require(browser.spaces.first { $0.id == choice.id })
+            let saved = try #require(Spaces.read().first { $0.id == choice.id })
+            #expect(current.ownSignIns == choice.ownSignIns && current.signInWith == choice.signInWith)
+            #expect(saved.ownSignIns == choice.ownSignIns && saved.signInWith == choice.signInWith)
+        }
+        #expect(Spaces.store(for: Space.firstID) === firstStore)
+        #expect(Spaces.store(for: linked) === linkedStore)
+        #expect(Spaces.store(for: isolated) === isolatedStore)
+    }
+
     @MainActor @Test func turningItOnMergesEverySpacesPinsFirstSpaceFirst() throws {
         let world = World()
         defer { world.close() }

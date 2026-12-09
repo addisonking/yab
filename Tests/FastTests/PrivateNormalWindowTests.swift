@@ -118,6 +118,31 @@ struct PrivateNormalWindowTests {
         }
     }
 
+    @MainActor @Test func privateSearchSwitchesOnlyToItsOwnPrivateTab() {
+        withBrowser(.privateOnly) { browser in
+            let news = URL(string: "https://private-window.test/news")!
+            let privateTab = browser.open(news, foreground: true)
+            browser.open(URL(string: "https://private-window.test/weather")!, foreground: true)
+            #expect(browser.openPages(matching: "private-window.test/news").map(\.tab) == [privateTab.id])
+        }
+    }
+
+    @MainActor @Test func privateFieldKeepsARegularWindowsURLInPrivateBrowsing() {
+        withBrowser(.normal) { normal in
+            let window = NSWindow()
+            BrowserWindows.shared.register(window, for: normal)
+            defer { BrowserWindows.shared.forgetForTests(normal); window.orderOut(nil) }
+            let url = URL(string: "https://private-window.test/regular")!
+            let regular = normal.open(url, foreground: true)
+            withBrowser(.privateOnly) { browser in
+                #expect(!browser.openPages(matching: "private-window.test/regular").contains { $0.tab == regular.id })
+                browser.take(Suggestion(key: "private-window.test/regular", title: "", url: url, kind: .open, tab: regular.id))
+                #expect(browser.active?.shy == true && browser.active?.address == url)
+                #expect(normal.active === regular)
+            }
+        }
+    }
+
     @MainActor @Test func largePrivateFieldUsesTheUsualSectionsAndActions() {
         withBrowser(.privateOnly) { browser in
             let compact = browser.prefs.compactField

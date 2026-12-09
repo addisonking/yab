@@ -773,7 +773,7 @@ enum LiveGmail {
 }
 
 extension LiveNotion {
-    /// Unread in every workspace, as the site's own inbox counts it.
+    /// Unread in every workspace, as a notes app's own inbox counts it.
     @MainActor
     static func unreadCount(store: WKWebsiteDataStore) async -> Int? {
         guard let url = URL(string: base + "getUserNotificationsInitial"),

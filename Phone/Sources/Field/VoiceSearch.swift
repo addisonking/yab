@@ -4,7 +4,7 @@ import SwiftUI
 import os
 
 /// Voice search, from the right button's menu (Voice Search, after New
-/// Chat, on the +'s hold): New Tab's field opens and Yab
+/// Chat, as Arc Search has it on its +): New Tab's field opens and Yab
 /// listens (on this iPhone when its recognizer can; the microphone and Speech
 /// Recognition are asked for only now, the first time), the words come into
 /// the field as they are heard and the rows follow them, and a pause after

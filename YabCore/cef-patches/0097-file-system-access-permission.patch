@@ -1,65 +1,5 @@
---- a/chrome/browser/file_system_access/file_system_access_permission_request_manager.h
-+++ b/chrome/browser/file_system_access/file_system_access_permission_request_manager.h
-@@ -90,6 +90,16 @@
-       base::OnceCallback<void(permissions::PermissionAction result)> callback,
-       base::ScopedClosureRunner fullscreen_block);
- 
-+  // Yab: an embedder's own prompt in place of the tab-modal dialogs, for an
-+  // embedder whose windows have no host for them. Returns true when it took
-+  // `callback`, which it then runs once with the user's answer.
-+  using ShowPromptFunction = bool (*)(
-+      content::WebContents* web_contents,
-+      const RequestData& request,
-+      base::OnceCallback<void(permissions::PermissionAction result)>&
-+          callback);
-+  static void SetShowPromptFunction(ShowPromptFunction function);
-+
-   // Do NOT use this method in production code. Use this method in browser
-   // tests that need to accept or deny permissions when requested in
-   // JavaScript. Your test needs to call this before permission is requested,
---- a/chrome/browser/file_system_access/file_system_access_permission_request_manager.cc
-+++ b/chrome/browser/file_system_access/file_system_access_permission_request_manager.cc
-@@ -51,6 +51,9 @@
-              b.file_request_data[0].handle_type;
- }
- 
-+FileSystemAccessPermissionRequestManager::ShowPromptFunction
-+    g_show_prompt_function = nullptr;
-+
- }  // namespace
- 
- struct FileSystemAccessPermissionRequestManager::Request {
-@@ -127,6 +130,12 @@
-     ScheduleShowRequest();
- }
- 
-+// static
-+void FileSystemAccessPermissionRequestManager::SetShowPromptFunction(
-+    ShowPromptFunction function) {
-+  g_show_prompt_function = function;
-+}
-+
- FileSystemAccessPermissionRequestManager::
-     FileSystemAccessPermissionRequestManager(content::WebContents* web_contents)
-     : content::WebContentsObserver(web_contents),
-@@ -163,6 +172,17 @@
-     return;
-   }
- 
-+  if (g_show_prompt_function) {
-+    base::OnceCallback<void(permissions::PermissionAction result)> callback =
-+        base::BindOnce(
-+            &FileSystemAccessPermissionRequestManager::OnPermissionDialogResult,
-+            weak_factory_.GetWeakPtr());
-+    if (g_show_prompt_function(web_contents(), current_request_->data,
-+                               callback)) {
-+      return;
-+    }
-+  }
-+
-   switch (current_request_->data.request_type) {
-     case RequestType::kNewPermission:
-       ShowFileSystemAccessPermissionDialog(
+diff --git a/cef/libcef/browser/permission_prompt.cc b/cef/libcef/browser/permission_prompt.cc
+index d829857..920b34e 100644
 --- a/cef/libcef/browser/permission_prompt.cc
 +++ b/cef/libcef/browser/permission_prompt.cc
 @@ -4,13 +4,18 @@
@@ -81,11 +21,10 @@
  
  namespace permission_prompt {
  
-@@ -329,11 +334,187 @@
-   *default_handling = true;
+@@ -330,10 +335,186 @@ std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPromptImpl(
    return nullptr;
  }
-+
+ 
 +// Yab: File System Access asks for a picked file's or folder's access with a
 +// tab-modal dialog of its own, outside PermissionRequestManager. Alloy style
 +// has no host for tab-modal dialogs on macOS, so that dialog never appeared
@@ -134,7 +73,7 @@
 +    // CefPermissionPrompt.
 +    client_callback_->MarkSafeToRunSync();
 +  }
- 
++
 +  // The client didn't take it: gone without answering or telling anyone.
 +  void Discard() { delete this; }
 +
@@ -269,3 +208,69 @@
  }
  
  }  // namespace permission_prompt
+diff --git a/chrome/browser/file_system_access/file_system_access_permission_request_manager.cc b/chrome/browser/file_system_access/file_system_access_permission_request_manager.cc
+index 734d4ac..c417f87 100644
+--- a/chrome/browser/file_system_access/file_system_access_permission_request_manager.cc
++++ b/chrome/browser/file_system_access/file_system_access_permission_request_manager.cc
+@@ -54,6 +54,9 @@ bool NewPermissionRequestsAreForSamePath(const RequestData& a,
+              b.file_request_data[0].handle_type;
+ }
+ 
++FileSystemAccessPermissionRequestManager::ShowPromptFunction
++    g_show_prompt_function = nullptr;
++
+ }  // namespace
+ 
+ struct FileSystemAccessPermissionRequestManager::Request {
+@@ -147,6 +150,12 @@ void FileSystemAccessPermissionRequestManager::AddRequest(
+     ScheduleShowRequest();
+ }
+ 
++// static
++void FileSystemAccessPermissionRequestManager::SetShowPromptFunction(
++    ShowPromptFunction function) {
++  g_show_prompt_function = function;
++}
++
+ FileSystemAccessPermissionRequestManager::
+     FileSystemAccessPermissionRequestManager(tabs::TabInterface& tab)
+     : content::WebContentsObserver(tab.GetContents()),
+@@ -195,6 +204,17 @@ void FileSystemAccessPermissionRequestManager::DequeueAndShowRequest() {
+     return;
+   }
+ 
++  if (g_show_prompt_function) {
++    base::OnceCallback<void(permissions::PermissionAction result)> callback =
++        base::BindOnce(
++            &FileSystemAccessPermissionRequestManager::OnPermissionDialogResult,
++            weak_factory_.GetWeakPtr());
++    if (g_show_prompt_function(web_contents(), current_request_->data,
++                               callback)) {
++      return;
++    }
++  }
++
+   switch (current_request_->data.request_type) {
+     case RequestType::kNewPermission:
+       ShowFileSystemAccessPermissionDialog(
+diff --git a/chrome/browser/file_system_access/file_system_access_permission_request_manager.h b/chrome/browser/file_system_access/file_system_access_permission_request_manager.h
+index 0ffc58f..2de5881 100644
+--- a/chrome/browser/file_system_access/file_system_access_permission_request_manager.h
++++ b/chrome/browser/file_system_access/file_system_access_permission_request_manager.h
+@@ -105,6 +105,16 @@ class FileSystemAccessPermissionRequestManager
+       base::OnceCallback<void(permissions::PermissionAction result)> callback,
+       base::ScopedClosureRunner fullscreen_block);
+ 
++  // Yab: an embedder's own prompt in place of the tab-modal dialogs, for an
++  // embedder whose windows have no host for them. Returns true when it took
++  // `callback`, which it then runs once with the user's answer.
++  using ShowPromptFunction = bool (*)(
++      content::WebContents* web_contents,
++      const RequestData& request,
++      base::OnceCallback<void(permissions::PermissionAction result)>&
++          callback);
++  static void SetShowPromptFunction(ShowPromptFunction function);
++
+   // Do NOT use this method in production code. Use this method in browser
+   // tests that need to accept or deny permissions when requested in
+   // JavaScript. Your test needs to call this before permission is requested,

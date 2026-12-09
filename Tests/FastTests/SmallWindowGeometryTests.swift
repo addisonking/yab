@@ -121,9 +121,20 @@ extension LinkWindowHandoffTests {
             try fixture { browser in
                 let saved = [50000.0, 50000.0, 5000.0, 4000.0]
                 Store.settings.set(saved, forKey: Self.key)
+                // Fixture displays, not the host's: a saved 5000 pt frame is
+                // wider than a laptop's room but fits a 5120 pt one.
+                let laptop = NSRect(x: 0, y: 0, width: 1512, height: 944)
+                #expect(LinkWindow.rememberedFrame(in: laptop) == laptop)
+                let wide = NSRect(x: 1512, y: -458, width: 5120, height: 1410)
+                #expect(LinkWindow.rememberedFrame(in: wide) == NSRect(x: 1632, y: -458, width: 5000, height: 1410))
+                #expect(Store.settings.array(forKey: Self.key) as? [Double] == saved)
+                // The real window takes the same fitted frame on whatever
+                // display it opens on, and still never replaces the choice.
                 let link = try open(browser)
                 let room = try #require(link.window.screen).visibleFrame
-                #expect(link.window.frame == room.integral)
+                let fitted = try #require(LinkWindow.rememberedFrame(in: room))
+                #expect(link.window.frame == fitted.integral)
+                #expect(room.integral.contains(link.window.frame))
                 #expect(Store.settings.array(forKey: Self.key) as? [Double] == saved)
             }
         }

@@ -1,34 +1,22 @@
---- a/chrome/browser/extensions/api/identity/web_auth_flow.h
-+++ b/chrome/browser/extensions/api/identity/web_auth_flow.h
-@@ -129,6 +129,13 @@
-   void SetClockForTesting(const base::TickClock* clock,
-                           scoped_refptr<base::SequencedTaskRunner> task_runner);
+diff --git a/chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.cc b/chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.cc
+index 000f2eb..6c54343 100644
+--- a/chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.cc
++++ b/chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.cc
+@@ -217,6 +217,9 @@ void IdentityLaunchWebAuthFlowFunction::StartAuthFlow(
+   // to attribute displayed URL to the extension.
+   auth_flow_->SetShouldShowInfoBar(extension()->name());
  
 +#if BUILDFLAG(ENABLE_EXTENSIONS)
-+  // Capture the native extension caller before the action popup can close.
-+  // This receipt does not implement OAuth: Chromium still owns the flow.
-+  void SetExternalExtensionOwner(const std::string& extension_id,
-+                                 content::WebContents* sender);
++  auth_flow_->SetExternalExtensionOwner(extension_id(), GetSenderWebContents());
 +#endif
-+
-   // Starts the flow.
-   virtual void Start();
+   auth_flow_->Start();
+ }
  
-@@ -177,6 +184,11 @@
-   void DisplayInfoBar();
-   void CloseInfoBar();
- 
-+#if BUILDFLAG(ENABLE_EXTENSIONS)
-+  base::WeakPtr<content::WebContents> external_owner_;
-+  std::string external_extension_id_;
-+#endif
-+
-   raw_ptr<Delegate> delegate_ = nullptr;
-   raw_ptr<Profile> profile_;
-   const GURL provider_url_;
+diff --git a/chrome/browser/extensions/api/identity/web_auth_flow.cc b/chrome/browser/extensions/api/identity/web_auth_flow.cc
+index d5f553c..5ee233d 100644
 --- a/chrome/browser/extensions/api/identity/web_auth_flow.cc
 +++ b/chrome/browser/extensions/api/identity/web_auth_flow.cc
-@@ -49,6 +49,8 @@
+@@ -50,6 +50,8 @@
  #include "url/url_constants.h"
  
  #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -37,7 +25,7 @@
  #include "chrome/browser/ui/browser_window.h"
  #include "chrome/browser/ui/tabs/tab_enums.h"
  #include "chrome/browser/ui/tabs/tab_strip_model.h"
-@@ -280,6 +282,28 @@
+@@ -287,6 +289,28 @@ void WebAuthFlow::SetPopupDisplayedCallbackForTesting(
  }
  #endif
  
@@ -66,7 +54,7 @@
  bool WebAuthFlow::DisplayAuthPageInPopupWindow() {
    if (GetBrowserWindowCreationStatusForProfile(*profile_) !=
        BrowserWindowInterface::CreationStatus::kOk) {
-@@ -287,6 +311,20 @@
+@@ -294,6 +318,20 @@ bool WebAuthFlow::DisplayAuthPageInPopupWindow() {
    }
  
  #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -87,7 +75,7 @@
    BrowserWindowCreateParams browser_params(BrowserWindowInterface::TYPE_POPUP,
                                             profile_, user_gesture_);
    browser_params.omit_from_session_restore = true;
-@@ -297,11 +335,25 @@
+@@ -304,11 +342,25 @@ bool WebAuthFlow::DisplayAuthPageInPopupWindow() {
  
    BrowserWindowInterface* browser =
        CreateBrowserWindow(std::move(browser_params));
@@ -112,16 +100,34 @@
 +  }
    browser->GetWindow()->Show();
  #else
-   static_assert(BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS));
---- a/chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.cc
-+++ b/chrome/browser/extensions/api/identity/identity_launch_web_auth_flow_function.cc
-@@ -217,6 +217,9 @@
-   // to attribute displayed URL to the extension.
-   auth_flow_->SetShouldShowInfoBar(extension()->name());
+   static_assert(BUILDFLAG(IS_ANDROID));
+diff --git a/chrome/browser/extensions/api/identity/web_auth_flow.h b/chrome/browser/extensions/api/identity/web_auth_flow.h
+index c1f8f70..6cf5154 100644
+--- a/chrome/browser/extensions/api/identity/web_auth_flow.h
++++ b/chrome/browser/extensions/api/identity/web_auth_flow.h
+@@ -130,6 +130,13 @@ class WebAuthFlow : public content::WebContentsObserver,
+   void SetClockForTesting(const base::TickClock* clock,
+                           scoped_refptr<base::SequencedTaskRunner> task_runner);
  
 +#if BUILDFLAG(ENABLE_EXTENSIONS)
-+  auth_flow_->SetExternalExtensionOwner(extension_id(), GetSenderWebContents());
++  // Capture the native extension caller before the action popup can close.
++  // This receipt does not implement OAuth: Chromium still owns the flow.
++  void SetExternalExtensionOwner(const std::string& extension_id,
++                                 content::WebContents* sender);
 +#endif
-   auth_flow_->Start();
- }
++
+   // Starts the flow.
+   virtual void Start();
  
+@@ -183,6 +190,11 @@ class WebAuthFlow : public content::WebContentsObserver,
+   void CreatePopupWindow();
+ #endif
+ 
++#if BUILDFLAG(ENABLE_EXTENSIONS)
++  base::WeakPtr<content::WebContents> external_owner_;
++  std::string external_extension_id_;
++#endif
++
+   raw_ptr<Delegate> delegate_ = nullptr;
+   raw_ptr<Profile> profile_;
+   const GURL provider_url_;

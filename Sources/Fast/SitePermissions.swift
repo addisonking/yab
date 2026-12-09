@@ -3,7 +3,7 @@ import YabCoreClient
 
 /// What a Chromium page can ask for beyond the camera, the microphone, where
 /// you are and notifications, each named as Chromium's settings name it.
-/// Yab's card asks, in place of Chromium's bubble, and the answer is kept for the
+/// Yab's card asks, as a Chromium browser's bubble would, and the answer is kept for the
 /// site like a notification's (docs/site-permissions.md). WebKit asks only
 /// for pointer lock (WebKitPageEvents.requestPointerLock); its pages either
 /// don't have the rest or don't ask.
@@ -162,8 +162,8 @@ enum ChromiumPermissions {
 
     /// What one profile's pages are told: everything remembered, and each
     /// camera or microphone allowed on a visit still going on in a tab of
-    /// that profile (Browser.visitGrants), as Chromium's "Allow this time" is
-    /// held in its settings until the tab closes or leaves the site. Chromium
+    /// that profile (Browser.visitGrants), as a Chromium browser's "Allow this time" is
+    /// held in its settings until the tab closes or leaves the site. Chrome
     /// reads only its settings to list a site's speakers and to let it pick
     /// one: a yes held by Yab alone left a call without them.
     static func goal(_ profile: String, remembered: Table? = nil,
@@ -247,7 +247,7 @@ enum ChromiumPermissions {
 
     /// One profile brought to its goal now, not after the pause `changed`
     /// waits: a call told yes lists its devices the moment its stream starts,
-    /// as in Chromium, where the grant is kept before the page hears it.
+    /// as in a Chromium browser, where the grant is kept before the page hears it.
     static func settle(_ profile: String) async {
         guard let core = ChromiumProcess.shared.connectedClient, let open, open.client == ObjectIdentifier(core),
               open.profiles.contains(profile) else { return }

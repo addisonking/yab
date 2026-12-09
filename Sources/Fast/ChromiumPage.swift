@@ -68,6 +68,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     private var tab: Tab? { get { navigationTab } set { navigationTab = newValue } }
     private(set) var diagnosticFailure: String?
     private var navigationTarget: URL?
+    private var awaitingNavigationStart = false
     var nativeFindTask: Task<Void, Never>?
     var nativeFindEpoch = 0
     var nativePrintTask: Task<Void, Never>?
@@ -98,6 +99,8 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     private var recovering: URL?
     private var operationEpoch = 0
     private(set) var documentTurn = 0
+    /// The helper said it dropped this page's events and is ending its renderer.
+    private var eventsShed = false
     /// The last whole picture of the page as shown, still encoded, for a
     /// moment (`recentWholePicture`).
     private var recentWhole: RecentWhole?
@@ -119,8 +122,8 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     var popupForegroundFrom: Tab.ID?
     var popupRequestedForeground: Bool?
     var lastPress: (flags: NSEvent.ModifierFlags, button: Int, at: TimeInterval)?
-    /// Click trackers skipped in a row (receiveAction).
-    var skips = 0
+    /// Top-document rewrites in a row (receiveAction).
+    var rewrites = TopRewrite()
     /// ⇧ or ⌥ pressed on a link: Yab's click, never the page's or Chrome's.
     var modifiedLink: URL?
     var modifiedDown: NSEvent?
@@ -670,6 +673,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     }
     func navigate(to request: URLRequest) {
         navigationTarget = request.url
+        awaitingNavigationStart = request.url != nil
         diagnosticFailure = nil
         guard let target = request.url else { return }
         topGrab = false
@@ -778,6 +782,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     }
     func navigate(html: String, base: URL?) {
         navigationTarget = nil
+        awaitingNavigationStart = false
         swipe.invalidate()
         drmTurn &+= 1
         if let base, ["http", "https"].contains(base.scheme?.lowercased() ?? "") {
@@ -800,6 +805,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     }
     func reload(fromOrigin: Bool) {
         navigationTarget = nil
+        awaitingNavigationStart = false
         topGrab = false
         topPress = nil
         swipe.invalidate()
@@ -817,14 +823,16 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     func acceptNavigation(_ request: URLRequest) {
         diagnosticFailure = nil
         navigationTarget = request.url
+        awaitingNavigationStart = false
     }
     func stopLoading() {
         navigationTarget = nil
+        awaitingNavigationStart = false
         awaitingInitialDocument = false
         command("tab.stop")
     }
-    func navigateBack() { navigationTarget = nil; swipe.invalidate(); documentTurn &+= 1; invalidateOriginalPDFPresence(); scriptTarget = nil; command("tab.back") }
-    func navigateForward() { navigationTarget = nil; swipe.invalidate(); documentTurn &+= 1; invalidateOriginalPDFPresence(); scriptTarget = nil; command("tab.forward") }
+    func navigateBack() { navigationTarget = nil; awaitingNavigationStart = false; swipe.invalidate(); documentTurn &+= 1; invalidateOriginalPDFPresence(); scriptTarget = nil; command("tab.back") }
+    func navigateForward() { navigationTarget = nil; awaitingNavigationStart = false; swipe.invalidate(); documentTurn &+= 1; invalidateOriginalPDFPresence(); scriptTarget = nil; command("tab.forward") }
     func childFrames(_ done: @escaping @MainActor ([PageFrame]) -> Void) {
         Task { @MainActor in
             do {
@@ -860,6 +868,9 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     /// Heard from the helper: `url` is being navigated to in this page.
     func cookiesTouched(_ url: URL, mainFrame: Bool) {
         guard !retired else { return }
+        if mainFrame, !awaitingNavigationStart, navigationTarget != nil {
+            navigationTarget = url
+        }
         ChromiumDRMCookies.session(of: tab)?.touched(url, mainFrame: mainFrame, by: .chromium, in: tab?.id)
     }
     /// `recover`: the page comes back by itself, now if it is on screen,
@@ -872,7 +883,11 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         swipe.invalidate()
         remoteAccessibility.reset()
         navigationTarget = nil
+        awaitingNavigationStart = false
         helperWasLost = true
+        // What was typed here goes back in once the page is loaded again,
+        // by itself below or by your Reload (Tab.returnTyped, R3162).
+        if navigationTab?.builtPage === self { navigationTab?.noteTyped() }
         operationEpoch &+= 1
         cancelStreamingInput()
         tail?.cancel(); tail = nil
@@ -910,6 +925,8 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         Task { @MainActor [weak self] in self?.navigate(to: URLRequest(url: target)) }
     }
     func clearDiscardedRenderer() {
+        // A hidden page the helper shed is discarded, not ended (core.mm).
+        eventsShed = false
         questionRequests.cancel()
         resetNativeTextInput()
         topGrab = false
@@ -933,6 +950,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     }
     private func finishOAuthRedirect(_ callback: URL) {
         navigationTarget = nil
+        awaitingNavigationStart = false
         diagnosticFailure = nil
         lastLoadError = [:]
         awaitingInitialDocument = false
@@ -1058,7 +1076,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             if case .bool(let v) = p["canGoForward"] { canGoForward = v; stateEvents?.page(self, changed: .forward(v)) }
             if let value = p["backgroundColor"] {
                 // Own CEF reports the page's CSS background. Fill area the page
-                // has not drawn yet while resizing with it, as Chromium does.
+                // has not drawn yet while resizing with it, as a Chromium browser does.
                 let hex = value.string?.replacingOccurrences(of: "#", with: "") ?? ""
                 CATransaction.begin(); CATransaction.setDisableActions(true)
                 if hex.count == 6, let rgb = UInt32(hex, radix: 16) {
@@ -1077,6 +1095,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             }
             if p["loading"] == .bool(false) { presentOriginalPDFPresence() }
         case "page.started":
+            awaitingNavigationStart = false
             invalidateOriginalPDFPresence()
             resetNativeTextInput()
             questionRequests.cancel()
@@ -1094,6 +1113,8 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
                       committed.absoluteString != "about:blank" else { return }
                 awaitingInitialDocument = false
             }
+            navigationTarget = nil
+            awaitingNavigationStart = false
             invalidateOriginalPDFPresence()
             originalPDFAdmissionAllowed = true
             serverTrust = nil
@@ -1115,6 +1136,8 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             OpenTrace.mark("chromium.finished")
             pictureSoon()
             guard !awaitingInitialDocument else { return }
+            navigationTarget = nil
+            awaitingNavigationStart = false
             originalPDFAdmissionAllowed = true
             restartOriginalPDFPresence(force: originalPDFPresence.ready == nil)
             committedURL = url; events?.page(self, navigation: .finished(navigation))
@@ -1161,6 +1184,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             CrashSessions.died(kind: "renderer", pid: contentProcess, reason: "terminated",
                                code: p["status"]?.number.map { Int($0) })
             navigationTarget = nil
+            awaitingNavigationStart = false
             questionRequests.cancel()
             resetNativeTextInput()
             swipe.invalidate()
@@ -1174,7 +1198,17 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             // SadTabHelper installs Chrome's native crash view in that same
             // compositor. Detaching it hides both the message and Reload.
             isLoading = false; stateEvents?.page(self, changed: .loading(false))
-            events?.page(self, ended: p["status"]?.number == 3 ? .memory : .crash)
+            // Its renderer ended by the helper for the events it dropped
+            // (page.eventsShed): Yab's own doing, so the page loads again
+            // (Browser.page(_:ended:)), not a crash left on Chrome's sad tab.
+            let shed = eventsShed
+            eventsShed = false
+            events?.page(self, ended: shed ? .requested : p["status"]?.number == 3 ? .memory : .crash)
+        case "page.eventsShed":
+            // YabCore dropped this page's waiting events past the wire's
+            // budget (transport.h) and ends its renderer next (core.mm's
+            // ShedPage); a hidden one may be discarded instead.
+            eventsShed = true
         case "layer.changed":
             if resizeState.surface(p), let paint = viewportPaint, paint.size == resizeState.committed {
                 viewportPaint = nil
@@ -1245,7 +1279,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             if let tab, let browser = tab.delegate as? Browser { browser.select(tab) }
         case "tab.extensionFocus":
             // chrome.windows.update({focused: true}) (CEF patch 0119): the
-            // window this page is in comes to the front, as Chromium's does; a
+            // window this page is in comes to the front, as a Chromium browser's does; a
             // wallet focuses its notification window again so for a new
             // request. Its tab stays as it is: tabs.update selects.
             if let tab {
@@ -1268,7 +1302,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
                 ExtensionOmnibox.shared.chromiumSuggested(rows.extensionID, request: rows.request, rows: rows.list)
             }
         case "extension.sidePanelOptions":
-            // chrome.sidePanel.setOptions, as Chromium's panel hears it (CEF
+            // chrome.sidePanel.setOptions, as a Chromium browser's panel hears it (CEF
             // patch 0124): the panel it names follows, wherever it is.
             if let change = ChromiumSidePanel.changed(p) {
                 ChromiumSidePanel.shared.optionsChanged(change.extensionID, tab: change.tab, path: change.path, enabled: change.enabled)
@@ -1359,9 +1393,9 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             return false
         }
     }
-    /// An extension's named command for this page, as Chromium runs one whose
+    /// An extension's named command for this page, as a Chromium browser runs one whose
     /// key was pressed (ChromiumExtensionCommands): activeTab for this tab,
-    /// and commands.onCommand with it. Focus stays where it is, as in Chromium.
+    /// and commands.onCommand with it. Focus stays where it is, as in a Chromium browser.
     func runExtensionCommand(_ extensionID: String, command: String) async -> Bool {
         let epoch = operationEpoch
         guard let (core, id) = try? await endpoint() else { return false }
@@ -1537,6 +1571,11 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     /// said "Page is hidden" (feedback #1963). Test worlds never counted
     /// occlusion, so no eval saw it.
     var windowCovered: Bool {
+        // Its window closed and kept (the first one): hidden, in test worlds
+        // too, as a Chromium browser's pages are once their window goes. Counted as in
+        // view, a page went on drawing, decoding its video and running its
+        // timers with no window on screen (T386).
+        if let window, BrowserWindows.shared.shut(window) { return true }
         guard let window, window.identifier != Bench.roomID, window.isVisible || window.isMiniaturized || NSApp.isHidden,
               !window.occlusionState.contains(.visible), !Headless.hidden else { return false }
         return !Store.testing || ProcessInfo.processInfo.environment["YAB_PAGE_OCCLUSION"] == "1"
@@ -1621,7 +1660,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         }
         if visibilityUnknown || geometry.changesVisibility(from: sentGeometry) {
             OpenTrace.mark("chromium.visible.send")
-            // `keep`: a covered page stays drawn and comes back at once, as Chromium's
+            // `keep`: a covered page stays drawn and comes back at once, as a Chromium browser's
             // occluded page does. Only a page the stage took away gives up its layers.
             do {
                 _ = try await core.request("tab.visible", params: ["tab": .string(id), "visible": .bool(geometry.visible && !geometry.covered),
@@ -1764,7 +1803,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
                 let format = shot.brief || (shot.width ?? rect.width) <= 640 ? "jpeg" : "png"
                 var parameters: [String: JSONValue] = ["tab": .string(id), "document": proof, "format": .string(format)]
                 // Past the view: the renderer draws that part of the document
-                // for this picture, as Chromium's full-page capture does.
+                // for this picture, as a Chromium browser's full-page capture does.
                 let beyond = !CGRect(origin: .zero, size: size).insetBy(dx: -1, dy: -1).contains(rect)
                 // What is on screen now: copied from the page's surface, not
                 // drawn again for it (YabCore page_snapshot.inc, CEF 0118).
@@ -2157,7 +2196,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         // arrived before its DOM answer. Flush that sequence before this one.
         topPress?.resolve(false)
         topPress = nil
-        // A page holding the pointer has every press, as in Chromium.
+        // A page holding the pointer has every press, as in a Chromium browser.
         if pointerLocked { window?.makeFirstResponder(self); pointer("mouseDown", event); return }
         if forceInput.interceptDown() { topPress = nil; return }
         window?.makeFirstResponder(self)
@@ -2269,7 +2308,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
             stepButton = 4
             swipe.step(forward: true, swipe: false, at: event.timestamp)
         } else if event.buttonNumber == 2 {
-            // The page hears it first, as in Chromium: auxclick, or a link it
+            // The page hears it first, as in a Chromium browser: auxclick, or a link it
             // leaves alone opens in the back (receiveOpenLink, middleClick).
             // 4 is the middle button as a page action says it, WebKit's mask,
             // not NSEvent's 2 (Browser.middleClick, feedback #79).
@@ -2305,7 +2344,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     func sendWheel(_ event: NSEvent) {
         input("wheel", ChromiumWheelInput.fields(event, at: pagePoint(event)))
     }
-    // Both gestures of two fingers together are Chromium's own,
+    // Both gestures of two fingers together are Chromium's own, as in a Chromium browser,
     // not a change of `magnification`, which is ⌘+'s and lays the page out
     // again. A pinch scales the visual viewport about the fingers and two
     // fingers then pan inside it; a double tap zooms to the block under them.
@@ -2328,9 +2367,14 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         input(kind, fields)
     }
     override func keyDown(with event: NSEvent) {
-        // Escape gives a page's full screen back, as in Chromium and Safari.
+        // A ⌘ key the page already had and left unused (`receiveKeyUnhandled`):
+        // nothing in the app took it either, so it ends here, not at the page
+        // again. WhatsApp's ⌘K opened its search and shut it at once (#1252).
+        if event === resentKey { return }
+        // Escape gives a page's full screen back, as in a Chromium browser and Safari.
         if event.keyCode == 53, media.fullscreen { exitPageFullscreen(); return }
-        if !composeKey(event) && !takeEditingKey(event) { key("keyDown", event) }
+        guard let commands = composeKey(event), !takeEditingKey(event) else { return }
+        key("keyDown", event, commands: commands)
     }
     override func keyUp(with event: NSEvent) {
         let composed = imeKeys.remove(event.keyCode) != nil
@@ -2347,7 +2391,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         }
         return resigned
     }
-    /// A modifier alone: the page hears keydown and keyup, as in Chromium. Not
+    /// A modifier alone: the page hears keydown and keyup, as in a Chromium browser. Not
     /// through key(_:_:): a flagsChanged event has no characters to read.
     override func flagsChanged(with event: NSEvent) {
         super.flagsChanged(with: event)
@@ -2355,8 +2399,8 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
         input("flagsChanged", ChromiumKeyboardInput.fields(event))
     }
     func sendKey(_ kind: String, _ event: NSEvent) { key(kind, event) }
-    private func key(_ kind: String, _ event: NSEvent) {
-        input(kind, ChromiumKeyboardInput.fields(event))
+    private func key(_ kind: String, _ event: NSEvent, commands: [String] = []) {
+        input(kind, ChromiumKeyboardInput.fields(event, commands: commands))
     }
     /// AppKit text services can use NSResponder's entrypoint rather than
     /// the input-method protocol's replacement-range variant (AutoFill).
@@ -2419,7 +2463,7 @@ final class ChromiumPage: YabTextCheckingView, PageHandle, PageAudioControl {
     override func validAttributesForMarkedText() -> [NSAttributedString.Key] { [] }
     override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect { nativeFirstRect(range) }
     override func characterIndex(for point: NSPoint) -> UInt { UInt(NSNotFound) }
-    override func doCommand(by selector: Selector) { keyInterpretation?.commands += 1 }
+    override func doCommand(by selector: Selector) { keyInterpretation?.commands.append(NSStringFromSelector(selector)) }
     private func agentInput(_ kind: String, _ fields: [String: JSONValue] = [:]) {
         var fields = fields; fields["kind"] = .string(kind)
         command("scripts.input", fields)

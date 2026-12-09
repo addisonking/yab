@@ -15,7 +15,7 @@ struct FloatCompactParkTests {
 
     @Test func onlyTheTabStaysOut() {
         let bounds = NSRect(origin: .zero, size: Self.window.size)
-        // 20 of the tab's 24 past the edge.
+        // As the system browser's: 20 of the tab's 24 past the edge.
         let out = FloatEdgeTab.shown
         #expect(out == 20 && FloatEdgeTab.visible - out == 4)
         for side in [FloatPark.Side.left, .right] {

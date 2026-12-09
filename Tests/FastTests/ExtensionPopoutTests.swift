@@ -5,7 +5,7 @@ import WebKit
 @testable import Fast
 
 /// chrome.windows.create with type "popup" for an extension's own page: a
-/// window of its own, that the extension finds again by its
+/// window of its own, as a Chromium browser's, that the extension finds again by its
 /// page's address, sees as a popup at the size it asked for, closes with
 /// windows.remove or the page's window.close(), and hears windows.onRemoved
 /// for. Bitwarden's passkey prompt is one; as a tab it was none of these.

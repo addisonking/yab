@@ -51,4 +51,29 @@ struct ChromiumCrashReloadTests {
             #expect(tab.failure == nil, "Do not cover the native sad tab with Yab's crash card")
         }
     }
+
+    /// Yab ending a renderer itself to load the page again (a deaf page
+    /// reloaded, the helper shedding its events) brings the page back at
+    /// once instead of leaving Chrome's "Error code: 9" (register 2961).
+    @Test(arguments: [false, true])
+    func aRendererYabEndedLoadsAgain(shed: Bool) throws {
+        let browser = Browser(windowID: UUID())
+        let factory = PageEngineFactory(kinds: [.chromium]) { tab, _ in ChromiumPage(tab: tab) }
+        let tab = Tab(shy: true, engine: .chromium, factory: factory)
+        tab.restore(url: URL(string: "https://example.com/again")!, title: "Again")
+        browser.prepare(tab)
+        browser.lay([tab])
+        browser.activeID = tab.id
+        let page = try #require(tab.page as? ChromiumPage)
+        defer {
+            page.retire(call: false, pictureInPicture: false)
+            tab.close()
+            try? FileManager.default.removeItem(at: Store.file("session-window-\(browser.windowID!.uuidString).json"))
+        }
+        if !shed { browser.stuck.ending.insert(tab.id) }
+        browser.page(page, ended: shed ? .requested : .crash)
+        #expect(!browser.stuck.ending.contains(tab.id))
+        #expect(tab.failure == nil)
+        #expect(page.isLoading, "The page loads its address again on a new renderer")
+    }
 }

@@ -16,7 +16,7 @@ import SwiftUI
 ///  - Reduce Motion: no morphs, a plain cross-fade both ways (Motion.reduced).
 ///  - plain (Settings): never from an origin; up from its own height below
 ///    and down out of sight the same way, opaque all along, each by its own
-///    motion.
+///    motion (wallet-app study ex-06).
 ///
 /// Each entrance and exit is noted by name in the motion journal of test
 /// runs (TaskMotion.note, YAB_MOTION_JOURNAL), so a UI test can tell a page

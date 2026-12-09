@@ -18,7 +18,7 @@ import MailCore
 /// the person has clicked in play, so Meet never meets this there.
 ///
 /// So the call sites load with WebKit's autoplay policy "allow"
-/// (`_autoplayPolicy`, WebKit's per-site Allow All Auto-Play): every
+/// (`_autoplayPolicy`, as the system browser's per-site Allow All Auto-Play does): every
 /// page of Meet, Zoom's web client, Teams, Slack and Webex, whole sites,
 /// since a call starts from their home page without a new load.
 enum CallSound {

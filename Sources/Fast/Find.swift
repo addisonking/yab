@@ -99,7 +99,7 @@ struct FindBar: View {
 /// match with a highlight rather than a change to the page, counts them, and
 /// keeps counting while the page changes. A PDF, whose words the script
 /// can't reach, is searched by WebKit's own find, which counts and marks
-/// there itself (WebFind); so is a page in WebKit without
+/// there the way the system browser's does (WebFind); so is a page in WebKit without
 /// highlights.
 @MainActor
 final class Finder: ObservableObject {
@@ -337,7 +337,7 @@ final class Finder: ObservableObject {
             asked = false
             return
         }
-        // Counted and marked, the current one shown.
+        // Counted and marked, the current one shown, as the system browser's find does.
         let asking = needle
         if webFind.find(needle, forward: forward, in: web, answer: { [weak self] total, index, capped in
             guard let self, self.shown, self.native, self.needle == asking else { return }
@@ -858,7 +858,7 @@ final class Finder: ObservableObject {
     """
 }
 
-/// WebKit's own find, through its private calls: every
+/// WebKit's own find, through its private calls, as the system browser uses it: every
 /// match marked, the current one lit and counted. It is what reaches a PDF,
 /// whose words live in WebKit's viewer and not in the page's document.
 /// Without those calls, WKWebView's public find, which only selects.
@@ -891,7 +891,7 @@ final class WebFind: NSObject {
         asked = words
         self.answer = answer
         // The overlay is what shows every match in a PDF, the page dimmed
-        // around them.
+        // around them, as the system browser has it.
         var options = Self.caseInsensitive | Self.wrapAround | Self.showOverlay | Self.showFindIndicator | Self.showHighlight | Self.determineMatchIndex
         if !forward { options |= Self.backwards }
         typealias Find = @convention(c) (AnyObject, Selector, NSString, UInt, UInt) -> Void

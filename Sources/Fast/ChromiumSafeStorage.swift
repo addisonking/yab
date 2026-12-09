@@ -64,7 +64,52 @@ enum ChromiumSafeStorage {
         return wanted == got && SecCodeCheckValidity(peer, [], nil) == errSecSuccess
     }
 
-    static func password() throws -> Data {
+    /// The person's answer stands for the app launch (register 3241). A
+    /// refused read used to come back with every helper start: the helper
+    /// fails closed on EOF, Yab starts another for the tabs waiting, and
+    /// macOS asked again, prompt after prompt. Now Deny (or Cancel) stands
+    /// until Yab is quit and opened again, and an allowed read is not
+    /// repeated for a restarted helper. Any other failure (a keychain still
+    /// locked after login, no UI possible, an I/O error) showed the person
+    /// nothing, so the next helper start reads again: a start comes only from
+    /// a page asking for one or the helper's bounded recovery, never a spin.
+    /// Concurrent askers wait for the first answer, never a second window.
+    final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var secret: Data?
+        private var refusal: Failure?
+
+        /// What a person's answer in the system's window returns: Deny is
+        /// errSecAuthFailed, closing or Cancel errSecUserCanceled.
+        static func isRefusal(_ status: OSStatus) -> Bool {
+            status == errSecAuthFailed || status == errSecUserCanceled
+        }
+
+        var refused: Failure? {
+            lock.lock(); defer { lock.unlock() }
+            return refusal
+        }
+
+        func value(_ read: () throws -> Data) throws -> Data {
+            lock.lock(); defer { lock.unlock() }
+            if let secret { return secret }
+            if let refusal { throw refusal }
+            do {
+                let data = try read()
+                secret = data
+                return data
+            } catch {
+                let failure = error as? Failure ?? Failure(status: errSecIO)
+                if Self.isRefusal(failure.status) { refusal = failure }
+                throw failure
+            }
+        }
+    }
+    static let launch = Once()
+
+    static func password() throws -> Data { try launch.value(read) }
+
+    private static func read() throws -> Data {
         var query: [CFString: Any] = [kSecClass: kSecClassGenericPassword,
             kSecAttrService: service, kSecAttrAccount: account,
             kSecMatchLimit: kSecMatchLimitOne, kSecReturnData: true]

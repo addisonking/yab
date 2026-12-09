@@ -79,7 +79,7 @@ final class BookmarkMenu: NSObject, NSMenuDelegate {
         for item in items(for: roots) { menu.addItem(item) }
     }
 
-    /// Each line of the Bookmarks menu with its mark: a
+    /// Each line with its mark, as a Chromium browser's Bookmarks menu has them: a
     /// page's favicon at 16 points (the one it last wore, its site's
     /// otherwise), a folder's glyph, the site's letter until its icon is
     /// fetched. The bookmarks' row's own menus draw the same

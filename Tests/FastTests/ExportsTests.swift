@@ -34,7 +34,7 @@ struct ExportsTests {
         #expect(found.skipped == 1)
     }
 
-    /// The file Zen and Firefox write from about:logins: every field quoted,
+    /// As Zen and Firefox write it from about:logins, every field quoted,
     /// their own account among the rows.
     @Test func firefoxAndZenExport() {
         let text = #"""
@@ -86,7 +86,7 @@ struct ExportsTests {
 
     // MARK: bookmarks
 
-    /// The file Chrome and Firefox write: the bar marked, folders nested, the
+    /// As Chrome and Firefox write it: the bar marked, folders nested, the
     /// P and DT never closed.
     static let marked = """
     <!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -129,7 +129,7 @@ struct ExportsTests {
         #expect(Bookmarks.count(tree) == 5)
     }
 
-    /// The file Safari writes: no mark on the bar, only its name.
+    /// As Safari writes it: no mark on the bar, only its name.
     @Test func safariBarIsKnownByName() throws {
         let safari = """
         <!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -246,7 +246,7 @@ struct ExportsTests {
             ], added: kept),
         ]
         let text = BookmarkFile.write(roots)
-        // The file Chrome writes: its bar marked, its pages and folders dated.
+        // As Chrome writes it: its bar marked, its pages and folders dated.
         #expect(text.hasPrefix("<!DOCTYPE NETSCAPE-Bookmark-file-1>"))
         #expect(text.contains("PERSONAL_TOOLBAR_FOLDER=\"true\">Bookmarks bar</H3>"))
         #expect(text.contains("HREF=\"https://example.org/harbor?a=1&amp;b=2\" ADD_DATE=\"1756720800\">Harbor &lt;map&gt;</A>"))

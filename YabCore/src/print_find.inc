@@ -190,7 +190,7 @@ static bool PrintFindRequest(Tab& tab, NSString* method, NSDictionary* p, NSStri
   if ([method isEqual:@"page.printPDF"]) {
     // No count of streams: each belongs to its tab and goes when read, closed
     // or the tab closes; DevTools' IO streams have no count either.
-    // As Chromium prints by default: the sheet's paper (Letter when unsaid),
+    // As a Chromium browser prints by default: the sheet's paper (Letter when unsaid),
     // 1 cm margins and 100% scale. Half an inch here, then the sheet's own
     // inch around a page fitted inside it, cut the edges of a receipt (#2001).
     auto inches = [&](NSString* key, double fallback) {

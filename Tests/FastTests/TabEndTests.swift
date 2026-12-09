@@ -3,7 +3,7 @@ import Testing
 @testable import Fast
 
 /// How far a tab's title stops short of its end (TabEnd.clear): the cross
-/// alone at the very end, and nothing else in the tab but
+/// alone at the very end, as a Chromium browser's is, and nothing else in the tab but
 /// what the page is doing, a face, a ring or a speaker.
 @MainActor
 struct TabEndTests {

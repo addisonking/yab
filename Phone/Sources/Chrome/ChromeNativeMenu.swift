@@ -167,8 +167,8 @@ struct ChromeNativePlus: UIViewRepresentable {
             let newChat = item("New Chat", .squareAndPencil, "chrome.menu.newchat") { app in
                 Motion.chatGrow.run { app.surfaces.openChat(.newChat, from: origin) }
             }
-            // New Tab's other ways in, on the +'s hold: the field opens
-            // listening, or under the camera.
+            // New Tab's other ways in, as Arc Search has voice on its +'s
+            // hold: the field opens listening, or under the camera.
             var first = [newTab, newPrivate, newChat]
             if !owner.isPrivate {
                 let folder = UIAction(title: "New Folder", image: UIImage(systemName: "folder.badge.plus"),
@@ -307,7 +307,7 @@ final class ChromePlusControl: UIButton {
         imageView?.alpha = plusAlpha
     }
 
-    /// Folded, the button melts: its glass dematerializes (the
+    /// Folded, the button melts as the system browser's: its glass dematerializes (the
     /// effect animated away, which an alpha on glass can't do), the stack or + fades.
     func setFolded(_ on: Bool, animated: Bool) {
         guard on != folded else { return }

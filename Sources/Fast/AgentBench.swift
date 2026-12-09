@@ -11,6 +11,13 @@ import WebKit
 
 extension Bench {
     func agentCommand(_ verb: String, _ request: [String: Any], browser: Browser, _ answer: @escaping ([String: Any]) -> Void) {
+        agentCommand(verb, request, browser: browser,
+                     admission: Agents.shared.session(request["session"] as? String)?.admission, answer)
+    }
+
+    /// Wake retries carry the original turn, including its original absence.
+    func agentCommand(_ verb: String, _ request: [String: Any], browser: Browser, admission: AgentAdmission?,
+                      _ answer: @escaping ([String: Any]) -> Void) {
         if let refusal = RemoteTaskBoundary.refusal(request) { answer(["error": refusal]); return }
         Agents.shared.used(request["session"] as? String)
 
@@ -44,11 +51,18 @@ extension Bench {
         // fetch is still in flight, before its callback reports the failure.
         let reply = answer
         let answer: ([String: Any]) -> Void = { out in
+            // A boundary refusal belongs to the old request, not the new
+            // document/turn. It releases only this fixed status, and cannot
+            // claim a later memory stop or consume that document's notice.
+            if let code = out["code"] as? String, let refusal = AgentBoundaryRefusal(rawValue: code) {
+                reply(refusal.reply)
+                return
+            }
             for page in pages {
                 if verb != "agent-foot-preview", let refusal = Agents.shared.stoppedOnTab(page, session: request["session"] as? String) {
                     reply(["error": refusal]); return
                 }
-                if let stopped = Self.agentMemoryStop(verb, page, browser, reopens: reopens.contains(page.id)) {
+                if let stopped = self.agentMemoryStop(verb, page, browser, reopens: reopens.contains(page.id)) {
                     if self.find(["id": page.id.uuidString], in: browser) === page {
                         StuckWatch.notices[page.id] = nil
                     }
@@ -70,7 +84,7 @@ extension Bench {
             reply(out)
         }
         for page in pages {
-            if let stopped = Self.agentMemoryStop(verb, page, browser, reopens: reopens.contains(page.id)) {
+            if let stopped = self.agentMemoryStop(verb, page, browser, reopens: reopens.contains(page.id)) {
                 answer(stopped)
                 return
             }
@@ -91,21 +105,80 @@ extension Bench {
             handle(self, AgentCall(bench: self, verb: verb, request: request, browser: browser, answer: guarded))
             return
         }
+        // Resolve once, before yielding to the document guard. A replacement
+        // can keep a UUID without inheriting this call's document or authority.
+        // Waking only navigates. Its retry below performs the document
+        // check after that load, retaining this turn and the original tab.
+        if verb == "snapshot", request["woken"] == nil, let tab = protectedPages.first,
+           tab.asleep || (!tab.bench && tab.hollow) {
+            guard admission?.valid ?? true else { guarded(AgentBoundaryRefusal.expired.reply); return }
+            handle(self, AgentCall(bench: self, verb: verb, request: request, browser: browser, answer: guarded,
+                                  admittedTab: tab, admission: admission))
+            return
+        }
+        let targets = protectedPages.map { AgentPageTarget($0) }
+        let expired = AgentBoundaryRefusal.expired.reply
+        let stale = AgentBoundaryRefusal.changed.reply
+        let allowed = { admission?.valid ?? true }
+        let resolvesOriginals = {
+            let current = !ids.isEmpty ? ids.compactMap { self.find(["id": $0], in: browser) }
+                : [self.find(request, in: browser)].compactMap { $0 }
+            return current.count == targets.count && zip(current, targets).allSatisfy { $0.0 === $0.1.tab }
+        }
+        let valid = { (target: AgentPageTarget) in
+            target.unchanged() && target.ownershipUnchanged()
+                && ((verb == "snapshot" && target.page != nil)
+                    || self.find(["id": target.tab.id.uuidString], in: browser) === target.tab)
+        }
+        guard allowed() else { guarded(expired); return }
         if let waiting = AgentSecrets.nativeQuestionReply(protectedPages) { guarded(waiting); return }
         Task { @MainActor in
-            for tab in protectedPages {
-                guard await AgentSecrets.check(tab.page) else { guarded(["error": AgentSecrets.refusal(for: tab.page)]); return }
+            guard allowed() else { guarded(expired); return }
+            guard targets.allSatisfy(valid), verb == "snapshot" || resolvesOriginals() else { guarded(stale); return }
+            // Unbuilt pages are made only after their original tab is still
+            // current. Retain the exact page that the guard actually inspects.
+            let inspected = targets.map { $0.page == nil ? AgentPageTarget($0.tab, page: $0.tab.page) : $0 }
+            for target in inspected {
+                guard allowed() else { guarded(expired); return }
+                guard inspected.allSatisfy(valid), verb == "snapshot" || resolvesOriginals(), let page = target.page else { guarded(stale); return }
+                let safe = await AgentSecrets.check(page)
+                guard allowed() else { guarded(expired); return }
+                guard inspected.allSatisfy(valid), verb == "snapshot" || resolvesOriginals() else { guarded(stale); return }
+                guard safe else { guarded(["error": AgentSecrets.refusal(for: page)]); return }
+            }
+            // own() may claim a script-owned tab during dispatch. Capture
+            // that admitted claim, then reject later handbacks/reassignments.
+            var replyOwners = inspected.map(\.ownershipUnchanged)
+            let owned = { replyOwners.allSatisfy { $0() } }
+            let currentReply: ([String: Any]) -> Bool = { out in
+                verb == "snapshot" || out["error"] != nil || resolvesOriginals()
             }
             let checked: ([String: Any]) -> Void = { out in
                 Task { @MainActor in
+                    guard allowed() else { guarded(expired); return }
+                    guard owned(), currentReply(out) else { guarded(stale); return }
                     if let waiting = AgentSecrets.nativeQuestionReply(protectedPages) { guarded(waiting); return }
-                    for tab in protectedPages {
-                        guard await AgentSecrets.check(tab.page) else { guarded(["error": AgentSecrets.refusal(for: tab.page)]); return }
+                    for target in inspected {
+                        // Actions may navigate their admitted tab. Check that
+                        // resulting document, never a same-UUID replacement.
+                        guard !target.tab.gone, let page = target.page, target.tab.builtPage === page,
+                              verb != "snapshot" || target.unchanged() else { guarded(stale); return }
+                        let replyTarget = AgentPageTarget(target.tab, page: page)
+                        let safe = await AgentSecrets.check(page)
+                        guard allowed() else { guarded(expired); return }
+                        guard owned(), currentReply(out), replyTarget.unchanged(),
+                              verb != "snapshot" || target.unchanged() else { guarded(stale); return }
+                        guard safe else { guarded(["error": AgentSecrets.refusal(for: page)]); return }
                     }
                     guarded(out)
                 }
             }
-            handle(self, AgentCall(bench: self, verb: verb, request: request, browser: browser, answer: checked))
+            handle(self, AgentCall(bench: self, verb: verb, request: request, browser: browser, answer: checked,
+                                  admittedTab: verb == "snapshot" ? inspected.first?.tab : nil,
+                                  admission: admission, snapshotDocument: verb == "snapshot" ? {
+                                      inspected.allSatisfy { $0.unchanged() && $0.ownershipUnchanged() }
+                                  } : nil))
+            replyOwners = inspected.map { AgentPageTarget($0.tab).ownershipUnchanged }
         }
     }
 
@@ -114,8 +187,9 @@ extension Bench {
     static let escapeVerbs: Set<String> = ["agent-go", "agent-show", "nav", "agent-dialog",
                                            "handoff", "handoff-wait", "agent-handback", "agent-ask", "agent-reply", "agent-chat-ask"]
 
-    private static func agentMemoryStop(_ verb: String, _ tab: Tab, _ browser: Browser, reopens: Bool) -> [String: Any]? {
-        guard tab.failure == StuckWatch.memoryStopped || browser.stuck.outgrown.contains(tab.id) else { return nil }
+    private func agentMemoryStop(_ verb: String, _ tab: Tab, _ browser: Browser, reopens: Bool) -> [String: Any]? {
+        guard tab.failure == StuckWatch.memoryStopped
+                || (find(["id": tab.id.uuidString], in: browser) === tab && browser.stuck.outgrown.contains(tab.id)) else { return nil }
         // Show/handoff/close and navigation to a different address remain
         // available. The person's own Try Again clears failure normally.
         let readsStoppedPage = ["snapshot", "settle", "act", "press", "nav", "agent-fetch", "agent-eval", "agent-eval-held",
@@ -163,6 +237,9 @@ struct AgentCall {
     let request: [String: Any]
     let browser: Browser
     let answer: ([String: Any]) -> Void
+    var admittedTab: Tab? = nil
+    var admission: AgentAdmission? = nil
+    var snapshotDocument: (() -> Bool)? = nil
     var agents: Agents { Agents.shared }
     var session: String? { request["session"] as? String }
 
@@ -522,5 +599,43 @@ extension Bench {
             return "\(what) goes only from a chat the person is in: say what you would send in your answer"
         }
         return nil
+    }
+}
+
+/// The page and document admitted before an asynchronous secrets check.
+@MainActor
+private struct AgentPageTarget {
+    let tab: Tab
+    let page: (any PageHandle)?
+    let unchanged: () -> Bool
+    let ownershipUnchanged: () -> Bool
+
+    init(_ tab: Tab, page supplied: (any PageHandle)? = nil) {
+        self.tab = tab
+        let page = supplied ?? tab.builtPage
+        self.page = page
+        let address = tab.address
+        let url = page?.url
+        let turn = (page as? ChromiumPage)?.documentTurn
+        let navigation = page?.webKit?.navigationEvents.documentNavigation
+        unchanged = {
+            !tab.gone && tab.builtPage === page && tab.address == address && page?.url == url
+                && (page as? ChromiumPage)?.documentTurn == turn
+                && page?.webKit?.navigationEvents.documentNavigation == navigation
+        }
+        let agent = tab.agent, guest = tab.guest
+        ownershipUnchanged = { tab.agent == agent && tab.guest == guest }
+    }
+}
+
+/// Static protocol refusals cannot carry page contents through the late-reply wrapper.
+enum AgentBoundaryRefusal: String {
+    case changed = "STALE_AGENT_TARGET"
+    case expired = "AGENT_PERMISSION_EXPIRED"
+
+    var reply: [String: Any] {
+        let message = self == .expired ? "This task's permission expired."
+            : "The requested page changed. Take a new snapshot before continuing."
+        return ["error": message, "code": rawValue]
     }
 }

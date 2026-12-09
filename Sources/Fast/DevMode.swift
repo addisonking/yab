@@ -1067,7 +1067,7 @@ struct DevSheet: View {
         // To the other side it doesn't travel: the one here fades where it
         // is and a new one comes up there, while only the page moves. Carried
         // across, its list would be laid out again on every frame. A new
-        // Fixed-width font lays it out again too, as Chromium's DevTools does.
+        // Fixed-width font lays it out again too, as a Chromium browser's DevTools does.
         .id("\(side)|\(mono.family)")
         .transition(.opacity)
         .opacity(shown ? 1 : 0)
@@ -1175,7 +1175,7 @@ extension Browser {
     /// screen with the tabs away it is a card too, in by the same inset,
     /// rather than a square edge against theirs. Only a page alone has the
     /// screen edge to edge; two halves keep the space's color round and
-    /// between them, as Chromium's split keeps its inset in full screen
+    /// between them, as a Chromium browser's split keeps its inset in full screen
     /// (MultiContentsView::kSplitViewContentInset) and Arc's does
     /// (register 2551).
     var pageShared: Bool { chatOpen || (devOpen && toolsFront != nil) || stagePair != nil }

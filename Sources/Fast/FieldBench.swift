@@ -333,7 +333,7 @@ extension Bench {
                 for frame in frames.prefix(20) {
                     group.enter()
                     page.call(script, in: .page, frame: frame) { result in
-                        let value = (try? result.get()).map { "\($0 ?? "nil")" } ?? "(unread)"
+                        let value = (try? result.get()).map { "\($0)" } ?? "(unread)"
                         out.append(["origin": "\(frame.origin.scheme)://\(frame.origin.host)",
                                     "url": frame.url?.absoluteString ?? "", "value": value])
                         group.leave()
@@ -606,29 +606,29 @@ extension Bench {
         }
         browser.loot.add(Keep(name: "old-report.pdf", from: "docs.example.com", path: folder.appendingPathComponent("gone/old-report.pdf").path,
                               date: now.addingTimeInterval(-86400 * 9), page: URL(string: "https://docs.example.com/reports"), pageTitle: "Reports"))
-        for (host, user, password) in [("github.com", "sam@mail.example", "correct horse battery"), ("stripe.com", "sam@mail.example", "s3cret-stripe"),
-                                       ("figma.com", "samrivera", "figma-pass-1"), ("linear.app", "sam@mail.example", "linear-pass-2")] {
+        for (host, user, password) in [("github.com", "serena@yab.dev", "correct horse battery"), ("stripe.com", "serena@yab.dev", "s3cret-stripe"),
+                                       ("figma.com", "serena", "figma-pass-1"), ("linear.app", "serena@yab.dev", "linear-pass-2")] {
             _ = Vault.save(host: host, user: user, password: password, used: now.addingTimeInterval(-3600))
         }
         // The test's own sign-in page, served in the clear on this Mac.
         _ = Vault.save(host: "localhost", user: "tester", password: "hunter2", used: now.addingTimeInterval(-60), clear: true)
-        OneTime.save("otpauth://totp/GitHub:samrivera?secret=JBSWY3DPEHPK3PXP&issuer=GitHub", host: "github.com", user: "sam@mail.example")
-        _ = Wallet.save(SavedCard(id: "seed-visa", number: "4242424242424242", last4: "4242", brand: "Visa", name: "Sam Rivera",
+        OneTime.save("otpauth://totp/GitHub:serena?secret=JBSWY3DPEHPK3PXP&issuer=GitHub", host: "github.com", user: "serena@yab.dev")
+        _ = Wallet.save(SavedCard(id: "seed-visa", number: "4242424242424242", last4: "4242", brand: "Visa", name: "Serena K.",
                                   month: 9, year: 2028, used: now.addingTimeInterval(-7200), saved: nil, usedOn: "northwind.shop"))
-        _ = Wallet.save(SavedCard(id: "seed-amex", number: "378282246310005", last4: "0005", brand: "American Express", name: "Sam Rivera",
+        _ = Wallet.save(SavedCard(id: "seed-amex", number: "378282246310005", last4: "0005", brand: "American Express", name: "Serena K.",
                                   month: 2, year: 2024, used: nil, saved: nil))
         var home = StreetAddress(id: "seed-home")
-        home.name = "Sam Rivera"
+        home.name = "Serena K."
         home.street = "1 Market St\nSuite 300"
         home.city = "San Francisco"
         home.region = "CA"
         home.postal = "94105"
         home.country = "United States"
         home.phone = "+1 415 555 0100"
-        home.email = "sam@mail.example"
+        home.email = "serena@yab.dev"
         _ = Wallet.save(home)
         let tab = browser.active?.id ?? UUID()
-        for (link, title) in [("https://github.com/example/yab/pull/418", "Clipboard history in the field #418 · example/yab"),
+        for (link, title) in [("https://github.com/serena/yab/pull/418", "Clipboard history in the field #418 · serena/yab"),
                               ("https://dashboard.stripe.com/test/revenue", "MRR · Stripe Dashboard"),
                               ("https://en.wikipedia.org/wiki/Liquid", "Liquid · Wikipedia")] {
             if let url = URL(string: link) { Diary.shared.visit(url, title: title, tab: tab) }

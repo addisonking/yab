@@ -8,17 +8,17 @@ import YabCoreClient
 /// WebKit stack shows its panels (ExtensionSidePanelColumn). Chrome would
 /// draw the panel in its own browser window, which Yab never shows, so Yab
 /// hosts the extension's panel page itself, in the clicked tab's profile:
-/// the page has the same origin, storage and chrome.* APIs as in Chromium.
+/// the page has the same origin, storage and chrome.* APIs as in a Chromium browser.
 ///
 /// Chrome keeps two kinds of panel per extension and window, and Yab the
 /// same: the window's, from the extension's global options (the manifest's
 /// `side_panel.default_path`, `setOptions({path})`), and a tab's own, from
 /// `setOptions({tabId, path})`. Which one is in front follows the tab in
-/// front, as Chromium's SidePanelUIBase::GetNewActiveKeyOnTabChanged chooses
+/// front, as a Chromium browser's SidePanelUIBase::GetNewActiveKeyOnTabChanged chooses
 /// (`switched`): a tab's own panel left open there comes back with it, its
 /// own panel or else the window's is shown for a tab switched to, and with
 /// neither the column closes. A panel switched away from is kept, its page
-/// alive, as Chromium caches the view, until the column is closed.
+/// alive, as a Chromium browser caches the view, until the column is closed.
 @MainActor
 final class ChromiumSidePanel: ObservableObject {
     static let shared = ChromiumSidePanel()
@@ -97,7 +97,7 @@ final class ChromiumSidePanel: ObservableObject {
     }
 
     /// What the extension said of its panel for one tab, read in its own
-    /// origin, as Chromium's SidePanelService keeps it.
+    /// origin, as a Chromium browser's SidePanelService keeps it.
     struct Options: Equatable {
         /// getOptions({tabId}): the tab's own options, else the global ones.
         var path: String
@@ -203,7 +203,7 @@ final class ChromiumSidePanel: ObservableObject {
     func show(_ id: String, url: URL, from tab: Tab) -> Bool {
         guard url.scheme == "chrome-extension", url.host == id,
               let browser = (tab.delegate as? Browser) ?? BrowserWindows.shared.activeBrowser else { return false }
-        // Already in front with this very page: open() keeps it, as in Chromium.
+        // Already in front with this very page: open() keeps it, as in a Chromium browser.
         if let open = front(in: browser), open.extensionID == id,
            (open.tab.builtPage as? ChromiumPage)?.url == url {
             return true
@@ -236,7 +236,7 @@ final class ChromiumSidePanel: ObservableObject {
     }
 
     /// The person closed it (its cross, Hide Chat), or the extension's
-    /// options took it away: the column closes and, as Chromium clears its
+    /// options took it away: the column closes and, as a Chromium browser clears its
     /// cached panel views when the panel closes, every panel the window kept.
     func close(_ panel: Panel) {
         guard let browser = panel.browser else {
@@ -288,7 +288,7 @@ final class ChromiumSidePanel: ObservableObject {
     private func switched(in browser: Browser) async {
         guard let tab = browser.active, tab.engineKind == .chromium else { return }
         let front = front(in: browser)
-        // A tab's left-open panel takes the column back as in Chromium, but
+        // A tab's left-open panel takes the column back as in a Chromium browser, but
         // never from a chat the person has there.
         let chatting = browser.chatOpen && front == nil && browser.panelExtension == nil
         let left = chatting ? nil : panels(in: browser).first { $0.leftOpen && $0.owner === tab }
@@ -357,7 +357,7 @@ final class ChromiumSidePanel: ObservableObject {
 
     // MARK: - the extension changing its options (CEF patch 0124)
 
-    /// chrome.sidePanel.setOptions, as Chromium's ExtensionSidePanelCoordinator
+    /// chrome.sidePanel.setOptions, as a Chromium browser's ExtensionSidePanelCoordinator
     /// hears it (OnPanelOptionsChanged): for one tab's own panel (`tab`,
     /// Chrome's id) or the window's (nil), the options as now kept. Turned
     /// off, that panel goes, and in front it closes the column; a new path
@@ -447,7 +447,7 @@ final class ChromiumSidePanel: ObservableObject {
     /// Reads chrome.sidePanel's options from a document of the extension's
     /// own origin (its manifest, which every extension has), the only place
     /// the API answers. With Chrome's tab id, the tab's own options first,
-    /// then the global ones, as Chromium resolves them for that tab.
+    /// then the global ones, as a Chromium browser resolves them for that tab.
     private func read(_ panel: Panel, nativeTab: Int?) async -> Options? {
         guard let manifest = URL(string: "chrome-extension://\(panel.extensionID)/manifest.json") else { return nil }
         panel.tab.go(to: manifest)
@@ -467,7 +467,7 @@ final class ChromiumSidePanel: ObservableObject {
         let body = Self.optionsScript(tabID: nativeTab)
         guard let value = try? await document.tab.page.call(body, gesture: false) as? [String: Any] else { return nil }
         var options = Options(path: value["path"] as? String ?? "", enabled: value["enabled"] as? Bool ?? false,
-                              // Only as the extension asked (setPanelBehavior), as in Chromium.
+                              // Only as the extension asked (setPanelBehavior), as in a Chromium browser.
                               openOnClick: value["click"] as? Bool == true)
         options.tabPath = value["tab"] as? String ?? ""
         options.globalPath = value["global"] as? String ?? ""
@@ -475,7 +475,7 @@ final class ChromiumSidePanel: ObservableObject {
         return options
     }
 
-    /// getOptions as Chromium answers it: for a tab, its own options (they
+    /// getOptions as a Chromium browser answers it: for a tab, its own options (they
     /// carry its tabId) or else the global ones; an entry is one enabled
     /// with a path (IsSidePanelEnabled).
     nonisolated static func optionsScript(tabID: Int?) -> String {

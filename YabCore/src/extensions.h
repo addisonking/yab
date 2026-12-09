@@ -53,7 +53,7 @@ static NSString* ExtensionExpression(NSString* method, NSDictionary* params, NSS
   if ([method isEqual:@"extension.checkUpdates"]) {
     // Chrome's ExtensionUpdater, now rather than at its next check: every
     // store install is checked, and a newer version installed at once (an
-    // extension asking for more is disabled until it is allowed, as Chromium
+    // extension asking for more is disabled until it is allowed, as a Chromium browser
     // does). Settles when Chrome says the check is done; two minutes at most.
     return @"Promise.race([new Promise(resolve=>chrome.developerPrivate.autoUpdate(()=>resolve(true))),new Promise((_,reject)=>setTimeout(()=>reject(new Error('The update check did not finish')),120000))])";
   }
@@ -92,7 +92,7 @@ static NSString* ExtensionExpression(NSString* method, NSDictionary* params, NSS
     return [NSString stringWithFormat:@"(async()=>{const d=chrome.developerPrivate,id='%@';await d.updateExtensionConfiguration({extensionId:id,hostAccess:'%@'});for(const p of %@)await d.addHostPermission(id,p);for(const p of %@)await d.removeHostPermission(id,p);return true})()", extension, access, lists[0], lists[1]];
   }
   if ([method isEqual:@"extension.incognito"]) {
-    // Yab's one "Allow in private tabs" switch, as Chromium's per-extension
+    // Yab's one "Allow in private tabs" switch, as a Chromium browser's per-extension
     // "Allow in Incognito": the private side of this profile (CEF 0092)
     // runs the extension, spanning or split as its manifest says. Chrome
     // reloads an enabled extension to apply it.

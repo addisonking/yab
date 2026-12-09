@@ -53,7 +53,7 @@ struct SharedBottomToolbar: View {
         let plateLent = pageMenu
         let sides: CGFloat = pageMenu && app.pageMenu.shown ? 1 : 0
         let finding = app.pageMenu.finding
-        // A swipe across: ‹ and + stay; the plate's own pill
+        // A swipe across, as the system browser's: ‹ and + stay; the plate's own pill
         // and the neighbor's go and come between them (BottomPagingPills,
         // over the glass container), the plate itself bare meanwhile.
         let swiping = !folded && app.surfaces.pageSwiping
@@ -212,8 +212,8 @@ struct BottomPagingPills: View {
     }
 }
 
-/// The pills while a swipe pages through the tabs (measured frame by
-/// frame, 2026-10-08), by how far the pages have turned (0 to 1):
+/// The pills while a swipe pages through the tabs, as the system browser's (its
+/// recording, 2026-10-08), by how far the pages have turned (0 to 1):
 /// the one going loses ≡ and ↻ at once (the plate fades), shrinks to its
 /// words by 15 %, against the side it leaves for, its words gone by 40 % and
 /// the glass shrinking and gone by 72 %; the one coming shows at once, out of
@@ -445,7 +445,7 @@ final class ToolbarLeftButton: UIButton {
         setNeedsLayout()
     }
 
-    /// Folded, the button melts: its glass dematerializes (the
+    /// Folded, the button melts as the system browser's: its glass dematerializes (the
     /// effect animated away, which an alpha on glass can't do) and ‹ fades.
     func setFolded(_ on: Bool, animated: Bool) {
         guard on != folded else { return }

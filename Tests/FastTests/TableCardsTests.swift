@@ -8,7 +8,7 @@ struct TableCardsTests {
     let events = [
         ["Date", "Event", "Why it's for you", "Registration", "Link"],
         ["Oct 6, 09:00", "Devtool founders coffee & waffles",
-         "A small founders meetup with Evil Martians, a close fit for Acme. Laguna × Washington",
+         "A small founders meetup with Evil Martians, a close fit for 2labs.dev. Laguna × Washington",
          "Selective, 40 spots max", "[Partiful](https://partiful.com/e/abc)"],
         ["Oct 6, 17:30–20:30", "**Camp AI**",
          "Anthropic/MCP, the CEO of Browserbase, Cloudflare: running agents in production. Ferry Building",

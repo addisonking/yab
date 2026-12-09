@@ -1,3 +1,5 @@
+diff --git a/cef/include/views/cef_window.h b/cef/include/views/cef_window.h
+index ca61a9e..c3d641f 100644
 --- a/cef/include/views/cef_window.h
 +++ b/cef/include/views/cef_window.h
 @@ -47,6 +47,7 @@
@@ -8,7 +10,7 @@
  
  class CefBrowserView;
  class CefView;
-@@ -84,6 +85,17 @@
+@@ -84,6 +85,17 @@ class CefWindow : public CefPanel {
    ///
    /*--cef(added=experimental)--*/
    virtual bool EnableExternalHosting() = 0;
@@ -26,6 +28,8 @@
  #endif
  
    ///
+diff --git a/cef/libcef/browser/views/external_host_mac.h b/cef/libcef/browser/views/external_host_mac.h
+index 6ea188c..7edc0a4 100644
 --- a/cef/libcef/browser/views/external_host_mac.h
 +++ b/cef/libcef/browser/views/external_host_mac.h
 @@ -1,10 +1,13 @@
@@ -42,6 +46,8 @@
  void Attach(views::Widget* widget, CefBrowserHostBase* browser);
  }  // namespace cef::external_host
  #endif
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index ef7756e..7d85281 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -2,6 +2,8 @@
@@ -53,7 +59,7 @@
  #include "content/browser/web_contents/web_contents_impl.h"
  #include "content/browser/web_contents/web_contents_view_mac.h"
  #include "content/public/browser/web_contents_observer.h"
-@@ -69,4 +71,19 @@
+@@ -69,4 +71,19 @@ void Attach(views::Widget* widget, CefBrowserHostBase* browser) {
      owner->Reset();
    }
  }
@@ -73,10 +79,11 @@
 +  return true;
 +}
  }  // namespace cef::external_host
+diff --git a/cef/libcef/browser/views/window_impl.cc b/cef/libcef/browser/views/window_impl.cc
+index cacadf5..9d94bcd 100644
 --- a/cef/libcef/browser/views/window_impl.cc
 +++ b/cef/libcef/browser/views/window_impl.cc
-@@ -160,7 +160,20 @@
-   return false;
+@@ -162,6 +162,19 @@ bool CefWindowImpl::EnableExternalHosting() {
  #endif
  }
  
@@ -96,9 +103,11 @@
  void CefWindowImpl::Show() {
    CEF_REQUIRE_VALID_RETURN_VOID();
    if (widget_) {
+diff --git a/cef/libcef/browser/views/window_impl.h b/cef/libcef/browser/views/window_impl.h
+index 4cf0f78..ac81d74 100644
 --- a/cef/libcef/browser/views/window_impl.h
 +++ b/cef/libcef/browser/views/window_impl.h
-@@ -46,6 +46,8 @@
+@@ -50,6 +50,8 @@ class CefWindowImpl
    // CefWindow methods:
    void Show() override;
    bool EnableExternalHosting() override;
@@ -107,9 +116,11 @@
    void ShowAsBrowserModalDialog(
        CefRefPtr<CefBrowserView> browser_view) override;
    void Hide() override;
+diff --git a/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.h b/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.h
+index aab7ea8..261405a 100644
 --- a/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.h
 +++ b/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.h
-@@ -68,6 +68,7 @@
+@@ -68,6 +68,7 @@ class RenderWidgetHostNSViewBridge : public mojom::RenderWidgetHostNSView,
    void SetCALayerParams(gfx::CALayerParams ca_layer_params) override;
    void SetBackgroundColor(SkColor color) override;
    void SetVisible(bool visible) override;
@@ -117,9 +128,11 @@
    void SetTooltipText(const std::u16string& display_text) override;
    void SetTextInputState(ui::TextInputType text_input_type,
                           uint32_t flags) override;
+diff --git a/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.mm b/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.mm
+index 2eda2e7..0e76601 100644
 --- a/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.mm
 +++ b/content/app_shim_remote_cocoa/render_widget_host_ns_view_bridge.mm
-@@ -176,6 +176,10 @@
+@@ -176,6 +176,10 @@ void RenderWidgetHostNSViewBridge::SetBackgroundColor(SkColor color) {
        skia::CGColorCreateFromSkColor(color).get();
  }
  
@@ -130,9 +143,11 @@
  void RenderWidgetHostNSViewBridge::SetVisible(bool visible) {
    ScopedCAActionDisabler disabler;
    cocoa_view_.hidden = !visible;
+diff --git a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h
+index 9d0afd9..12996f3 100644
 --- a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h
 +++ b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h
-@@ -68,6 +68,7 @@
+@@ -68,6 +68,7 @@ CONTENT_EXPORT
  - (void)magnifyWithEvent:(NSEvent*)event isSyntheticallyInjected:(BOOL)injected;
  
  - (void)setCanBeKeyView:(BOOL)can;
@@ -140,9 +155,11 @@
  - (void)setCloseOnDeactivate:(BOOL)b;
  // Indicate that the host was destroyed and can't be called back into.
  - (void)setHostDisconnected;
+diff --git a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
+index f2eb872..85b3c66 100644
 --- a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
 +++ b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
-@@ -273,6 +273,7 @@
+@@ -274,6 +274,7 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
    BOOL _willInvokeContextMenuWithEmptySelection;
    BOOL _textSelectionChangedForContextualMenu;
    BOOL _canBeKeyView;
@@ -150,7 +167,7 @@
    BOOL _closeOnDeactivate;
    std::unique_ptr<content::RenderWidgetHostViewMacEditCommandHelper>
        _editCommandHelper;
-@@ -1027,7 +1028,8 @@
+@@ -1042,7 +1043,8 @@ static NSWindow* __weak _deferredResignKeyWindow;
  
      // If events are accepted only in active window but this window is inactive,
      // ignore this event. This is the default behavior.
@@ -160,7 +177,7 @@
      if (option == AcceptMouseEvents::kWhenInActiveWindow && !inActiveWindow) {
        return YES;
      }
-@@ -1035,7 +1037,8 @@
+@@ -1050,7 +1052,8 @@ static NSWindow* __weak _deferredResignKeyWindow;
      // If events are accepted in active app but the app in active, ignore this
      // event. This only happens if the content embedder overrides the default
      // behavior.
@@ -170,7 +187,7 @@
      if (option == AcceptMouseEvents::kWhenInActiveApp && !inActiveApp) {
        return YES;
      }
-@@ -1884,8 +1887,13 @@
+@@ -1910,8 +1913,13 @@ static NSWindow* __weak _deferredResignKeyWindow;
    return self.window;
  }
  
@@ -185,7 +202,7 @@
  }
  
  - (void)viewWillMoveToWindow:(NSWindow*)newWindow {
-@@ -2060,6 +2068,7 @@
+@@ -2086,6 +2094,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
  }
  
  - (void)windowDidBecomeKey:(NSNotification*)notification {
@@ -193,7 +210,7 @@
    DCHECK([self keyTrackingWindow]);
    DCHECK_EQ([self keyTrackingWindow], [notification object]);
    [self performDeferredResignKeyWindow];
-@@ -2071,6 +2080,7 @@
+@@ -2097,6 +2106,7 @@ static NSWindow* __weak _deferredResignKeyWindow;
  }
  
  - (void)windowDidResignKey:(NSNotification*)notification {
@@ -201,9 +218,11 @@
    DCHECK([self keyTrackingWindow]);
    DCHECK_EQ([self keyTrackingWindow], [notification object]);
  
+diff --git a/content/browser/renderer_host/render_widget_host_view_mac.h b/content/browser/renderer_host/render_widget_host_view_mac.h
+index f277f0f..0f18883 100644
 --- a/content/browser/renderer_host/render_widget_host_view_mac.h
 +++ b/content/browser/renderer_host/render_widget_host_view_mac.h
-@@ -384,6 +384,8 @@
+@@ -383,6 +383,8 @@ class CONTENT_EXPORT RenderWidgetHostViewMac
    void RequestShutdown() override;
    void OnFirstResponderChanged(bool is_first_responder) override;
    void OnWindowIsKeyChanged(bool is_key) override;
@@ -212,7 +231,7 @@
    void OnBoundsInWindowChanged(const gfx::Rect& view_bounds_in_window_dip,
                                 bool attached_to_window) override;
    void OnWindowFrameInScreenChanged(
-@@ -656,6 +658,7 @@
+@@ -656,6 +658,7 @@ class CONTENT_EXPORT RenderWidgetHostViewMac
  
    // Whether or not the NSView's NSWindow is the key window.
    bool is_window_key_ = false;
@@ -220,9 +239,11 @@
  
    // Whether or not the NSView is first responder.
    bool is_first_responder_ = false;
+diff --git a/content/browser/renderer_host/render_widget_host_view_mac.mm b/content/browser/renderer_host/render_widget_host_view_mac.mm
+index 97443ff..17120f0 100644
 --- a/content/browser/renderer_host/render_widget_host_view_mac.mm
 +++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
-@@ -555,6 +555,8 @@
+@@ -559,6 +559,8 @@ void RenderWidgetHostViewMac::ShowWithVisibility(
  }
  
  void RenderWidgetHostViewMac::Hide() {
@@ -231,7 +252,7 @@
    is_visible_ = false;
    ns_view_->SetVisible(is_visible_);
    browser_compositor_->SetViewVisible(is_visible_);
-@@ -1999,6 +1999,7 @@
+@@ -2020,6 +2022,7 @@ void RenderWidgetHostViewMac::RequestShutdown() {
  }
  
  void RenderWidgetHostViewMac::OnFirstResponderChanged(bool is_first_responder) {
@@ -239,7 +260,7 @@
    if (destroy_pending()) {
      return;
    }
-@@ -2043,7 +2044,23 @@
+@@ -2064,7 +2067,23 @@ void RenderWidgetHostViewMac::OnFirstResponderChanged(bool is_first_responder) {
    }
  }
  
@@ -263,31 +284,37 @@
    if (is_window_key_ == is_key)
      return;
    is_window_key_ = is_key;
+diff --git a/content/common/render_widget_host_ns_view.mojom b/content/common/render_widget_host_ns_view.mojom
+index 566af79..bb83619 100644
 --- a/content/common/render_widget_host_ns_view.mojom
 +++ b/content/common/render_widget_host_ns_view.mojom
-@@ -70,6 +70,9 @@
- 
+@@ -71,6 +71,9 @@ interface RenderWidgetHostNSView {
    // Call the -[NSView setHidden:] method.
    SetVisible(bool visible);
-+
+ 
 +  // Per-view embedder focus. Does not activate or order an NSWindow.
 +  SetExternalHostFocus(bool focused);
- 
++
    // Call the -[NSView setToolTipAtMousePoint] method.
    SetTooltipText(mojo_base.mojom.String16 display_text);
+ 
+diff --git a/ui/views/cocoa/native_widget_mac_ns_window_host.h b/ui/views/cocoa/native_widget_mac_ns_window_host.h
+index 129bde7..f582fec 100644
 --- a/ui/views/cocoa/native_widget_mac_ns_window_host.h
 +++ b/ui/views/cocoa/native_widget_mac_ns_window_host.h
-@@ -279,6 +279,7 @@
+@@ -281,6 +281,7 @@ class VIEWS_EXPORT NativeWidgetMacNSWindowHost
    // belongs to the remote embedder. Remote app-shim windows are unsupported.
    bool EnableExternalHosting();
    bool externally_hosted() const { return externally_hosted_; }
 +  bool SetExternalHostFocus(bool focused);
  
-   void SetVisibilityState(remote_cocoa::mojom::WindowVisibilityState new_state);
- 
+   // Exposes the timer that debounces becoming occluded, so tests can check
+   // whether a hide is pending and fire it without waiting.
+diff --git a/ui/views/cocoa/native_widget_mac_ns_window_host.mm b/ui/views/cocoa/native_widget_mac_ns_window_host.mm
+index fb107e7..d329f54 100644
 --- a/ui/views/cocoa/native_widget_mac_ns_window_host.mm
 +++ b/ui/views/cocoa/native_widget_mac_ns_window_host.mm
-@@ -896,9 +896,22 @@
+@@ -901,9 +901,22 @@ bool NativeWidgetMacNSWindowHost::EnableExternalHosting() {
    return true;
  }
  
@@ -310,7 +337,7 @@
      // Never show, activate or miniaturize the producer's native window.
      UpdateVisibilityForEmbedder(
          new_state != WindowVisibilityState::kHideWindow &&
-@@ -1631,6 +1644,7 @@
+@@ -1742,6 +1755,7 @@ void NativeWidgetMacNSWindowHost::OnWindowKeyStatusChanged(
      bool is_key,
      bool is_content_first_responder,
      bool full_keyboard_access_enabled) {

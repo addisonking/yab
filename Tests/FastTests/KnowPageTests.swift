@@ -90,9 +90,9 @@ struct KnowPageTests {
     }
 
     @Test func aLineOfMemoryReadsAsWords() {
-        #expect(KnowNotes.plain("- **Sam Rivera**, born in 1999. Full page: [[users/sam-rivera]]") == "Sam Rivera, born in 1999.")
+        #expect(KnowNotes.plain("- **Serena Kirkwood**, born in 1999. Full page: [[users/serena-kirkwood]]") == "Serena Kirkwood, born in 1999.")
         #expect(KnowNotes.plain("- Short and direct. See [[agent/writing-voice]].") == "Short and direct.")
-        #expect(KnowNotes.plain("- Works with [[people/lee-park]] on [acme.example](https://acme.example)") == "Works with Lee Park on acme.example")
+        #expect(KnowNotes.plain("- Works with [[people/morgan-lane]] on [2labs.dev](https://2labs.dev)") == "Works with Morgan Lane on 2labs.dev")
         #expect(KnowNotes.plain("  - `yab` is the CLI") == "yab is the CLI")
     }
 
@@ -232,8 +232,8 @@ struct KnowPageTests {
     // A fix changes only what its words changed: the bold, the links and
     // the pointer to the full page stay.
     @Test func aFixKeepsWhatTheLineWasWrittenWith() {
-        #expect(KnowNotes.fixed("- **Sam Rivera**, born in 1999. Full page: [[users/sam-rivera]]", to: "Sam Rivera, born in 1998.")
-                == "- **Sam Rivera**, born in 1998. Full page: [[users/sam-rivera]]")
+        #expect(KnowNotes.fixed("- **Serena Kirkwood**, born in 1999. Full page: [[users/serena-kirkwood]]", to: "Serena Kirkwood, born in 1998.")
+                == "- **Serena Kirkwood**, born in 1998. Full page: [[users/serena-kirkwood]]")
         #expect(KnowNotes.fixed("- Mira Lindqvist, designer at [[companies/tern-labs|Tern Labs]].", to: "Mira Lindqvist, design lead at Tern Labs.")
                 == "- Mira Lindqvist, design lead at [[companies/tern-labs|Tern Labs]].")
         #expect(KnowNotes.fixed("Lives in Stockholm.", to: "Lives in Uppsala.") == "Lives in Uppsala.")
@@ -241,11 +241,11 @@ struct KnowPageTests {
         // name and still goes to the page.
         #expect(KnowNotes.fixed("- Lunch with [[people/jonas-berg]] on Thursdays", to: "Lunch with Jonas Bergström on Thursdays")
                 == "- Lunch with [[people/jonas-berg|Jonas Bergström]] on Thursdays")
-        #expect(KnowNotes.fixed("- Works with [[people/lee-park]] on [acme.example](https://acme.example)", to: "Works with Lee on acme.example")
-                == "- Works with [[people/lee-park|Lee]] on [acme.example](https://acme.example)")
+        #expect(KnowNotes.fixed("- Works with [[people/morgan-lane]] on [2labs.dev](https://2labs.dev)", to: "Works with Morgan on 2labs.dev")
+                == "- Works with [[people/morgan-lane|Morgan]] on [2labs.dev](https://2labs.dev)")
         // The link's words gone with the words round it: the link goes too.
-        #expect(KnowNotes.fixed("- Works with [[people/lee-park]] on [acme.example](https://acme.example)", to: "Works with on acme.example")
-                == "- Works with on [acme.example](https://acme.example)")
+        #expect(KnowNotes.fixed("- Works with [[people/morgan-lane]] on [2labs.dev](https://2labs.dev)", to: "Works with on 2labs.dev")
+                == "- Works with on [2labs.dev](https://2labs.dev)")
         // Words added at the end go before the pointer, not after it.
         #expect(KnowNotes.fixed("- Short and direct. See [[agent/writing-voice]].", to: "Short and direct, never cold.")
                 == "- Short and direct, never cold. See [[agent/writing-voice]].")

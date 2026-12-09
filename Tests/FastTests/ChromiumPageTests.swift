@@ -15,6 +15,23 @@ struct ChromiumPageTests {
         #expect(ChromiumPage.offersCommandToPage("f", typing: false))
     }
 
+    @Test func aCommandKeySentBackUnusedDoesNotReachThePageTwice() throws {
+        _ = NSApplication.shared
+        let tab = Tab(shy: true)
+        let page = ChromiumPage(tab: tab)
+        defer { page.retire(call: false, pictureInPicture: false); tab.close() }
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "k", charactersIgnoringModifiers: "k", isARepeat: false, keyCode: 40))
+        let before = page.pageCopyTurn
+        page.resentKey = event
+        page.keyDown(with: event)
+        page.resentKey = nil
+        #expect(page.pageCopyTurn == before, "The resent ⌘K went to the page a second time")
+        page.keyDown(with: event)
+        #expect(page.pageCopyTurn == before &+ 1, "A ⌘ key nobody offered the page still reaches it")
+    }
+
     private final class FlippedContent: NSView { override var isFlipped: Bool { true } }
 
     @Test func forceClickUsesTheStageEdgeAndAgentInputCannotOpenPeek() {

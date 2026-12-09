@@ -7,7 +7,8 @@ import WebKit
 // expiry) are how some sites keep a sign-in (e2b's did, Railway's didn't)
 // or a choice: the account YouTube was switched to is one, and every
 // relaunch opened it on the first Google account again. Yab brings its
-// tabs back, so it brings these back too, as Arc always does: every quit, ⌘Q,
+// tabs back, so it brings these back too, as a Chromium browser does when it
+// continues where you left off and as Arc always does: every quit, ⌘Q,
 // an update, a hidden Yab going on its own (Headless), keeps them in the
 // keychain, and the next launch, hidden or not, puts them back. Not kept
 // longer than a week.

@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/extensions/extension_tab_util.cc b/chrome/browser/extensions/extension_tab_util.cc
-index 552bacd..5fdf344 100644
+index b5e910a..fce5497 100644
 --- a/chrome/browser/extensions/extension_tab_util.cc
 +++ b/chrome/browser/extensions/extension_tab_util.cc
 @@ -107,6 +107,20 @@ namespace extensions {
@@ -34,8 +34,8 @@ index 552bacd..5fdf344 100644
          window_controller->GetWindowId() == window_id) {
        return window_controller;
      }
-@@ -666,7 +682,8 @@ bool ExtensionTabUtil::GetTabById(int tab_id,
-     bool is_alive = window->GetBrowserWindowInterface() &&
+@@ -667,7 +683,8 @@ bool ExtensionTabUtil::GetTabById(int tab_id,
+     bool is_alive = !window->GetBrowserWindowInterface() ||
                      !window->GetBrowserWindowInterface()->IsDeleteScheduled();
      bool profile_matches =
 -        window->profile() == profile || window->profile() == incognito_profile;
@@ -44,7 +44,7 @@ index 552bacd..5fdf344 100644
      if (!is_alive || !profile_matches) {
        continue;
      }
-@@ -805,7 +822,9 @@ bool ExtensionTabUtil::GetGroupById(
+@@ -808,7 +825,9 @@ bool ExtensionTabUtil::GetGroupById(
            : nullptr;
    for (WindowController* target_window : *WindowControllerList::GetInstance()) {
      if (target_window->profile() != profile &&
@@ -55,7 +55,7 @@ index 552bacd..5fdf344 100644
        continue;
      }
      BrowserWindowInterface* target_browser =
-@@ -881,7 +900,9 @@ bool ExtensionTabUtil::GetSplitById(int split_id,
+@@ -884,7 +903,9 @@ bool ExtensionTabUtil::GetSplitById(int split_id,
            : nullptr;
    for (WindowController* target_window : *WindowControllerList::GetInstance()) {
      if (target_window->profile() != profile &&
@@ -66,7 +66,7 @@ index 552bacd..5fdf344 100644
        continue;
      }
      BrowserWindowInterface* target_browser =
-@@ -1050,11 +1071,13 @@ ExtensionTabUtil::GetAllActiveWebContentsForContext(
+@@ -1053,11 +1074,13 @@ ExtensionTabUtil::GetAllActiveWebContentsForContext(
            ? profile->GetPrimaryOTRProfile(/*create_if_needed=*/false)
            : nullptr;
    ForEachCurrentBrowserWindowInterfaceOrderedByActivation(

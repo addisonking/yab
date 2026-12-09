@@ -7,7 +7,7 @@ import SyncKit
 //
 // A chat is in at most one project (Chat.project). A project's
 // instructions and then its memory go into the brief of every chat in it
-// (Agents.brief), in this order: instructions, memory, the
+// (Agents.brief), the way a launcher orders them: instructions, memory, the
 // conversation. Its memory is a page of its own, memory/projects/<id>.md,
 // written after a turn the way the shared memory is (Agents.remember).
 // Its files are a folder every chat in it is told of, agent/project/<id>/files.

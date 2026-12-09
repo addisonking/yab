@@ -122,7 +122,7 @@ final class SpaceSelectionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let options = LaunchOptions(arguments: ["Yab", "-YabProfileDirectory", directory.path])
         var app = AppModel.launch(options)
-        let chosen = app.browser.createSpace(name: "Studio", emoji: "", look: SpaceLook(color: RGB(100, 150, 200)))
+        let chosen = app.browser.createSpace(name: "2labs", emoji: "", look: SpaceLook(color: RGB(100, 150, 200)))
         app.browser.showSpace("local.personal")
         app.field.openSpaces()
         app.selectSpacePage(chosen)

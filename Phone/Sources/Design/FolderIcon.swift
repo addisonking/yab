@@ -176,7 +176,7 @@ enum OKLCH {
 /// top left, and a front that turns down on a hinge along its foot as the
 /// folder opens. Opening, it turns as a thing does: it swings a little to one
 /// side about its upright middle, seen with some perspective, and leans.
-/// The same as FolderGrid in Sources/Fast/AgentFace.swift; keep the two the same.
+/// Copied from FolderGrid in Sources/Fast/AgentFace.swift; keep the two the same.
 enum FolderGrid {
     static let eyes: CGFloat = 14.6
     static let foot: CGFloat = 20.5

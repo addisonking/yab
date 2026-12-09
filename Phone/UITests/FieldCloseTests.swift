@@ -177,7 +177,7 @@ final class FieldCloseTests: XCTestCase {
         XCTAssertEqual(input.value as? String, draft ?? url?.absoluteString)
     }
 
-    /// ✕ is its own glass circle 7 beside the field (65619b17),
+    /// ✕ is its own glass circle 7 beside the field, as the system browser's (65619b17),
     /// as tall as the field at any text size (33be1e46).
     private func checkCloseTarget(_ app: XCUIApplication) {
         let field = app.descendants(matching: .any)["field.frame"].frame

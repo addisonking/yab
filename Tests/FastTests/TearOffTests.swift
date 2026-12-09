@@ -219,7 +219,7 @@ struct TearOffTests {
         let visible = whole
         let fresh = CGSize(width: 1080, height: 730)
         #expect(TearRules.size(leaving: whole.size, visible: visible, fresh: fresh) == fresh)
-        // A window short of filling it keeps its own size.
+        // A window short of filling it keeps its own size, as in a Chromium browser.
         #expect(TearRules.size(leaving: CGSize(width: 1400, height: 900), visible: visible, fresh: fresh)
                 == CGSize(width: 1400, height: 900))
         // On a screen smaller than a new window, as big as the screen.

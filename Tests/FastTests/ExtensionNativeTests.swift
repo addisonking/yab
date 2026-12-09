@@ -203,6 +203,21 @@ struct ExtensionNativeTests {
         withExtendedLifetime(pipes) {}
     }
 
+    @Test func hostClosingStdoutDoesNotRemainRunning() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let script = folder.appendingPathComponent("host")
+        try "#!/bin/sh\nexec 1>&-\nexec /bin/sleep 30\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        let pipe = HostPipe(program: script, origin: "x")
+        try pipe.start()
+        let pid = pipe.processIdentifier
+        defer { if kill(pid, 0) == 0 { pipe.stop() } }
+        for _ in 0..<150 where kill(pid, 0) == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(kill(pid, 0) == -1 && errno == ESRCH)
+    }
+
     @Test func theFinalReplyIsDrainedBeforeExitClosesThePipe() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("native-last-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

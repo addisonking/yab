@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import Fast
 
-// The Network panel (DevNet.swift and its parts): WebKit's resources as
-// rows, the phases of a request, the filter's words, the copies in the
-// usual DevTools formats, HAR out and back in, cookies, Server Timing and a
+// Network as a Chromium browser has it (DevNet.swift and its parts): WebKit's resources
+// as a Chromium browser's rows, the phases of a request, the filter's words, the copies
+// as a Chromium browser writes them, HAR out and back in, cookies, Server Timing and a
 // JSON body in its own order.
 struct DevNetTests {
     private func batch(_ object: [String: Any]) -> NetBatch {
@@ -30,7 +30,7 @@ struct DevNetTests {
         #expect(log.rows.map(\.url) == ["https://a.test/start", "https://a.test/next", "https://a.test/final"])
         #expect(log.rows.map(\.status) == [302, 301, 200])
         #expect(log.rows[0].typeLabel == "Redirect")
-        // Where it ended came from the hop before, as an initiator column says.
+        // Where it ended came from the hop before, as a Chromium browser's initiator says.
         #expect(log.rows[2].from == log.rows[1].id)
         #expect(log.rows[2].initiatorLabel.kind == "Redirect")
         #expect(log.rows[2].initiatorLabel.place == "next")
@@ -227,7 +227,7 @@ struct DevNetTests {
         #expect(json.preview == "{z: 1, a: Array(3), m: {…}}")
     }
 
-    /// #378: Response lays JSON out indented, every token as written.
+    /// #378: Response lays JSON out as a Chromium browser does, every token as written.
     @Test func responsePrettyPrintsJSONAsChrome() throws {
         let minified = #"{"z":1,"a":[true,null,"x\"y\/z"],"m":{"k":-2.5e3},"e":{},"l":[]}"#
         let laid = try #require(NetPretty.auto(minified, mime: "application/json"))
@@ -256,7 +256,7 @@ struct DevNetTests {
         #expect(NetPretty.auto("plain words", mime: "text/plain") == nil)
     }
 
-    /// #378: guarded replies and JSONP read as JSON in the preview.
+    /// #378: guarded replies and JSONP read as a Chromium browser's preview reads them.
     @Test func previewReadsGuardedAndJSONPReplies() throws {
         let guarded = try #require(NetJSON.reply(")]}'\n{\"a\":[1]}"))
         #expect(guarded.prefix == ")]}'" && guarded.suffix.isEmpty)

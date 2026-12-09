@@ -5,7 +5,7 @@ import YabCoreClient
 /// CGEvent, whole (R2566). Chrome reads it in WebMouseWheelEventBuilder: the
 /// continuous bit, a precise device's point deltas, a notch's accelerated
 /// lines and ticks, phases, momentum, flags, the clock; cc then animates a
-/// notch or not as Chromium does (NSScrollAnimationEnabled; Reduce Motion
+/// notch or not as a Chromium browser does (NSScrollAnimationEnabled; Reduce Motion
 /// doesn't stop it in Chrome). Rebuilt from AppKit's few numbers, as before,
 /// Reduce Motion or smooth scrolling off made a notch Yab's own instant jump
 /// of whole points (3 for a slow notch's 4, its tick dropped), a device's

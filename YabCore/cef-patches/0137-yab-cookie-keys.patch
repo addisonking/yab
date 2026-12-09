@@ -1,0 +1,25 @@
+--- a/chrome/browser/browser_process_impl.cc
++++ b/chrome/browser/browser_process_impl.cc
+@@ -1692,7 +1692,21 @@
+ 
+ #if BUILDFLAG(IS_MAC)
+   if (base::FeatureList::IsEnabled(features::kUseKeychainKeyProvider)) {
+-    if (!base::FeatureList::IsEnabled(
++    if (base::CommandLine::ForCurrentProcess()->HasSwitch("yab-safe-storage-socket")) {
++      // Yab: its profile is always outside Chrome's folder, and every cookie it
++      // ever saved is v10. The protection below declared v10 unavailable and
++      // the cookie store then dropped each site's rows (0.56.0). v10 keeps
++      // encrypting; v11, which 0.56.0 wrote, is still read.
++      constexpr auto kCustomUserDataSalt =
++          std::to_array<uint8_t>({'p', 'e', 'p', 'p', 'e', 'r'});
++      providers.emplace_back(
++          /*precedence=*/15u,
++          std::make_unique<os_crypt_async::KeychainKeyProvider>());
++      providers.emplace_back(
++          /*precedence=*/10u,
++          std::make_unique<os_crypt_async::KeychainKeyProvider>(
++              "v11", kCustomUserDataSalt));
++    } else if (!base::FeatureList::IsEnabled(
+             features::kKeychainKeyProviderUserDataDirProtection) ||
+         chrome::IsUsingDefaultDataDirectory().value_or(false)) {
+       providers.emplace_back(

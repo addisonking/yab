@@ -121,7 +121,7 @@
     var results = {};
     if (made && extensions && extensions.credProps && reply.attachment === 'platform') results.credProps = { rk: true };
     // PRF, the secret a passkey derives for a salt: what Bitwarden unlocks
-    // its vault with. Bytes from getClientExtensionResults, as in Chromium,
+    // its vault with. Bytes from getClientExtensionResults, as in Chrome,
     // and base64url in toJSON.
     if (extensions && extensions.prf && reply.prf) {
       results.prf = {};

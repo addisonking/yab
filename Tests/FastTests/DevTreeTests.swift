@@ -3,7 +3,7 @@ import QuartzCore
 import Testing
 @testable import Fast
 
-/// Elements' tree: its lines, its keys, and that nothing in it
+/// Elements' tree as a Chromium browser's: its lines, its keys, and that nothing in it
 /// grows faster than the page (X: 20,000 nodes, 40 and more levels deep).
 @Suite @MainActor struct DevTreeTests {
     private func el(_ id: Int, _ tag: String, _ children: [DevDOMNode] = [], attrs: [[String]]? = nil) -> DevDOMNode {
@@ -71,7 +71,7 @@ import Testing
         let lines = DevTreeLine.lines(root, open: [3, 6, 11, 14])
         let ids = lines.map(\.id)
         #expect(ids == ["o3", "o5", "o6", "o8", "o10", "o11", "o12", "o14", "o15", "o17", "c14", "o18", "c6", "c3"])
-        // The canvas is open but has no closing line.
+        // The canvas is open but, as in a Chromium browser, has no closing line.
         #expect(!ids.contains("c11"))
         #expect(String(lines[3].text(picked: false).characters) == "<p>Hello</p>")
         #expect(String(lines[4].text(picked: false).characters) == "<img src=\"a.png\">")

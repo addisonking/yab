@@ -1,8 +1,18 @@
 (function () {
+  // Yab's getDisplayMedia goes on this document's own navigator.mediaDevices,
+  // never on MediaDevices.prototype: fraud checks such as Castle (YNAB,
+  // register 760) test the prototype's built-ins for being the engine's own,
+  // calling them with `new` and on stand-ins, and a replaced one there marks
+  // the browser as tampered with, so the site turns its requests away. A
+  // page calls the instance's, as every page does; the prototype stays the
+  // engine's.
   var M = window.MediaDevices, proto = M && M.prototype;
   if (!proto || !proto.getDisplayMedia) return;
+  var devices;
+  try { devices = navigator.mediaDevices; } catch (e) { return; }
+  if (!devices || !(devices instanceof M)) return;
   var mark = Symbol.for('__YAB_MARK__');
-  if (proto[mark]) return;
+  if (devices[mark]) return;
   var own = proto.getDisplayMedia;
   var waiting = new Map(), live = new Map(), system = new Map(), quiet = new WeakSet();
   // A page that asks for the shown tab not to come forward: the box's
@@ -286,8 +296,11 @@
       return true;
     }
   };
-  Object.defineProperty(proto, mark, { value: api });
-  Object.defineProperty(proto, 'getDisplayMedia', { configurable: true, writable: true, value: function getDisplayMedia(constraints) {
+  Object.defineProperty(devices, mark, { value: api });
+  // A method, as the engine's is: no prototype, not a constructor, no
+  // declared arguments.
+  var yours = { getDisplayMedia() {
+    var constraints = arguments[0];
     if (!(this instanceof M)) return own.apply(this, arguments);
     if (navigator.userActivation && !navigator.userActivation.isActive)
       return Promise.reject(new DOMException('getDisplayMedia must be called from a user gesture handler.', 'InvalidStateError'));
@@ -304,5 +317,11 @@
             surface: word(v.displaySurface), own: c.selfBrowserSurface || '', screens: c.monitorTypeSurfaces || '',
             current: !!c.preferCurrentTab });
     });
-  } });
+  } };
+  Object.defineProperty(devices, 'getDisplayMedia', { configurable: true, writable: true, enumerable: false, value: yours.getDisplayMedia });
+  // WebKit keeps a DOM object's wrapper, and so what is set on it, only
+  // while JavaScript reaches it: navigator.mediaDevices hands back a fresh,
+  // bare one after a collection (evals/ynab/expando.py). The window's
+  // listeners are always reached, so this one holds the document's.
+  window.addEventListener('__YAB_ASKED__-keep', function () { return devices; });
 })();

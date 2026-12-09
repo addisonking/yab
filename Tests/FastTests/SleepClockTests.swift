@@ -80,7 +80,7 @@ struct SleepClockTests {
         defer { done() }
         for tab in hidden { tab.touch() }
         let now = AwakeClock.now
-        // Only a tab left alone ten minutes.
+        // Only a tab left alone ten minutes, as a Chromium browser and DuckDuckGo have it.
         #expect(browser.relief(now: now) == nil)
         #expect(browser.relief(now: now + 60) == nil)
         #expect(browser.relief(now: now + 9 * 60) == nil)
@@ -90,7 +90,7 @@ struct SleepClockTests {
         for tab in hidden { tab.pin = "P" }
         #expect(browser.relief(now: now + 3600) == nil)
         for tab in hidden { tab.pin = nil }
-        // A tab heard in the last minute stays.
+        // A tab heard in the last minute stays, as a Chromium browser keeps one.
         hidden[0].heardAt = Date()
         #expect(browser.awake(because: hidden[0]) == "played sound a moment ago")
         #expect(browser.relief(now: now + 11 * 60)?.id == hidden[1].id)

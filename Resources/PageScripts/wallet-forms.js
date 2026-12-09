@@ -546,7 +546,7 @@
     return true;
   }
   // What yab put in shows for a moment, a pale yellow that fades back
-  // to the box's own ground: the one trace of a fill,
+  // to the box's own ground, as Safari does: the one trace of a fill,
   // with nothing said. An animation of the box's own, so the page's
   // styles are never touched.
   function glow(el) {

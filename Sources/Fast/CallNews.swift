@@ -97,7 +97,7 @@ enum CallAsk: Equatable {
     case thread(Bool)
 }
 
-/// A spring as the call window's motion has it (the ideas'
+/// A spring as the call window's motion has it (a wallet app's, the ideas'
 /// `sp`), in closed form: how far along a value is, `t` seconds after it
 /// set off from 0 toward 1. Under 1 damping, it passes 1 a little and
 /// comes back.

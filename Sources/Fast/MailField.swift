@@ -1089,7 +1089,7 @@ extension Browser {
     /// tab's own row only went to mail: Mail by one of its names (the
     /// field's place's), every one, All Accounts first when there are
     /// several; other words, the accounts whose address or domain they
-    /// begin, so "42nd" is sam@42nd.dev and "dev" is nobody's. Four at
+    /// begin, so "2labs" is sam@2labs.test and "dev" is nobody's. Four at
     /// most, in the chooser's order. `meant`: the words single one account
     /// out by its address, and Return goes there.
     func mailAccountRows(for text: String) -> (rows: [Suggestion], meant: Bool) {

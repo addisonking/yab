@@ -12,17 +12,17 @@ import WebKit
 // come back exactly where it was: its history, its scroll position, and a
 // picture to show while the page is rebuilt underneath (see Tab.sleep). Four
 // hours is Chrome's Memory Saver at its middle setting, and like Memory
-// Saver the timer is off until turned on: a page put
+// Saver the timer is off until turned on (some Chromium browsers turn it on): a page put
 // down costs a wait and sometimes what it held, and a tab loaded again on
 // return is what people wrote in about. Memory running out (below) does the
-// urgent work whatever the switch says.
+// urgent work whatever the switch says, as a Chromium browser's discarding does.
 //
 // Four hours of the Mac awake, that is: a lid closed over lunch is no time
 // spent away from a tab, or every tab would go at the first look after it
 // (AwakeClock).
 //
 // A tab you keep coming back to, switched to more than fifteen times, never
-// goes on the timer (Chrome's medium setting, its TabRevisitTracker, uses the same rule):
+// goes on the timer, as in a Chromium browser's medium setting (its TabRevisitTracker):
 // a mail or a chat looked at all day is wanted awake, however long the gap
 // since the last look. Memory running short may still take it, after the
 // tabs nobody comes back to. The count goes with the tab across launches.
@@ -39,7 +39,7 @@ import WebKit
 //
 // When macOS says memory is out, critical, the heaviest page nobody is
 // looking at goes, and the next a moment later, until macOS stops saying
-// so, rather than every hidden tab at once. It
+// so, the way another browser does it, rather than every hidden tab at once. It
 // takes only what Chrome and DuckDuckGo take: never a tab seen in the last
 // ten minutes or heard in the last minute (Chrome's protection times,
 // DuckDuckGo's ten minutes), never a pin, a kept row or a site kept awake,
@@ -48,7 +48,7 @@ import WebKit
 // macOS swaps, as it does under Chrome. Memory short, "warning", puts
 // nothing down, as neither of them does: a Mac with 8 GB sits there all
 // day. macOS says the level once, as it comes, so while it is above normal
-// relief looks again every few seconds, for when it turns
+// relief looks again every few seconds, as a Chromium browser does, for when it turns
 // critical. A page that doesn't answer whether it holds a draft is taken at
 // what it said last; one stuck in a loop never answers, and was once all
 // relief waited on, minutes of memory out with nothing put down
@@ -400,6 +400,22 @@ extension Browser {
         tab.peek?.sleep(picture: nil)
     }
 
+    /// The first window closed: it is kept, out of sight, for the Dock and
+    /// ⇧⌘T to bring back with its tabs (BrowserWindows.closed). Its pages
+    /// are told they are out of view, as a Chromium browser's pages in a hidden window
+    /// are: no drawing, no video frames decoded, timers throttled, while
+    /// each stays where it was (its place, a video's time, what was typed)
+    /// and sound playing in it plays on (T386).
+    func hideForClosedWindow() {
+        guard let window = BrowserWindows.shared.window(for: self), BrowserWindows.shared.shut(window) else { return }
+        for tab in tabs + parkedTabs { (tab.builtPage as? ChromiumPage)?.sightChanged() }
+    }
+
+    /// The first window back after a close: its pages in view again.
+    func showAfterClosedWindow() {
+        for tab in tabs + parkedTabs { (tab.builtPage as? ChromiumPage)?.sightChanged() }
+    }
+
     /// `waiving` names the reasons to stay awake the caller may set aside:
     /// a hand's (`byHand`), memory running out's (`lastToGo`), a swollen or
     /// stuck page's (`chosen`).
@@ -520,7 +536,7 @@ enum Pressure {
 /// on battery or unplugged, as the person picked (off unless they did).
 /// Chromium's Energy Saver is the same choice and the same rule
 /// (EnergySaver), so both engines start and stop saving together.
-/// macOS Low Power Mode alone starts neither, as in Chromium.
+/// macOS Low Power Mode alone starts neither, as in a Chromium browser.
 @MainActor
 enum Thrift {
     private(set) static var on = false

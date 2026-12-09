@@ -117,7 +117,7 @@ private struct FileItems: View {
         }
             .shortcut(.pasteAndGo)
         Divider()
-        // Close Tab and Close Window in
+        // Close Tab and Close Window, as a Chromium browser and Arc have them in
         // File, in place of AppKit's own Close and Close All (see
         // .saveItem): those kept ⌘W behind Close Tab and shut the
         // whole window once Close Tab had another key. Another
@@ -674,7 +674,7 @@ private struct StripPlaced<Content: View>: View {
                                  travel: Metrics.row + (peek.card ? CardMotion.shadow : 0)))
             // Pressed while a page has the screen too: WebKit lends the page
             // to a window of its own, on a desktop of its own, and this
-            // window's other tabs are still there to use
+            // window's other tabs are still there to use, as in the system browser
             // (request 1007).
             .allowsHitTesting(out)
             .accessibilityHidden(!out)
@@ -926,7 +926,8 @@ struct ContentView: View {
 
     @State private var keys: Any?
     @State private var middle: Any?
-    @State private var window: NSWindow?
+    @State private var held = WeakWindow()
+    private var window: NSWindow? { held.window }
     /// Whether the page in front has the screen, as the window's body reads
     /// it: Browser's copy, which changes only when that does, not the tab
     /// itself, which is another object at every switch.
@@ -1215,7 +1216,7 @@ struct ContentView: View {
 
             // With the column on the right in a window, the lights and the
             // site's name in the room the page makes above itself while the
-            // pointer is at the window's top; the column
+            // pointer is at the window's top, as some browsers do; the column
             // keeps the whole height beside it (HeadBand, Brim).
             leaf { if sidebar && browser.headBand {
                 Group {
@@ -1795,7 +1796,7 @@ struct ContentView: View {
                 if let window = note.object as? NSWindow { browser.fullscreenSlide(window, started: false) }
             }
             .background(WindowSetup(prepare: { LaunchArrival.shared.prepare($0, primary: browser.windowID == nil) }) {
-                window = $0; dress($0)
+                held.window = $0; dress($0)
             })
             // The tab in front followed in a leaf of its own, not in the
             // window's body (LiveLeaf).
@@ -1829,14 +1830,12 @@ struct ContentView: View {
         .onDisappear { unwatchKeys() }
         // A window of its own closing goes for good, unlike the first, which
         // is shown again, yet nothing in it disappears: its watchers, which
-        // hold this view and with it the window and its browser, go with
-        // it, and so does the view's own hold on the window. Kept, they held
-        // every closed window for as long as Yab ran (#1046).
+        // hold this view and with it the browser, go with it. Kept, they
+        // held every closed window for as long as Yab ran (#1046).
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
             guard let window, note.object as? NSWindow === window,
                   (browser.windowID ?? BrowserWindows.primaryID) != BrowserWindows.primaryID else { return }
             unwatchKeys()
-            self.window = nil
         }
     }
 
@@ -1946,7 +1945,7 @@ struct ContentView: View {
                 .modifier(Presence(shown: browser.prefs.sidebar, edge: browser.flank.edge))
                 // Its rows choose tabs while a video plays full screen: the
                 // video is in WebKit's window, on its own desktop, and this
-                // one stays usable (request 1007).
+                // one stays usable, as the system browser's does (request 1007).
                 .transition(.move(edge: browser.flank.edge))
         }
     }
@@ -2166,8 +2165,9 @@ struct ContentView: View {
         }
         keys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
             // A page's own full screen, a video's, is WebKit's window over
-            // this one: its tab keys are this window's (register 939).
-            if event.window !== window, let window, Self.fromPageFullScreen(event, browser: browser, window: window) { return nil }
+            // this one: its tab keys are this window's (register 939). In a
+            // window already full screen, a Chromium page's is this window.
+            if let window, Self.fromPageFullScreen(event, browser: browser, window: window) { return nil }
             guard event.window === window else { return event }
             // The settings window has keys of its own.
             if event.window is SettingsFrame { return event }
@@ -2203,10 +2203,44 @@ struct ContentView: View {
         .tab1, .tab2, .tab3, .tab4, .tab5, .tab6, .tab7, .tab8, .tab9,
     ]
 
+    /// Whether a key leaves the page's full screen before it is pressed
+    /// again: one of `leavesPageFullScreen`, from the window the page in
+    /// front is shown in while it holds the screen. That is WebKit's window
+    /// or Chromium's, or this window itself: one already full screen lends
+    /// itself to a Chromium page, drawn over its own chrome
+    /// (ChromiumFullscreen). Its keys came from this window then, and the
+    /// tab they chose came in front under the video, unseen.
+    static func leavesFullScreenFirst(_ action: Shortcut.Action?, from shown: NSWindow?, page: NSWindow?, immersed: Bool) -> Bool {
+        guard immersed, let shown, page === shown, let action else { return false }
+        return leavesPageFullScreen.contains(action)
+    }
+
+    /// The key pressed again once the page gave the screen back, and the
+    /// window it was pressed in. A page that still has the screen is not
+    /// asked again for it, every 3 s, for ever.
+    struct Replay {
+        let code: UInt16
+        let time: TimeInterval
+        weak var window: NSWindow?
+    }
+    static var replayed: Replay?
+
+    /// Whether a window's key monitor lets a key by as the one pressed
+    /// again. Every window's monitor sees it; only the window it was
+    /// pressed in forgets it, so another window's monitor, seeing it first,
+    /// cannot leave that one to take it for a new press.
+    static func letsReplayBy(_ code: UInt16, at time: TimeInterval, in window: NSWindow) -> Bool {
+        guard let replayed, replayed.code == code, replayed.time == time else { return false }
+        if replayed.window === window { Self.replayed = nil }
+        return true
+    }
+
     private static func fromPageFullScreen(_ event: NSEvent, browser: Browser, window: NSWindow) -> Bool {
-        guard event.type == .keyDown, let shown = event.window, let tab = browser.active, tab.immersed,
-              tab.builtPage?.window === shown, !Keymap.shared.recording,
-              let action = Keymap.shared.action(for: event)?.action, leavesPageFullScreen.contains(action) else { return false }
+        guard event.type == .keyDown else { return false }
+        if letsReplayBy(event.keyCode, at: event.timestamp, in: window) { return false }
+        guard let tab = browser.active, !Keymap.shared.recording,
+              let action = Keymap.shared.action(for: event)?.action,
+              leavesFullScreenFirst(action, from: event.window, page: tab.builtPage?.window, immersed: tab.immersed) else { return false }
         if event.isARepeat { return true }
         let flags = event.modifierFlags, chars = event.characters ?? "", bare = event.charactersIgnoringModifiers ?? "", code = event.keyCode
         browser.leavePageFullScreen { [weak window] in
@@ -2216,6 +2250,7 @@ struct ContentView: View {
                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                                context: nil, characters: chars, charactersIgnoringModifiers: bare,
                                                isARepeat: false, keyCode: code) else { return }
+            Self.replayed = Replay(code: code, time: again.timestamp, window: window)
             NSApp.postEvent(again, atStart: false)
             // ⌃ let go of while the page was coming back: a tap, which
             // lands on the tab it named rather than leaving the grid up.
@@ -2252,12 +2287,12 @@ struct ContentView: View {
     private static var passed: NSEvent?
 
     /// A key a page may want for itself, ⌘F in a Google Doc, ⌘K in Slack,
-    /// ⌘D in Figma, ⌘P in an editor, goes to the page first,
+    /// ⌘D in Figma, ⌘P in an editor, goes to the page first, as in a Chromium browser,
     /// and is yab's only if the page leaves it unused: WebKit then sends
     /// the same event back through the app, and it comes here a second
     /// time. Only while the page has the keyboard; in the address field or
     /// a panel, yab's keys are yab's. The keys that make, close and move
-    /// between tabs stay yab's first, as a browser keeps them its own, and so
+    /// between tabs stay yab's first, as a Chromium browser keeps them its own, and so
     /// does ⇧⌘V, which no page has a use for: `reserved`, for the ones
     /// Settings › Shortcuts can change whatever keys they have now
     /// (Shortcut.first).
@@ -2885,7 +2920,7 @@ struct ContentView: View {
             return Keymap.shared.run(command, in: browser)
         }
         if chord, let action = Keymap.shared.action(for: event)?.action {
-            // F12 is the page's first (Shortcut.also).
+            // F12 is the page's first, as in a Chromium browser (Shortcut.also).
             let reserved = Shortcut.reservesPageKey(action, readAs: Hotkey(event))
             if pageFirst(event, reserved: reserved) { return false }
             return perform(action, event)

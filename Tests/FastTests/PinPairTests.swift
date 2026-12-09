@@ -143,7 +143,7 @@ struct PinPairTests {
         browser.pinPair(pair)
         let away = browser.open(other, foreground: true)
         #expect(browser.active === away && browser.stagePair == nil)
-        browser.tapTab(left)
+        try plainTabClick(left, in: browser)
         #expect(browser.activeID == left.id)
         #expect(browser.stagePair == pair)
         #expect(right.pin != nil)
@@ -162,7 +162,7 @@ struct PinPairTests {
         #expect(browser.pairs == [pair])
         #expect(browser.stagePair == nil)
         #expect(browser.activeID == left.id)
-        browser.tapTab(left)
+        try plainTabClick(left, in: browser)
         #expect(!right.pairRest)
         #expect(browser.stagePair == pair)
     }

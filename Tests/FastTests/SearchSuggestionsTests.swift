@@ -112,7 +112,7 @@ struct SearchSuggestionsTests {
                 == ["twitter downloader", "twitter viewer", "twitter x", "twitter login"])
         let github = SearchSuggestions.read(Data(Self.github.utf8), engine: .google, typed: "github")
         #expect(github.prefix(2) == [.words("github login"), .site(URL(string: "https://github.com/")!, title: "How people build software · GitHub")])
-        // Out of order, the relevance decides, as in Chromium's SearchProvider.
+        // Out of order, the relevance decides, as in a Chromium browser's SearchProvider.
         let shuffled: [Any] = ["yout", ["youtube tv", "https://www.youtube.com/", "youtube"], ["", "YouTube", ""], [],
                                ["google:suggesttype": ["QUERY", "NAVIGATION", "QUERY"], "google:suggestrelevance": [700, 1150, 1250],
                                 "google:verbatimrelevance": 851]]
@@ -147,7 +147,7 @@ struct SearchSuggestionsTests {
         let github = SearchSuggestions.rows(SearchSuggestions.read(Data(Self.github.utf8), engine: .google, typed: "github")) {
             URL(string: "https://www.google.com/search?q=" + $0)
         }
-        // The same destination, however written: listed once, as Chromium's
+        // The same destination, however written: listed once, as a Chromium browser's
         // AutocompleteResult dedupes by stripped URL.
         for place in [row("github.com", .known), row("www.github.com", .open), row("github.com", .visited),
                       Suggestion(key: "GitHub", title: "", url: URL(string: "http://www.github.com/#top"), kind: .quickAction("gh"))] {
@@ -156,7 +156,7 @@ struct SearchSuggestionsTests {
             #expect(merged.list.filter { $0.kind == .suggested }.count == SearchSuggestions.shown)
         }
         // Another page of the same site is another destination: both stay.
-        for place in [row("github.com/example/project", .visited), row("gitlab.com", .visited)] {
+        for place in [row("github.com/serenacloud/fast", .visited), row("gitlab.com", .visited)] {
             let merged = SearchSuggestions.merge(github, into: [row("github", .search), place], lead: 0)
             #expect(merged.list.map(\.key) == ["github", place.key, "github login", "github copilot", "github desktop", "github down", "github.com"])
         }

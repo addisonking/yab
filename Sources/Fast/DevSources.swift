@@ -66,7 +66,7 @@ struct DevSourceEditor: NSViewRepresentable {
             case "ready": ready = true; update()
             case "breakpoint": if let line = data["line"] as? Int { parent.browser.sourcesBreakpoint(shown: line) }
             case "changed":
-                // Pretty printed is only to read, as Chromium's: its id is
+                // Pretty printed is only to read, as a Chromium browser's: its id is
                 // another, and what is typed there is not the file's.
                 guard data["id"] as? String == parent.model.source?.id, let text = data["text"] as? String else { return }
                 editedFile = parent.model.source?.id ?? ""; editedText = text; parent.model.sourceText = text
@@ -109,7 +109,7 @@ struct DevSourcesPane: View {
                     Button { browser.sourcesRefresh() } label: { Symbol("arrow.clockwise", size: 11) }
                     if let source = model.source {
                         Text(source.name + (model.sourceText == model.originalSourceText ? "" : " *")).lineLimit(1)
-                        // { }, as Chromium's: the file pretty printed, or as it was.
+                        // { }, as a Chromium browser's: the file pretty printed, or as it was.
                         Button { browser.sourcesPretty() } label: { Text("{ }").font(DevMono.font(11.5, weight: .semibold)) }
                             .buttonStyle(.yab(model.pretty[source.url] != nil ? .secondary : .quiet, .small))
                             .keyTip(model.pretty[source.url] != nil ? "Show as the page has it" : "Pretty print")
@@ -161,7 +161,7 @@ struct DevSourcesPane: View {
                     Divider()
                     debugger.frame(height: min(230, size.size.height * 0.45))
                 }
-                // Search through every file, as Chromium's Search under the
+                // Search through every file, as a Chromium browser's Search under the
                 // editor: a line picked opens its file above.
                 if model.sourcesFind {
                     Divider()
@@ -280,7 +280,7 @@ struct DevSourcesPane: View {
     private func section<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 4) { Text(title).font(.system(size: 11.5, weight: .semibold)).padding(8).frame(maxWidth: .infinity, alignment: .leading).background(Palette.ink.opacity(0.04)); content() }
     }
-    /// Where a frame is, as Chromium's call stack says it: the file and the
+    /// Where a frame is, as a Chromium browser's call stack says it: the file and the
     /// line as Sources shows them, the source map's file, or the line
     /// pretty printed.
     private func place(_ frame: DevCallFrame) -> String {
@@ -363,7 +363,7 @@ extension Browser {
     }
 }
 
-/// Sources' search through every file the page loaded, as Chromium's: the
+/// Sources' search through every file the page loaded, as a Chromium browser's: the
 /// field with Aa and .*, the files with their matching lines numbered and
 /// lit, a line picked opening its file on it, the count at the foot.
 struct DevSourcesSearch: View {
@@ -458,7 +458,7 @@ struct DevSourcesSearch: View {
             }
             .font(DevMono.font(12))
             .padding(.leading, 24)
-            .padding(.trailing, 8) // design: lines step in under their file's name, as Chromium's
+            .padding(.trailing, 8) // design: lines step in under their file's name, as a Chromium browser's
             .frame(height: 18)
             .background(model.sourcesPicked == "\(file.url)#\(line.number)" ? Color.accentColor.opacity(0.12) : .clear)
             .contentShape(Rectangle())
@@ -480,7 +480,7 @@ struct DevSourcesSearch: View {
         }
     }
 
-    /// Each match in the line, lit as Chromium's.
+    /// Each match in the line, lit as a Chromium browser's.
     private func lit(_ text: String) -> AttributedString {
         var out = AttributedString(text)
         let query = model.sourcesSearched

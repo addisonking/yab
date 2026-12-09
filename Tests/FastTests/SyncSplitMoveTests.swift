@@ -28,7 +28,7 @@ struct SyncSplitMoveTests {
         let center = SyncCenter()
         var version: Int64 = 0
         func rows() -> [UUID: Session.Shape] {
-            [copy.id: SharedPins.syncRow(copy.id), home.id: SharedPins.syncRow(home.id)]
+            [copy.id: SharedPins.syncRow(copy.id, pinsShown: false), home.id: SharedPins.syncRow(home.id, pinsShown: false)]
         }
         func deliver(_ keys: [Record.Key]) throws {
             version += 1

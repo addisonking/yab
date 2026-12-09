@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import CryptoKit
 import YabCoreClient
@@ -34,8 +35,7 @@ enum ChromiumNativeMessaging {
         if let wrapper = Self.wrapper(name: name, data: data, source: source, folder: folder, launcher: launcher) {
             try FileManager.default.createDirectory(at: wrapper.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let script = Data(ChromiumNativeHostLauncher.script(executable: launcher!, manifest: source).utf8)
-            try script.write(to: wrapper, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: wrapper.path)
+            try installLauncher(script, at: wrapper)
         }
         let files = FileManager.default
         if files.fileExists(atPath: destination.path) {
@@ -48,6 +48,22 @@ enum ChromiumNativeMessaging {
             try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
         }
         return Registration(name: name, path: destination)
+    }
+
+    private static func installLauncher(_ script: Data, at url: URL) throws {
+        let files = FileManager.default
+        let attributes = try? files.attributesOfItem(atPath: url.path)
+        if attributes?[.type] as? FileAttributeType == .typeRegular,
+           attributes?[.posixPermissions] as? Int == 0o700,
+           (try? Data(contentsOf: url)) == script { return }
+
+        // Other spaces can launch the same wrapper during registration.
+        // Publish it only after its contents and executable mode are ready.
+        let staged = url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try script.write(to: staged, options: .withoutOverwriting)
+        defer { try? files.removeItem(at: staged) }
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: staged.path)
+        guard rename(staged.path, url.path) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
     }
 
     /// Where a routed host's wrapper goes (ChromiumNativeHostLauncher.routed):

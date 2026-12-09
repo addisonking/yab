@@ -225,7 +225,7 @@ final class Extensions: NSObject, ObservableObject {
 
     /// The id Chrome gives `id`'s extension, the one native hosts let in:
     /// a store one's own, and for one loaded from a folder the id its
-    /// manifest's "key" makes, as Chrome works it out (Anchor's
+    /// manifest's "key" makes, as Chrome and Orion work it out (Anchor's
     /// host lets in only that). Without a key, the one yab gave it.
     static func chromeID(_ id: String) -> String {
         guard id.hasPrefix("local-"),
@@ -3567,7 +3567,7 @@ final class Extensions: NSObject, ObservableObject {
             // with the icon it ships, as Chrome shows every button at once.
             // Yab loads them one after another, a moment apart, and the
             // buttons came in one by one over seconds, as if each extension
-            // were being installed again (a tester, Oct 10: "on each launch
+            // were being installed again (Ganidhu, Oct 10: "on each launch
             // all the chrome extensions load up").
             // So is one asleep until it is used, and both wear the badge and
             // label they last had.
@@ -3696,7 +3696,16 @@ final class Extensions: NSObject, ObservableObject {
         let pressed = Hotkey.readings(event)
         guard pressed.contains(where: \.commands), Keymap.shared.action(for: event) == nil,
               !pressed.contains(where: { Shortcut.kept($0, from: nil) }) else { return false }
-        for item in installed where item.enabled {
+        // A Chromium tab in front: an extension its profile runs has the
+        // tab there, and the key is Chrome's (ChromiumExtensionCommands.take).
+        // A folder install's WebKit copy, awake beside it since the first
+        // WebKit page and holding a key of its own (its manifest's, kept when
+        // it loaded before Chromium had it, or one set in Settings ›
+        // Shortcuts), took it and got a tab it has no page for:
+        // executeScript and tabs.sendMessage failed on every tab (#1276).
+        let native = ChromiumExtensionCommands.native(for: LinkWindow.inFront?.tab ?? front?.active)
+        func chromiums(_ id: String) -> Bool { native?.items.contains { $0.id == id && $0.enabled } == true }
+        for item in installed where item.enabled && !chromiums(item.id) {
             let id = item.id
             guard let context = contexts[id] else { continue }
             // One turned off in Settings › Shortcuts isn't heard.
@@ -3715,7 +3724,7 @@ final class Extensions: NSObject, ObservableObject {
         // One asleep until used answers its keys too, the ones its
         // manifest suggests or someone set: woken, as a press of its
         // button wakes it, and the command run once it is up.
-        for id in asleep.sorted() {
+        for id in asleep.sorted() where !chromiums(id) {
             guard installed.contains(where: { $0.id == id && $0.enabled }) else { continue }
             guard let key = tipFacts[id]?.keys.first(where: { pressed.contains($0.hotkey) && !ExtensionCommands.off(id, $0.command) }) else { continue }
             Self.lastTaken = id + "/" + key.command
@@ -3902,7 +3911,7 @@ extension Extensions: WKWebExtensionControllerDelegate {
     }
 
     func webExtensionController(_ controller: WKWebExtensionController, promptForPermissionToAccess urls: Set<URL>, in tab: (any WKWebExtensionTab)?, for extensionContext: WKWebExtensionContext) async -> (Set<URL>, Date?) {
-        // WebKit asks this whenever an extension reaches
+        // WebKit asks this the way the system browser does: whenever an extension reaches
         // for a page it has no host permission for, listing tabs, running a
         // script in one, often with nobody having touched anything. Chrome
         // never asks there: the extension has the sites its manifest named,

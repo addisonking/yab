@@ -3,8 +3,8 @@ import Testing
 @testable import Fast
 
 /// Register 2668: a site search's alias, then Space, starts that site's
-/// search in the field, as Chromium's "Space or Tab" (its default) does;
-/// "Tab" keeps Tab alone. The cases are Chromium's own
+/// search in the field, as a Chromium browser's "Space or Tab" (its default) does;
+/// "Tab" keeps Tab alone. The cases are Chrome's own
 /// (OmniboxEditModel::ShouldAcceptKeywordAfterInsertingSpaceAtEnd and
 /// ShouldAcceptKeywordAfterInsertingSpaceInMiddle, ClearKeyword).
 @MainActor @Suite(.serialized)
@@ -26,18 +26,18 @@ struct SiteSearchSpaceTests {
 
     @Test func theWholeAliasThenSpaceStartsItsSite() throws {
         try isolated { _ in
-            #expect(Scopes.spaceStarts, "Space or Tab, as Chromium comes")
+            #expect(Scopes.spaceStarts, "Space or Tab, as a Chromium browser comes")
             #expect(atEnd("yt") == "youtube.com|")
             #expect(atEnd("gh") == "github.com|")
             #expect(atEnd("YT") == "youtube.com|", "an alias is kept lowercased; typed in capitals it is the same alias")
             let ideographic = "yt\u{3000}"
             #expect(Scopes.spaced(from: "yt", to: ideographic, caret: (ideographic as NSString).length)?.scope.id == "youtube.com",
-                    "an input method's wide space, as Chromium takes it")
+                    "an input method's wide space, as a Chromium browser takes it")
         }
     }
 
     /// Only an alias. A site's name or host, which Tab also takes, and a
-    /// part of an alias stay words, as Chromium enters on a keyword alone:
+    /// part of an alias stay words, as a Chromium browser enters on a keyword alone:
     /// "youtube cats" is a search.
     @Test func aNameAHostOrAPartOfAnAliasStaysWords() throws {
         try isolated { _ in
@@ -90,7 +90,7 @@ struct SiteSearchSpaceTests {
     }
 
     /// The field: Space after "yt" is YouTube's field, empty; ⌫ there gives
-    /// back "yt " and the words typed on from it stay words, as Chromium's
+    /// back "yt " and the words typed on from it stay words, as a Chromium browser's
     /// ClearKeyword puts the keyword and its space back. Not in a place of
     /// the field's own.
     @Test func theFieldEntersAndGivesTheAliasAndSpaceBack() throws {

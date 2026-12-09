@@ -40,7 +40,7 @@ struct UserscriptCard: View {
                         .padding(.top, 4)
                 }
                 // Tampermonkey in Yab too: the file can go to it instead,
-                // its own install page.
+                // its own install page, as in a Chromium browser.
                 if !offer.tried, scripts.tampermonkey(in: AddonProfiles.of(tab)) != nil {
                     Button("Install in Tampermonkey Instead") { scripts.useTampermonkey(tab) }
                         .buttonStyle(.plain)

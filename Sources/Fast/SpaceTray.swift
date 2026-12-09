@@ -4,7 +4,7 @@ import SwiftUI
 import SyncKit
 
 // A new space, made in one tray that grows out of the + beside the space's
-// dot and changes height with each step: what to
+// dot and changes height with each step, the way a wallet app's trays do: what to
 // start with, a name and the window's color and grain, an emoji or a color
 // of your own, and whose sign-ins. The button at its foot never moves, the
 // title says what the step sets, and the card that shows the space is one
@@ -376,7 +376,7 @@ final class SpaceTray: NSView {
     }
 
     // Heights of the parts, and of each step: each step its own, so a
-    // change of step is seen as a change of height.
+    // change of step is seen as a change of height (a wallet app's P1).
     static let head: CGFloat = 48
     static let foot: CGFloat = ButtonSize.large.height + 2 * CardFrame.inset
     private static let row: CGFloat = 60

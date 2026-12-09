@@ -97,7 +97,11 @@ public actor YabCoreClient {
     private var advertisedNativeHooks: [String: JSONValue] = [:]
     public private(set) var nativeHooks: [String: JSONValue] = [:]
     public private(set) var nativeGroupSource: [String: JSONValue] = [:]
+    /// The Chromium the helper runs ("158.0.8127.89"); nil from a helper
+    /// older than the field.
+    public private(set) var chromiumVersion: String?
     private func retainNativeHooks(_ hello: JSONValue) {
+        chromiumVersion = hello["chromium"].string
         advertisedNativeHooks = hello["nativeHooks"].object ?? [:]
         nativeHooks = advertisedNativeHooks
         // Advertising one-sided primitives cannot enable bidirectional use.

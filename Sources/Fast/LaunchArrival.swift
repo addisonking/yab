@@ -2,7 +2,7 @@ import AppKit
 import AVFoundation
 import MetalKit
 
-/// The opening light and Warm analog, once in the life of a Mac:
+/// The earlier app's opening light and Warm analog, once in the life of a Mac:
 /// at its first launch, before the welcome, the disk image's included, and
 /// again when the welcome is asked for again (`replay`).
 /// The existing browser window is the destination. A transparent, mouse-pass

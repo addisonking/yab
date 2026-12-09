@@ -3,7 +3,7 @@ import Testing
 import YabCoreClient
 @testable import Fast
 
-/// Extension popups take Chinese, Japanese and Korean input
+/// Extension popups take Chinese, Japanese and Korean input like a Chromium browser's
 /// (extensions parity #3): YabCore says whether the popup's focused element
 /// takes text and where its caret is (popup.textInput).
 struct ChromiumPopupTextInputTests {

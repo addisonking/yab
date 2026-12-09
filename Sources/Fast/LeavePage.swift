@@ -10,7 +10,7 @@ import WebKit
 // reload, a typed address or a link without a word. And a page is asked at
 // all only on the way to another document: a tab, a window or Yab closed
 // ended its page outright (Tab.close), beforeunload never ran. Closing goes
-// through WKWebView's `_tryClose` first now: WebKit runs
+// through WKWebView's `_tryClose` first now, as the system browser's does: WebKit runs
 // the page's beforeunload, asks here when the page wants it asked, and
 // says the page may go with `webViewDidClose`. A Stay says nothing, so the
 // answer is heard here, from the card.

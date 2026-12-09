@@ -3,7 +3,7 @@ import WebKit
 
 /// Where a link a page follows goes. Web addresses load in the page; an
 /// app's universal link to another site, tapped, opens its app when iOS has
-/// one (WebPool.decidePolicy, OutsideLink.openApp), and loads
+/// one, as in the system browser (WebPool.decidePolicy, OutsideLink.openApp), and loads
 /// here otherwise. Mail, calls, Messages, FaceTime, Maps and other apps' own
 /// addresses go to iOS when the person tapped them (iOS asks before a call);
 /// a page sending itself there with no touch (a redirect, a script on load)

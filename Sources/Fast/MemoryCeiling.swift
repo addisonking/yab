@@ -9,7 +9,8 @@ import Foundation
 // page an agent drove grew to 39 GB with nothing left to look. WebKit
 // itself ends only pages out of sight past its limit, and an agent's pages
 // count as seen. So: every few seconds, from a queue of its own, every page
-// process's memory is read, and one past the ceiling is ended. The tab then says what happened, as for
+// process's memory is read, and one past the ceiling is ended, as a Chromium browser
+// ends a renderer out of memory. The tab then says what happened, as for
 // any page that ended (Dialogs.swift).
 //
 // The pages are named by the main thread when it can (`publish`); frozen,

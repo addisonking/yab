@@ -79,7 +79,7 @@ final class AppModel {
         self.profile = fixturesEnabled ? nil : profile
         localChatProfile = fixturesEnabled ? nil : profile.map { LocalChatProfile(folder: $0.folder) }
         browser = BrowserStore(world: world, fixturesEnabled: fixturesEnabled)
-        // Private tabs open without Face ID unless the lock is turned on.
+        // Private tabs open without Face ID, as Arc Search's do.
         privateLock = PrivateLock(enabled: privateLockEnabled ?? { false },
                                   authentication: privateAuthentication ?? DevicePrivateAuthentication())
         tasks = TaskStore(world: world)

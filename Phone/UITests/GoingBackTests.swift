@@ -82,7 +82,7 @@ final class GoingBackTests: XCTestCase {
         record("Closed quietly after ‹")
     }
 
-    // MARK: - a swipe from anywhere (#324)
+    // MARK: - a swipe from anywhere (#324, as in Arc Search)
 
     func testASwipeAcrossThePageGoesBackAndForwardButCarouselsKeepTheirs() throws {
         launch("/one", shows: "Page one")

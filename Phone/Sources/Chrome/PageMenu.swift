@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The page menu (the review page's SCENE 6 and 9): ≡ on
+/// The page menu, as Arc has it (the review page's SCENE 6 and 9): ≡ on
 /// the plate and the plate itself rises to be the menu's address row while
 /// an opaque sheet grows out of it. The same ↻ stays where it is, the
 /// plate grows around it; ≡ and "Reader Available" fade, ‹ › and the link

@@ -3,9 +3,9 @@ import YabCoreClient
 
 // Passkeys and security keys on Chromium pages, one path.
 //
-// Chromium's own WebAuthn runs unchanged: a page's navigator.credentials
+// Chromium's own WebAuthn runs as in a Chromium browser: a page's navigator.credentials
 // is Chromium's (or a password manager's, which takes it over as it does in
-// Chromium), and Chromium checks the request, the RP ID against the origin,
+// Chrome), and Chromium checks the request, the RP ID against the origin,
 // related origins, another site's frame and its publickey-credentials
 // permission, an extension's host permissions. Only then CEF patch 0113 hands
 // it to YabCore instead of showing Chromium's authenticator dialog, which
@@ -55,7 +55,7 @@ enum ChromiumWebAuthn {
         if heard.count > 40 { heard.removeFirst(heard.count - 40) }
         Passkeys.note("chromium asked \(kind)\(p["mediation"]?.string.map { " " + $0 } ?? "") by \(origin) top=\(p["topOrigin"]?.string ?? "") view=\(p["viewType"]?.string ?? "")")
 
-        // Whether this Mac can answer at all: as Chromium says when it can.
+        // Whether this Mac can answer at all: as a Chromium browser says when it can.
         // passkeysOffered is on only with the entitlement, or in a test run
         // that rehearses (Browser.swift), which answers create and get too:
         // a wallet asks this first and hides its Touch ID unlock on a no
@@ -73,7 +73,7 @@ enum ChromiumWebAuthn {
         // A conditional get (CEF 0127): no sheet. Kept, with no timeout,
         // until the person picks one of the site's passkeys in the rows
         // under a box marked autocomplete="… webauthn", or the page aborts
-        // or goes; as Chromium's autofill keeps it (WebAuthnConditionalRequest).
+        // or goes; as a Chromium browser's autofill keeps it (WebAuthnConditionalRequest).
         if kind == "get", p["mediation"]?.string == "conditional" {
             return keepConditional(p, request: request, client: client, page: page)
         }
@@ -145,7 +145,7 @@ enum ChromiumWebAuthn {
         }
         let prf = extensions["prf"] as? [String: Any]
         // Blink lists largeBlob and appid among the extensions this browser
-        // takes (getClientCapabilities), as Chromium on the Mac serves them:
+        // takes (getClientCapabilities), as a Chromium browser on the Mac serves them:
         // largeBlob through iCloud Keychain's passkeys, appid through a
         // security key's U2F credential. Carried to the sheet, not dropped.
         let largeBlob = extensions["largeBlob"] as? [String: Any]

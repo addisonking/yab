@@ -3,18 +3,18 @@ import XCTest
 
 // Which frames may ask to open another app (feedback #143/#144): the page
 // itself and a hidden frame of its own site, as Slack's "Redirecting..."
-// page uses; another site's frame only with a press in it.
+// page uses; another site's frame only with a press in it. As in a Chromium browser.
 
 @MainActor
 final class AppLinkFramesTests: XCTestCase {
     func testThePageItselfAsks() {
-        XCTAssertTrue(Browser.pageAsks(sourceIsPage: true, sourceHost: "acme.slack.com", pageHost: "acme.slack.com", gesture: false))
+        XCTAssertTrue(Browser.pageAsks(sourceIsPage: true, sourceHost: "2labs-dev.slack.com", pageHost: "2labs-dev.slack.com", gesture: false))
     }
 
     func testAFrameOfThePagesOwnSiteAsks() {
-        XCTAssertTrue(Browser.pageAsks(sourceIsPage: false, sourceHost: "acme.slack.com", pageHost: "acme.slack.com", gesture: false))
+        XCTAssertTrue(Browser.pageAsks(sourceIsPage: false, sourceHost: "2labs-dev.slack.com", pageHost: "2labs-dev.slack.com", gesture: false))
         XCTAssertTrue(Browser.pageAsks(sourceIsPage: false, sourceHost: "a.slack-edge.com", pageHost: "a.slack-edge.com", gesture: false))
-        XCTAssertTrue(Browser.pageAsks(sourceIsPage: false, sourceHost: "app.slack.com", pageHost: "acme.slack.com", gesture: false))
+        XCTAssertTrue(Browser.pageAsks(sourceIsPage: false, sourceHost: "app.slack.com", pageHost: "2labs-dev.slack.com", gesture: false))
         XCTAssertTrue(Browser.pageAsks(sourceIsPage: false, sourceHost: "127.0.0.1", pageHost: "127.0.0.1", gesture: false))
     }
 

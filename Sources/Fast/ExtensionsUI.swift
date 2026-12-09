@@ -123,7 +123,7 @@ struct ExtensionWebsites: View {
 
 /// Settings › Extensions: what is installed as a list to read across, where
 /// each may reach, its key, pinned, on, and each one's own page a click in,
-/// Adding one is its own few steps,
+/// the way a launcher lays out what it runs. Adding one is its own few steps,
 /// in ExtensionAdd.
 struct ExtensionsPage: View {
     @ObservedObject var browser: Browser
@@ -844,7 +844,7 @@ private struct BlockCard: View {
     }
 }
 
-/// One key drawn as a cap, the way a menu prints a shortcut.
+/// One key drawn as a cap, the way a menu prints a shortcut, the earlier app's.
 struct HotkeyKeyCap: View {
     let symbol: String
     var fontSize: CGFloat = 12
@@ -879,7 +879,7 @@ struct HotkeyCaps: View {
     }
 }
 
-/// Keys, and the way to record others.
+/// Keys, and the way to record others, the earlier app's recorder, one for one.
 /// The row shows the caps bare in a table's cell, outlined under the
 /// pointer, with ✕ to take them away; recording happens in a popover, where the keys being
 /// held are drawn at full size as the hand presses them and a refusal has a
@@ -910,7 +910,8 @@ struct ShortcutRecorder: View {
     var heard: () -> Void = {}
     /// The same recorder in a card's full-width form field, not a table cell.
     var card = false
-    /// The keys on a filled button of their own: for a lone row on a page, not a table's column.
+    /// The keys on a filled button of their own, as a launcher draws its
+    /// hotkey: for a lone row on a page, not a table's column.
     var pill = false
     var column: CGFloat = TableCell.column
 

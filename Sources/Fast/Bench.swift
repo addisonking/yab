@@ -512,7 +512,7 @@ final class Bench {
             WelcomeEnd.allowContext(WelcomeStage.shared)
         case "question-yes": Questions.shared.answer(true)
         case "question-no": Questions.shared.answer(false)
-        case "ask-fixture-task": _ = Agents.shared.task("Explain this synthetic fixture", context: [], on: nil)
+        case "ask-fixture-task": _ = Agents.shared.task("Explain this synthetic fixture", context: [], on: nil, in: browser)
         case "daily-suggestions": AgentSetupModel.shared.turnOnSuggestions(browser.prefs)
         case "recurring-checks":
             guard !browser.welcoming, let hint = Hints.shared.rows.first(where: { $0.id == "setup.watch" }) else { answer(["error": "recurring-checks row is not shown"]); return }
@@ -1222,6 +1222,11 @@ final class Bench {
                  "awaitingConfirmation": sync.awaitingJoinConfirmation]
             }
             switch request["action"] as? String ?? "status" {
+            case "memory-restore":
+                // Pages another device removed since `since` (seconds since
+                // 1970) put back from the journal (register 3060).
+                let since = Date(timeIntervalSince1970: request["since"] as? Double ?? 0)
+                answer(["restored": sync.restoreRemovedMemory(since: since)])
             case "category-controls":
                 syncCategoryControls(request, answer: answer)
             case "categories":
@@ -1685,7 +1690,7 @@ final class Bench {
             if request["inprocess"] as? Bool == true {
                 RunLoop.main.perform {
                     var failure: NSDictionary?
-                    // JXA through OSAKit, as the Raycast extension reads tabs (evals/raycast).
+                    // JXA through OSAKit, as a launcher's extension reads tabs (evals/raycast).
                     if request["language"] as? String == "JavaScript", let jxa = OSALanguage(forName: "JavaScript") {
                         let result = OSAScript(source: source, language: jxa).executeAndReturnError(&failure)
                         answer(["stdout": result?.stringValue ?? "", "exit": failure == nil ? 0 : 1,
@@ -1700,7 +1705,7 @@ final class Bench {
             }
             let script = Process()
             script.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            // "language": "JavaScript" for JXA, as the Raycast extension reads tabs (evals/raycast).
+            // "language": "JavaScript" for JXA, as a launcher's extension reads tabs (evals/raycast).
             script.arguments = (request["language"] as? String == "JavaScript" ? ["-l", "JavaScript"] : []) + ["-e", source]
             let out = Pipe(), err = Pipe()
             script.standardOutput = out
@@ -6167,7 +6172,6 @@ final class Bench {
                 // takes it out.
                 let row = browser.keySky.place(tab.id)
                 let start = row.map { CGPoint(x: min($0.maxX + 12, room.minX + 20), y: $0.midY) } ?? CGPoint(x: room.midX, y: room.minY + 10)
-                let end = CGPoint(x: room.minX + room.width * share, y: room.midY)
                 guard SplitDeck.shared.begin(tab, in: browser, at: start) else {
                     answer(["error": "nowhere to drop"]); link.invalidate(); return
                 }
@@ -7953,6 +7957,7 @@ final class Bench {
                 "cmd-q": (12, "q", [.command]), "esc": (53, "\u{1b}", []), "return": (36, "\r", []),
                 "cmd-w": (13, "w", [.command]), "cmd-r": (15, "r", [.command]), "shift-cmd-w": (13, "w", [.shift, .command]),
                 "cmd-l": (37, "l", [.command]), "shift-cmd-c": (8, "c", [.shift, .command]),
+                "cmd-period": (47, ".", [.command]),
                 "opt-cmd-o": (31, "o", [.option, .command]), "cmd-o": (31, "o", [.command]),
                 "down": (125, String(UnicodeScalar(UInt32(NSDownArrowFunctionKey))!), [.function, .numericPad]),
                 "up": (126, String(UnicodeScalar(UInt32(NSUpArrowFunctionKey))!), [.function, .numericPad]),
@@ -9733,8 +9738,17 @@ final class Bench {
     }
 
     /// The window a call runs in when the call doesn't pick one.
+    /// A task's calls work in the window its task began in (#1009):
+    /// the tabs it opens, the person's tabs it reads, its questions.
+    /// A private window keeps agents out of private tabs (benchOpen
+    /// forces every tab there to be shy, which agent calls hide and
+    /// refuse), so a task started in one falls back to the bound normal
+    /// browser. One that began nowhere in particular (a routine's run,
+    /// a task from the iPhone, an agent that attached itself) keeps the
+    /// bound browser, as does one whose window has closed.
     private func target(_ request: [String: Any]) -> Browser? {
-        browser.map { holder(of: request, in: BrowserWindows.shared.live($0)) }
+        let preferred = (request["session"] as? String).flatMap { Agents.shared.browsingWindow(of: $0) } ?? browser
+        return preferred.map { holder(of: request, in: BrowserWindows.shared.live($0)) }
     }
 
     @available(macOS 15.4, *)
@@ -9868,6 +9882,9 @@ final class Bench {
             // The mark it wears: "picture", "blank" (one that draws nothing,
             // feedback #368) or "letter".
             "mark": tab.displayIcon.map { Favicons.blank($0) ? "blank" : "picture" } ?? "letter",
+            // What its hover card and the band offer to play, "" for nothing
+            // (evals/tab-marks-3104): only a tab that was heard has one.
+            "tune": tab.tune.map { $0.playing ? "playing" : "paused" } ?? "",
             // Where it was pinned or kept, and gone on from there.
             "home": tab.home?.absoluteString ?? "",
             "away": tab.awayFromHome,

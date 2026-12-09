@@ -85,7 +85,7 @@ struct AskCardTests {
 
     @Test func initialsAndTintsAreStable() {
         #expect(AskMark.initials("Lucas Vocos") == "LV")
-        #expect(AskMark.initials("sam@42nd.dev") == "S4")
+        #expect(AskMark.initials("sam@2labs.test") == "S2")
         #expect(AskMark.tint("Lucas Vocos") == AskMark.tint("Lucas Vocos"))
     }
 }

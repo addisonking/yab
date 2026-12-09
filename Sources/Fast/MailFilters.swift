@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-// A split's rules as filters (docs/mail.md, Splits):
+// A split's rules as filters, as a notes app has them (docs/mail.md, Splits):
 // under its name a pill for each kind of rule it has. From, the people and
 // sites whose mail it gathers; To, whom you wrote to; Kind, what this Mac
 // reads the mail as; Mentions, its words; Search, a Gmail search. A click

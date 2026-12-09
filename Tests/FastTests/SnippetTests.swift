@@ -46,7 +46,7 @@ struct SnippetTests {
         snippets.change(intro)
         #expect(snippets.snippet("a")?.to == "")
         // Kept with where it works and its key.
-        let made = snippets.add(name: "Sign-off", body: "Best,\nSam", hotkey: Hotkey("s", [.control, .option]).stored)
+        let made = snippets.add(name: "Sign-off", body: "Best,\nSerena", hotkey: Hotkey("s", [.control, .option]).stored)
         #expect(made.mailOnly == false)
         let again = MailSnippets(file: file)
         #expect(again.snippet(made.id)?.hotkey == Hotkey("s", [.control, .option]).stored)
@@ -74,30 +74,39 @@ struct SnippetTests {
         #expect(!SnippetOffers.counts("short"))
         #expect(!SnippetOffers.counts("123 456 789 012"))
         #expect(!SnippetOffers.counts("Xk9#mQ2!vL8@pR"))
-        #expect(SnippetOffers.counts("https://www.linkedin.com/in/sam"))
+        #expect(SnippetOffers.counts("https://www.linkedin.com/in/serena"))
         #expect(SnippetOffers.counts("Thanks for reaching out, I'll get back to you"))
         // The same words however they are spaced.
         #expect(SnippetOffers.digest("  Thanks  for reaching out ") == SnippetOffers.digest("Thanks for reaching out"))
-        #expect(SnippetOffers.name(for: "https://www.linkedin.com/in/sam") == "linkedin")
-        #expect(SnippetOffers.name(for: "sam@42nd.dev") == "email")
+        #expect(SnippetOffers.name(for: "https://www.linkedin.com/in/serena") == "linkedin")
+        #expect(SnippetOffers.name(for: "sam@2labs.test") == "email")
         #expect(SnippetOffers.name(for: "Thanks for reaching out") == "thanks-for")
     }
 
-    @MainActor @Test func threePastesInAWeekAskOnceThenNotForAMonth() {
+    @MainActor @Test func fiftyPastesInAWeekAskOnceThenNotForAMonth() {
         let folder = MailSnippetTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let offers = SnippetOffers(file: folder.appendingPathComponent("pastes.json"))
-        let words = "https://www.linkedin.com/in/sam"
+        let words = "https://www.linkedin.com/in/serena"
         #expect(offers.count(words, now: day) == nil)
         // A paste older than a week is forgotten.
         #expect(offers.count(words, now: day.addingTimeInterval(8 * 86_400)) == nil)
-        #expect(offers.count(words, now: day.addingTimeInterval(9 * 86_400)) == nil)
-        #expect(offers.count(words, now: day.addingTimeInterval(10 * 86_400)) == 3)
+        // All 49 recent pastes stay below the agreed 50-paste threshold;
+        // the paste from day zero must not contribute to it.
+        for n in 1..<49 {
+            #expect(offers.count(words, now: day.addingTimeInterval(8 * 86_400 + Double(n))) == nil)
+        }
+        let offered = day.addingTimeInterval(8 * 86_400 + 49)
+        #expect(offers.count(words, now: offered) == 50)
         // Only digests are kept.
         let kept = (try? String(contentsOf: folder.appendingPathComponent("pastes.json"), encoding: .utf8)) ?? ""
         #expect(!kept.contains("linkedin"))
         // Put off: not again for 30 days, though pasted again.
-        offers.log.quiet[SnippetOffers.digest(words)] = day.addingTimeInterval(10 * 86_400)
-        for n in 0..<3 { #expect(offers.count(words, now: day.addingTimeInterval(Double(11 + n) * 86_400)) == nil) }
+        offers.log.quiet[SnippetOffers.digest(words)] = offered
+        for n in 1...50 { #expect(offers.count(words, now: offered.addingTimeInterval(Double(n))) == nil) }
+        // After the month, another full week of pastes can offer it again.
+        let later = offered.addingTimeInterval(31 * 86_400)
+        for n in 0..<49 { #expect(offers.count(words, now: later.addingTimeInterval(Double(n))) == nil) }
+        #expect(offers.count(words, now: later.addingTimeInterval(49)) == 50)
     }
 }

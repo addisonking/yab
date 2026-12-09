@@ -3,8 +3,8 @@ import Intents
 import UserNotifications
 import WebKit
 
-// A site's notifications, while its tab is open, shown as macOS
-// notifications (docs/site-notifications.md). WKWebView alone answers every
+// A site's notifications, while its tab is open, as a Chromium browser and Safari show
+// them (docs/site-notifications.md). WKWebView alone answers every
 // Notification.requestPermission() "denied"; WebKit's C notification
 // provider is how a browser built on it gets them instead.
 //
@@ -506,7 +506,7 @@ enum SiteNotices {
     /// Not over the site you are looking at: you see what it says already.
     static func presenting(_ info: [AnyHashable: Any]) -> UNNotificationPresentationOptions {
         guard let origin = info["site"] as? String else { return [.banner, .sound, .list] }
-        // An extension's, over its own page too, as Chromium shows it.
+        // An extension's, over its own page too, as a Chromium browser shows it.
         if origin.hasPrefix("chrome-extension://") { return soundAllowed(info) ? [.banner, .sound, .list] : [.banner, .list] }
         if NSApp.isActive, let key = NSApp.keyWindow, let browser = BrowserWindows.shared.browser(for: key),
            let tab = browser.active, Browser.origin(of: tab.address) == origin {

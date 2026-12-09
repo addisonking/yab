@@ -62,7 +62,7 @@ struct ExtensionManifestTests {
         #expect((some["content_scripts"] as? [Any])?.count == 1)
     }
 
-    /// LINE's sandbox page compiles WebAssembly, which Chrome's default
+    /// LINE's sandbox page compiles WebAssembly, as a Chromium browser's default
     /// policy allows and WebKit's does not (#395): an MV3 package with
     /// sandbox pages or a .wasm and no policy of its own gets Chrome's,
     /// WebKit takes it, and nothing else changes.

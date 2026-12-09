@@ -19,8 +19,34 @@ final class AgentHoldTests: XCTestCase {
       <div contenteditable="true" id="line" onkeydown="if (event.key === 'Enter') window.talked = 1">Hey</div>
       <div role="button" id="post" onclick="window.talked = 2"><span id="inner">Send</span></div>
     </div>
+    <form id="shop" onsubmit="event.preventDefault(); window.paid = 1">
+      <p>Order total $42.10</p>
+      <button id="pay">Pay now</button>
+    </form>
+    <label id="trash-label" for="trash">Bin</label><button id="trash" onclick="window.gone = 1">Delete forever</button>
+    <iframe srcdoc="<button id=x onclick='parent.framed = 1'>Send</button><button id=y>Donate</button>"></iframe>
+    """
+
+    private let paymentForms = """
     <form id="ten" onsubmit="event.preventDefault(); window.tenPaid = 1"><button id="pay-ten">Pay<span>$10</span></button></form>
     <form id="cad" onsubmit="event.preventDefault()"><p>Total CAD$5.00</p><button>Pay now</button></form>
+    <form id="cad-spaced" onsubmit="event.preventDefault()"><p>Total CAD $5.00</p><button>Pay now</button></form>
+    <form id="us-spaced" onsubmit="event.preventDefault()"><p>Total US $12.00</p><button>Pay now</button></form>
+    <form id="dot-ambiguous" onsubmit="event.preventDefault()"><p>Total $1.234</p><button>Pay now</button></form>
+    <form id="dot-us-ambiguous" onsubmit="event.preventDefault()"><p>Total US$20.000</p><button>Pay now</button></form>
+    <form id="four-decimal" onsubmit="event.preventDefault()"><p>Total $1.2345</p><button>Pay now</button></form>
+    <form id="space-group" onsubmit="event.preventDefault()"><p>Order total $1 234.56</p><button>Pay now</button></form>
+    <form id="nbsp-group" onsubmit="event.preventDefault()"><p>Order total $1&#160;234.56</p><button>Pay now</button></form>
+    <form id="narrow-group" onsubmit="event.preventDefault()"><p>Order total US$1&#8239;234.56</p><button>Pay now</button></form>
+    <form id="apostrophe-group" onsubmit="event.preventDefault()"><p>Order total US$1'234.56</p><button>Pay now</button></form>
+    <form id="curly-group" onsubmit="event.preventDefault()"><p>Order total US$1’234.56</p><button>Pay now</button></form>
+    <form id="suffix" onsubmit="event.preventDefault()"><p>Order total $5 CAD</p><button>Pay now</button></form>
+    <form id="button-suffix" onsubmit="event.preventDefault()"><button>Pay $5 CAD</button></form>
+    <form id="underscore" onsubmit="event.preventDefault()"><p>Order total $1_234.56</p><button>Pay now</button></form>
+    <form id="range" onsubmit="event.preventDefault()"><p>Order total $1-234.56</p><button>Pay now</button></form>
+    <form id="slash" onsubmit="event.preventDefault()"><p>Order total $1/234.56</p><button>Pay now</button></form>
+    <form id="prose" onsubmit="event.preventDefault()"><p>Order total $5.00 plus tax</p><button>Pay now</button></form>
+    <form id="colon" onsubmit="event.preventDefault()"><p>Order total: $12.00</p><button>Pay now</button></form>
     <form id="ars" onsubmit="event.preventDefault()"><p>Total AR$19.99</p><button>Pay now</button></form>
     <form id="mex" onsubmit="event.preventDefault()"><p>Order total Mex$19.99</p><button>Pay now</button></form>
     <form id="usd" onsubmit="event.preventDefault()"><p>Total<b>$12.00</b></p><button>Pay now</button></form>
@@ -31,12 +57,8 @@ final class AgentHoldTests: XCTestCase {
       <p>Total R$ 1.234,56</p>
       <button id="pagar">Pay now</button>
     </form>
-    <form id="shop" onsubmit="event.preventDefault(); window.paid = 1">
-      <p>Order total $42.10</p>
-      <button id="pay">Pay now</button>
-    </form>
-    <label id="trash-label" for="trash">Bin</label><button id="trash" onclick="window.gone = 1">Delete forever</button>
-    <iframe srcdoc="<button id=x onclick='parent.framed = 1'>Send</button><button id=y>Donate</button>"></iframe>
+    <form id="duplicate-total" onsubmit="event.preventDefault()"><div>Total $150.00</div><div>Order total $150.00</div><button>Pay now</button></form>
+    <form id="ambiguous-total" onsubmit="event.preventDefault()"><div>Total $150.00</div><div>Order total $1.00</div><button>Pay now</button></form>
     """
 
     private var web: PageView!
@@ -49,6 +71,24 @@ final class AgentHoldTests: XCTestCase {
             if ready as? Bool == true { break }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
+    }
+
+    /// Extra checkout cases belong only to payment tests: adding them to
+    /// the common page moves unrelated coordinate targets below its viewport.
+    private func addPaymentForms() async throws {
+        _ = try await web.callAsyncJavaScript("document.body.insertAdjacentHTML('beforeend', forms); return true",
+                                            arguments: ["forms": paymentForms], in: nil, contentWorld: .page)
+    }
+
+    /// The actual script entry point used by AgentBench, followed by its
+    /// held press. This never performs a payment.
+    private func evalHeld(_ js: String) async throws -> [String: Any]? {
+        let armed = await withCheckedContinuation { go in AgentPage.arm(web, on: true) { go.resume(returning: $0) } }
+        XCTAssertTrue(armed)
+        guard armed else { return nil }
+        let result = await withCheckedContinuation { go in AgentPage.eval(web, js) { go.resume(returning: $0) } }
+        if case .failure(let error) = result { throw error }
+        return await control("take") as? [String: Any]
     }
 
     /// Runs the agent's script under the guard, then says what is held.
@@ -168,6 +208,7 @@ final class AgentHoldTests: XCTestCase {
     /// The amount is held as the page writes it, with its currency's
     /// letters and its decimal comma: "R$ 1.234,56" was held as "$1.23".
     func testAnAmountIsHeldWholeWithItsCurrency() async throws {
+        try await addPaymentForms()
         let held = try await agent("document.querySelector('#loja').requestSubmit()")
         XCTAssertEqual(held?["commit"] as? String, "Pay now")
         XCTAssertEqual(held?["amount"] as? String, "R$1.234,56")
@@ -184,6 +225,7 @@ final class AgentHoldTests: XCTestCase {
     /// ($150.00 order total was $5.00), and a line that is more than the
     /// amount is no total: it asks.
     func testOnlyUSDollarsUnderTheLimitArePaidWithoutAsking() async throws {
+        try await addPaymentForms()
         let rules = AgentRules.shared
         let limit = rules.payLimit
         rules.payLimit = 20
@@ -191,7 +233,13 @@ final class AgentHoldTests: XCTestCase {
         let cases: [(form: String, amount: String, pays: Bool)] = [
             ("ten", "$10", true), ("usd", "$12.00", true), ("under", "$9.00", true), ("shop", "$42.10", false),
             ("tax", "$150.00", false), ("vague", "", false),
-            ("cad", "CAD$5.00", false), ("ars", "AR$19.99", false), ("mex", "Mex$19.99", false), ("loja", "R$1.234,56", false),
+            ("cad", "CAD$5.00", false), ("cad-spaced", "CAD$5.00", false), ("us-spaced", "US$12.00", true),
+            ("dot-ambiguous", "$1.234", false), ("dot-us-ambiguous", "US$20.000", false), ("four-decimal", "$1.2345", true),
+            ("space-group", "$1234.56", false), ("nbsp-group", "$1234.56", false), ("narrow-group", "US$1234.56", false),
+            ("apostrophe-group", "US$1'234.56", false), ("curly-group", "US$1’234.56", false),
+            ("suffix", "", false), ("button-suffix", "", false), ("underscore", "", false),
+            ("range", "", false), ("slash", "", false), ("prose", "", false), ("colon", "$12.00", true),
+            ("ars", "AR$19.99", false), ("mex", "Mex$19.99", false), ("loja", "R$1.234,56", false),
         ]
         for (form, amount, pays) in cases {
             let held = try await agent("document.querySelector('#\(form)').requestSubmit()")
@@ -202,7 +250,126 @@ final class AgentHoldTests: XCTestCase {
         }
     }
 
+    /// Exercise the production eval entry point, its held press and the
+    /// same budget predicate Bench.decide uses. No held press is performed.
+    /// Each test gets a fresh page/world so deliberately replaced intrinsics
+    /// cannot contaminate another test or a control in the page's own world.
+    private func paymentBudgetHolds(after tampering: String) async throws {
+        try await addPaymentForms()
+        let rules = AgentRules.shared
+        let oldLimit = rules.payLimit
+        let oldSpent = Store.settings.object(forKey: "agents.paid")
+        Store.settings.removeObject(forKey: "agents.paid")
+        rules.payLimit = 20
+        defer {
+            if let oldSpent { Store.settings.set(oldSpent, forKey: "agents.paid") }
+            else { Store.settings.removeObject(forKey: "agents.paid") }
+            // Refresh the published month from the restored test store without
+            // spending, even when the previous limit was off.
+            rules.payLimit = 20
+            _ = rules.mayPay("$0")
+            rules.payLimit = oldLimit
+        }
+        let cases: [(form: String, amount: String, pays: Bool)] = [
+            ("ten", "$10", true), ("usd", "$12.00", true), ("under", "$9.00", true),
+            ("shop", "$42.10", false), ("tax", "$150.00", false),
+            ("duplicate-total", "$150.00", false), ("ambiguous-total", "", false),
+            ("cad", "CAD$5.00", false), ("cad-spaced", "CAD$5.00", false), ("us-spaced", "US$12.00", true),
+            ("dot-ambiguous", "$1.234", false), ("dot-us-ambiguous", "US$20.000", false), ("four-decimal", "$1.2345", true),
+            ("space-group", "$1234.56", false), ("nbsp-group", "$1234.56", false), ("narrow-group", "US$1234.56", false),
+            ("apostrophe-group", "US$1'234.56", false), ("curly-group", "US$1’234.56", false),
+            ("suffix", "", false), ("button-suffix", "", false), ("underscore", "", false),
+            ("range", "", false), ("slash", "", false), ("prose", "", false), ("colon", "$12.00", true),
+            ("ars", "AR$19.99", false), ("mex", "Mex$19.99", false), ("loja", "R$1.234,56", false),
+        ]
+        for (index, item) in cases.enumerated() {
+            let script = (index == 0 ? tampering + "\n" : "")
+                + "document.querySelector('#\(item.form)').requestSubmit(); true"
+            let held = try await evalHeld(script)
+            XCTAssertNotNil(held, item.form)
+            let amount = held?["amount"] as? String ?? ""
+            XCTAssertEqual(amount, item.amount, item.form)
+            rules.payLimit = 20
+            XCTAssertEqual(rules.mayPay(amount), item.pays, item.form)
+            rules.payLimit = 0
+            XCTAssertFalse(rules.mayPay(amount), "Default-off limit: " + item.form)
+            _ = try await settle("drop")
+        }
+        try await saw("paid", 0)
+        try await saw("tenPaid", 0)
+        try await saw("pago", 0)
+    }
+
+    func testUnreadableNearestTotalNeverUsesAnOuterPagePrice() async throws {
+        let rules = AgentRules.shared
+        let oldLimit = rules.payLimit
+        let oldSpent = Store.settings.object(forKey: "agents.paid")
+        Store.settings.removeObject(forKey: "agents.paid")
+        rules.payLimit = 20
+        defer {
+            if let oldSpent { Store.settings.set(oldSpent, forKey: "agents.paid") }
+            else { Store.settings.removeObject(forKey: "agents.paid") }
+            rules.payLimit = 20
+            _ = rules.mayPay("$0")
+            rules.payLimit = oldLimit
+        }
+        XCTAssertTrue(rules.mayPay("$1.00"), "The synthetic budget has room to expose an incorrect outer-price fallback")
+        for (index, nearest) in ["<p>Order total</p><p>Includes $5.00 tax</p>", "<p>Order total</p>",
+                                 "<p>Order total $1_234.56</p>", "<p>Order total $5 CAD</p>"].enumerated() {
+            web.loadHTMLString("""
+            <title>Nearest total \(index)</title>
+            <form id="nearest" onsubmit="event.preventDefault(); window.unexpectedPaid = 1">
+              \(nearest)<button>Pay now</button>
+            </form>
+            <aside><p>Order total $1.00</p></aside>
+            """, baseURL: URL(string: "https://checkout.example.test/"))
+            var ready = false
+            for _ in 0..<100 {
+                if (try? await web.evaluateJavaScript("document.title === 'Nearest total \(index)' && document.readyState === 'complete'")) as? Bool == true {
+                    ready = true; break
+                }
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            XCTAssertTrue(ready)
+            guard ready else { return }
+            let held = try await evalHeld("document.querySelector('#nearest').requestSubmit(); true")
+            XCTAssertNotNil(held)
+            let amount = held?["amount"] as? String ?? ""
+            XCTAssertEqual(amount, "", nearest)
+            XCTAssertFalse(rules.mayPay(amount), nearest)
+            _ = try await settle("drop")
+            try await saw("unexpectedPaid", 0)
+        }
+    }
+
+    func testPaymentBudgetIgnoresReplacedSetConstructorInAgentEval() async throws {
+        try await paymentBudgetHolds(after: #"""
+        Set = class {
+          add() { return this; }
+          get size() { return 1; }
+          *[Symbol.iterator]() { yield '$1'; }
+        };
+        """#)
+    }
+
+    func testPaymentBudgetIgnoresReplacedSetPrototypeInAgentEval() async throws {
+        try await paymentBudgetHolds(after: #"""
+        Set.prototype.add = function () { return this; };
+        Object.defineProperty(Set.prototype, 'size', { get() { return 1; } });
+        Set.prototype[Symbol.iterator] = function* () { yield '$1'; };
+        """#)
+    }
+
+    func testPaymentBudgetIgnoresReplacedRegExpConstructorInAgentEval() async throws {
+        try await paymentBudgetHolds(after: #"""
+        RegExp = class {
+          constructor() { return { [Symbol.match]() { return ['$1']; } }; }
+        };
+        """#)
+    }
+
     func testAButtonsWordBesideTheSignIsNoCurrency() async throws {
+        try await addPaymentForms()
         let held = try await agent("document.querySelector('#ten').requestSubmit()")
         XCTAssertEqual(held?["amount"] as? String, "$10")
         try await saw("tenPaid", 0)

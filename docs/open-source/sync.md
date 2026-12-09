@@ -14,9 +14,11 @@ released commit is exported and committed to the public `main` as one commit.
    data, forbidden files, the word list with its allowlist, the license gate).
    A scan that is not clean stops the sync before anything is pushed.
 2. Clones the public `main` into a new folder.
-3. Refuses if the public `main` has commits that a sync did not make. A
-   pull request merged on the public side is first ported into the private
-   repository; otherwise the next sync would replace it.
+3. Checks every commit on the public `main` since the last sync. Each must
+   be carried by the released commit: some commit in its private history
+   names it with a `Public-Commit: <public sha>` trailer (see "Pull requests
+   merged on the public side" below). If one is not, the sync refuses
+   (exit 4) and lists it, because replacing the tree would erase that change.
 4. Replaces the clone's tree with the export's and commits it with a
    `Private-Commit: <sha>` trailer, so each public commit names the release
    commit it came from. With `--push` it pushes; without, it stops there (a
@@ -43,6 +45,41 @@ rewrite for `scrub.tsv`, or the source itself), and run it again by hand:
 
 A later release's sync carries everything before it, so a skipped one is
 caught up by the next.
+
+The push runs CI on the public `main` like any push. Its parse and design
+checks compare with the commit before the push; when that commit isn't in
+the clone, they compare with `HEAD~1` instead, so a sync never turns `main`
+red over a missing base.
+
+## Pull requests merged on the public side
+
+The public repository takes pull requests. They are squash-merged on GitHub
+(the repository allows only squash merges), so each one is a single commit on
+the public `main` titled `<title> (#N)`. Before the next release, a
+maintainer ports it into the private repository:
+
+    scripts/open-source/port-pr.sh N [--branch BRANCH]
+
+on a clean checkout of the branch the next release is cut from. It fetches
+the public `main`, finds the commit whose subject ends in `(#N)` (or takes
+`--commit SHA`), and applies it as one commit authored by the contributor,
+with two trailers:
+
+    Public-Commit: <public sha>
+    Public-PR: #N
+
+Paths are mapped back: a file the export takes from `overlay/` (the public
+`AGENTS.md`, `CLAUDE.md`) is patched in `scripts/open-source/overlay/`. A
+file that `exclude.txt` leaves out is patched where it is, with a warning,
+since the export won't publish it. If the pull request touches a line that
+`scrub.tsv` rewrote on export, `git am` stops on a conflict; the script
+prints the commands to finish (`git am --continue`, then amend in the
+trailers). Running it again for a ported pull request says so and does
+nothing. It never pushes.
+
+Once the port is in the commit a release is cut from, that release's sync
+lists it as `ported:` and replaces the tree as usual. The contributor's change
+stays, because it is now part of the private source.
 
 ## Rehearsal
 

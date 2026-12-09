@@ -1,7 +1,7 @@
 import WebKit
 
 // The node DevTools points at (a row of Elements under the pointer, the
-// picker's node), drawn on the page as Chromium draws it: the inspector's page
+// picker's node), drawn on the page as a Chromium browser draws it: the inspector's page
 // measures the node (dev-workbench.js, `highlightOf`), this draws it in Yab's
 // own world (dev-highlight.js). Chrome's own overlay styles, as they are in
 // devtools-frontend's inspector_overlay/tool_highlight.css and common.css.
@@ -13,7 +13,7 @@ extension Tab {
     }
 }
 
-/// Inspect mode's hands, as Chromium's (inspect_tools.cc): the page gets no
+/// Inspect mode's hands, as a Chromium browser's (inspect_tools.cc): the page gets no
 /// mouse at all while picking (WebKit's own switch, `_ignoresNonWheelEvents`,
 /// so no hover, no mouseover, no press or click, not even to the window's
 /// listeners), the wheel still scrolls it natively; the pointer's place goes
@@ -91,7 +91,7 @@ extension Tab {
             return event
         }
         let at = point(event, in: page)
-        // Shift, as Chromium's inspect mode: pointer-events: none is hit too.
+        // Shift, as a Chromium browser's inspect mode: pointer-events: none is hit too.
         let shift = event.modifierFlags.contains(.shift)
         switch event.type {
         case .mouseMoved, .leftMouseDragged:
@@ -108,7 +108,7 @@ extension Tab {
             swallowing = false
             return nil
         default:
-            // Other buttons on the page do nothing while picking, as in Chromium.
+            // Other buttons on the page do nothing while picking, as in a Chromium browser.
             return at == nil ? event : nil
         }
     }

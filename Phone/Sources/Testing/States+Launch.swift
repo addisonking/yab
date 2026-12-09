@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// Yab coming to the front (Field/LaunchKeyboard): a cold launch lands in
-/// New Tab's field with the keyboard up; a launch right
+/// New Tab's field with the keyboard up, as Arc Search does; a launch right
 /// after leaving a page read halfway down keeps the page. Both go through
 /// the rule itself, with what the launch would have read.
 extension StateCatalog {

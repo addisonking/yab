@@ -113,7 +113,7 @@ struct PrivateNewTab: View {
         }
     }
 
-    /// Private, locked: a gray lock with no plate, "Private is
+    /// As the system browser's locked Private: a gray lock with no plate, "Private is
     /// Locked" and an Unlock button. Nothing here says whether Private holds
     /// tabs (no count), so the page is the same with none and with some. A
     /// failed try says why under the button, in a line kept free for it so

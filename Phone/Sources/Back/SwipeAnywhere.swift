@@ -16,7 +16,7 @@ protocol SwipeAnywhereHost: AnyObject {
     func cancelPull(animated: Bool, velocity: CGFloat)
 }
 
-/// Back and forward from anywhere on the page: a sideways
+/// Back and forward from anywhere on the page, as in Arc Search: a sideways
 /// swipe across the page plays WebKit's own swipe (its pictures of the pages,
 /// their parallax and shadow, its let-go), not only from the screen's edges.
 ///

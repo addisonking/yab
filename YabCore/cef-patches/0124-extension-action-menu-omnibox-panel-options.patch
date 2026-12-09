@@ -1,6 +1,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index bef31f8..e437544 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -1141,6 +1141,8 @@ source_set("libcef_static") {
+@@ -1185,6 +1185,8 @@ source_set("libcef_static") {
        "libcef/browser/views/external_text_input.cc",
        "libcef/browser/views/external_text_value.h",
        "libcef/browser/views/external_text_value.cc",
@@ -9,6 +11,8 @@
        "libcef/common/util_mac.h",
        "libcef/common/util_mac.mm",
  
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index b344a9f..835172d 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -51,6 +51,7 @@
@@ -19,7 +23,7 @@
  #define CEF_YAB_EXTERNAL_ACTION_VERSION 1
  #define CEF_YAB_NATIVE_TAB_MODEL_VERSION 1
  #define CEF_YAB_OPTIONS_CREATION_VERSION 1
-@@ -1358,6 +1359,48 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+@@ -1409,6 +1410,48 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual bool ReplyExternalPageSelect(int token, int index) = 0;
  
@@ -68,9 +72,11 @@
    ///
    /// Runs the enabled extension's original Chrome action for this externally
    /// hosted, visible and externally focused browser. Call only for an actual
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index aa49ce5..d70dad3 100644
 --- a/cef/libcef/browser/browser_host_base.cc
 +++ b/cef/libcef/browser/browser_host_base.cc
-@@ -55,6 +55,10 @@
+@@ -58,6 +58,10 @@
  #include "components/spellcheck/browser/spellcheck_platform.h"
  #endif
  
@@ -81,7 +87,7 @@
  namespace {
  
  // Associates a CefBrowserHostBase instance with a WebContents. This object will
-@@ -294,6 +298,11 @@ void CefBrowserHostBase::InitializeBrowser() {
+@@ -297,6 +301,11 @@ void CefBrowserHostBase::InitializeBrowser() {
    // Trigger a web preferences update now that the browser is attached.
    // This ensures that OverrideWebPreferences can access browser settings.
    web_contents->NotifyPreferencesChanged();
@@ -93,7 +99,7 @@
  }
  
  void CefBrowserHostBase::DestroyWebContents(
-@@ -1205,6 +1214,40 @@ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetExternalPageState() {
+@@ -1218,6 +1227,40 @@ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetExternalPageState() {
  #endif
  }
  
@@ -134,9 +140,11 @@
  bool CefBrowserHostBase::SetExternalPageSize(const CefSize& size) {
    CEF_REQUIRE_UIT_RETURN(false);
  #if BUILDFLAG(IS_MAC)
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 0562382..6fa3502 100644
 --- a/cef/libcef/browser/browser_host_base.h
 +++ b/cef/libcef/browser/browser_host_base.h
-@@ -313,6 +313,13 @@ class CefBrowserHostBase : public CefBrowserHost,
+@@ -318,6 +318,13 @@ class CefBrowserHostBase : public CefBrowserHost,
    bool SetExternalTabGroup(CefRefPtr<CefBrowser> lead, int index, bool active) override;
    bool SetExternalPageFocus(bool focused) override;
    bool ReplyExternalPageSelect(int token, int index) override;
@@ -150,6 +158,9 @@
    bool OpenExtensionAction(const CefString& extension_id,
                             const CefRect& anchor) override;
    bool ControlExtensionPopup(const CefString& token, const CefRect& anchor,
+diff --git a/cef/libcef/browser/views/external_surfaces.cc b/cef/libcef/browser/views/external_surfaces.cc
+new file mode 100644
+index 0000000..260c292
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_surfaces.cc
 @@ -0,0 +1,446 @@
@@ -576,9 +587,9 @@
 +    }
 +    const std::string way = input->GetString("disposition").ToString();
 +    WindowOpenDisposition disposition =
-+        way == "newForegroundTab"   ? WindowOpenDisposition::NEW_FOREGROUND_TAB
-+        : way == "newBackgroundTab" ? WindowOpenDisposition::NEW_BACKGROUND_TAB
-+                                    : WindowOpenDisposition::CURRENT_TAB;
++        way == "newForegroundTab"   ? WindowOpenDisposition::kNewForegroundTab
++        : way == "newBackgroundTab" ? WindowOpenDisposition::kNewBackgroundTab
++                                    : WindowOpenDisposition::kCurrentTab;
 +    extensions::ExtensionOmniboxEventRouter::OnInputEntered(
 +        contents, extension_id, text, disposition);
 +  } else if (event == "cancelled") {
@@ -599,6 +610,9 @@
 +}
 +
 +}  // namespace cef::external_host
+diff --git a/cef/libcef/browser/views/external_surfaces.h b/cef/libcef/browser/views/external_surfaces.h
+new file mode 100644
+index 0000000..d1ec71a
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_surfaces.h
 @@ -0,0 +1,42 @@
@@ -644,6 +658,8 @@
 +}  // namespace cef::external_host
 +
 +#endif  // CEF_LIBCEF_BROWSER_VIEWS_EXTERNAL_SURFACES_H_
+diff --git a/chrome/browser/extensions/api/side_panel/side_panel_service.cc b/chrome/browser/extensions/api/side_panel/side_panel_service.cc
+index 898b634..abf2e39 100644
 --- a/chrome/browser/extensions/api/side_panel/side_panel_service.cc
 +++ b/chrome/browser/extensions/api/side_panel/side_panel_service.cc
 @@ -33,6 +33,7 @@
@@ -673,6 +689,9 @@
  }
  
  bool SidePanelService::HasExtensionPanelOptionsForTest(const ExtensionId& id) {
+diff --git a/chrome/browser/extensions/external_surface_hooks.h b/chrome/browser/extensions/external_surface_hooks.h
+new file mode 100644
+index 0000000..09027f1
 --- /dev/null
 +++ b/chrome/browser/extensions/external_surface_hooks.h
 @@ -0,0 +1,34 @@

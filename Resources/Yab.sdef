@@ -151,7 +151,7 @@
 
     <command name="show mail" code="YabSMail" description="Show a thread in Mail, by the 'account|thread id' yab mcp's mail tools give.">
       <cocoa class="YabShowMailCommand"/>
-      <direct-parameter description="The thread: 'sam@mail.example|1a16d91e433c8fe4'." type="text"/>
+      <direct-parameter description="The thread: 'serena@example.com|1a16d91e433c8fe4'." type="text"/>
     </command>
 
     <class name="tab" code="tAbB" description="A tab." plural="tabs">

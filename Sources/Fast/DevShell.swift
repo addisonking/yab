@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// What every panel of Yab's own shares, as Chromium's DevTools has it around
+// What every panel of Yab's own shares, as a Chromium browser's DevTools has it around
 // its panels: the drawer under them (Escape), the command menu (⇧⌘P) and
 // Open file (⌘P), Settings (F1, the gear), and the keys that work while
 // the keyboard is in the card.
@@ -749,7 +749,7 @@ enum DevKeys {
         if browser.devPicking, event.keyCode == 53 { browser.stopPickingElement(); return true }
         let responder = (event.window ?? NSApp.keyWindow)?.firstResponder
         guard contains(responder) || DevFloating.owner(of: event.window ?? NSApp.keyWindow) === browser else { return false }
-        // ⌥⌘J and ⌥⌘I from inside the card put it away, as Chromium's do
+        // ⌥⌘J and ⌥⌘I from inside the card put it away, as a Chromium browser's do
         // from inside its DevTools (#1467). ⌥⌘J leaves the keys in
         // Console's prompt, and the window's key monitor hands keys typed
         // in the card to the card: pressed again, it went nowhere.
@@ -773,7 +773,7 @@ enum DevKeys {
         }
         if flags == [.command], key == "s", browser.devPane == .sources { browser.sourcesSaveEditor(); return true }
         if flags == [.command], key == "s", browser.devPane == .elements { browser.stylesSave(); return true }
-        // ⌘F finds in the panel the keyboard is in, as Chromium's: Elements'
+        // ⌘F finds in the panel the keyboard is in, as a Chromium browser's: Elements'
         // tree by words, selector or XPath, Network's requests, Sources'
         // files (in the open file's own editor its find, CodeMirror's);
         // ⌥⌘F looks through every file the page loaded from any panel.
@@ -815,7 +815,7 @@ enum DevKeys {
             if tab.recorder.recording { tab.recorder.stop() } else { tab.recorder.start(tab) }; return true
         }
         if flags == [.command], event.keyCode == 36, browser.devPane == .recorder, let tab = browser.toolsFront { tab.recorder.play(tab); return true }
-        // Escape closes a find before it toggles the drawer, as Chromium's,
+        // Escape closes a find before it toggles the drawer, as a Chromium browser's,
         // and leaves a Styles edit without toggling it.
         if flags.isEmpty, event.keyCode == 53 {
             if browser.workbench?.styleEditing == true, responder is NSTextView { return false }

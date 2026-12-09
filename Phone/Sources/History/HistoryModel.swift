@@ -200,7 +200,7 @@ extension AppModel {
     }
 
     /// A page chosen in History: in the tab in front when that is an empty
-    /// New Tab, else a new tab. A page
+    /// New Tab, else a new tab, as the system browser opens one from its list. A page
     /// already open in this space is brought up rather than opened twice.
     /// History is never private: from Private it opens in ordinary browsing.
     func openFromHistory(_ entry: HistoryEntry) {

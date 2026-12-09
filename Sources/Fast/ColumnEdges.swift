@@ -24,7 +24,7 @@ final class ColumnEnds: ObservableObject {
     /// How much of a row shows under what stands over an end.
     nonisolated static let shown: Double = 0.45
     /// How much it is blurred there: soft, a row still made out under the
-    /// search.
+    /// search as a launcher's are.
     nonisolated static let blur: CGFloat = 4
     /// The tabs' column's own, under the pins and the space's name: enough
     /// that a row's words melt there (#303), the row still seen going by

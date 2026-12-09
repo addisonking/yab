@@ -9,7 +9,7 @@ import SwiftUI
 // for, and keep what their engine needs to hear; everything the window is
 // and where it stands is here.
 //
-// The design: it
+// The design (sketchpad 4c6845c0175fcdc8383b v14, "Variant 3, clean"): it
 // stands just under the extension's pinned button, the button lit while it
 // is up, which is all that ties it to the button: no tail, it is a window,
 // not a popover, as Chrome's and Safari's are. The frame is Liquid Glass tinted with the space's color, as the
@@ -60,7 +60,7 @@ final class ExtensionWindowFrame: NSObject, NSWindowDelegate {
         }
     }
 
-    // MARK: - measures (design: the header, ChromiumSidePanelColumn's)
+    // MARK: - measures (design: "Header", ChromiumSidePanelColumn's)
 
     /// Round the header and the page.
     static let inset: CGFloat = 4
@@ -368,7 +368,7 @@ final class ExtensionWindowFrame: NSObject, NSWindowDelegate {
 }
 
 /// The frame in the space's color, as the Small Window wears it (LinkRoom),
-/// never the site's or the extension's.
+/// never the site's or the extension's (the design pick, "Space color").
 private struct ExtensionWindowRoom: View {
     let model: ExtensionWindowFrame.Model
     let prefs: Preferences?

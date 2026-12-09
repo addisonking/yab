@@ -10,7 +10,7 @@ import Testing
 
 struct SnippetSourcesTests {
     @Test func raycastsExportComesInWithItsPlaceholdersMadeYabs() throws {
-        // The file Raycast 1.x's Export Snippets writes (its own exporter: name, text, keyword, tags).
+        // As Raycast 1.x's Export Snippets writes it (its own exporter: name, text, keyword, tags).
         let json = """
         [
           {"name": "Thanks", "text": "Thanks, I'll take a look today.", "keyword": ";thx"},
@@ -38,13 +38,13 @@ struct SnippetSourcesTests {
         let support = home.appendingPathComponent("Library/Application Support", isDirectory: true)
         let collection = support.appendingPathComponent("Alfred/Alfred.alfredpreferences/snippets/Work", isDirectory: true)
         try FileManager.default.createDirectory(at: collection, withIntermediateDirectories: true)
-        let one = #"{"alfredsnippet":{"snippet":"Best,\nSam{cursor}","uid":"A1","name":"Sign-off","keyword":"sig"}}"#
+        let one = #"{"alfredsnippet":{"snippet":"Best,\nSerena{cursor}","uid":"A1","name":"Sign-off","keyword":"sig"}}"#
         try Data(one.utf8).write(to: collection.appendingPathComponent("Sign-off [A1].json"))
         try Data(#"{"alfredsnippet":{"snippet":"On {date:short}","uid":"B2","name":"Day","keyword":""}}"#.utf8)
             .write(to: collection.appendingPathComponent("Day [B2].json"))
         let found = try #require(SnippetSource.alfred.onThisMac(home: home))
         #expect(found.map(\.name).sorted() == ["day", "sig"])
-        #expect(found.first { $0.name == "sig" }?.body == "Best,\nSam{{…}}")
+        #expect(found.first { $0.name == "sig" }?.body == "Best,\nSerena{{…}}")
         #expect(found.first { $0.name == "day" }?.odd == true)
         #expect(SnippetSource.found(home: home).map(\.source) == [.alfred])
     }
@@ -54,7 +54,7 @@ struct SnippetSourcesTests {
         # espanso match file
         matches:
           - trigger: ":sig"
-            replace: "Best,\\nSam"
+            replace: "Best,\\nSerena"
 
           - trigger: ':omw'
             replace: 'On my way, it''s close'
@@ -78,7 +78,7 @@ struct SnippetSourcesTests {
         """
         let found = SnippetSource.espanso(yaml: yaml)
         #expect(found.map(\.name) == ["sig", "omw", "hi", "addr", "br", "now"])
-        #expect(found[0].body == "Best,\nSam")
+        #expect(found[0].body == "Best,\nSerena")
         #expect(found[1].body == "On my way, it's close")
         #expect(found[2].body == "Hello there")
         #expect(found[3].body == "Acme Labs\nMarket St")
@@ -87,10 +87,10 @@ struct SnippetSourcesTests {
     }
 
     @Test func textExpandersCSVWithQuotesAndLines() {
-        let csv = "sig,\"Best,\nSam\",Sign-off\r\nty,Thank you %| so much,\n\"addr\",\"Say \"\"hi\"\" %clipboard\",Address\nfill,Dear %filltext:name=who%,\n"
+        let csv = "sig,\"Best,\nSerena\",Sign-off\r\nty,Thank you %| so much,\n\"addr\",\"Say \"\"hi\"\" %clipboard\",Address\nfill,Dear %filltext:name=who%,\n"
         let found = SnippetSource.textExpander(csv: csv)
         #expect(found.map(\.name) == ["sig", "ty", "addr", "fill"])
-        #expect(found[0].body == "Best,\nSam")
+        #expect(found[0].body == "Best,\nSerena")
         #expect(found[1].body == "Thank you {{…}} so much")
         #expect(found[2].body == "Say \"hi\" {clipboard}")
         #expect(found[3].odd)
@@ -106,13 +106,13 @@ struct SnippetSourcesTests {
         CREATE TABLE ZTEXTREPLACEMENTENTRY (Z_PK INTEGER PRIMARY KEY, ZWASDELETED INTEGER, ZTIMESTAMP TIMESTAMP, ZPHRASE VARCHAR, ZSHORTCUT VARCHAR);
         INSERT INTO ZTEXTREPLACEMENTENTRY VALUES (1, 0, 2, 'On my way!', 'omw');
         INSERT INTO ZTEXTREPLACEMENTENTRY VALUES (2, 1, 3, 'Gone', 'gone');
-        INSERT INTO ZTEXTREPLACEMENTENTRY VALUES (3, NULL, 1, 'sam@example.com', '@@');
+        INSERT INTO ZTEXTREPLACEMENTENTRY VALUES (3, NULL, 1, 'serena@example.com', '@@');
         """
         #expect(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
         sqlite3_close(db)
         let found = try #require(SnippetSource.textReplacements(db: file))
-        #expect(found.map(\.name) == ["sam-example-com", "omw"])
-        #expect(found.map(\.body) == ["sam@example.com", "On my way!"])
+        #expect(found.map(\.name) == ["serena-example-com", "omw"])
+        #expect(found.map(\.body) == ["serena@example.com", "On my way!"])
     }
 
     @Test func namesAreWhatSemicolonTakes() {

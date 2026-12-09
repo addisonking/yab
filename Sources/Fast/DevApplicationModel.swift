@@ -46,7 +46,7 @@ enum ApplicationSection: String, CaseIterable {
 struct ApplicationSelection: Hashable {
     var section: ApplicationSection = .manifest
     /// The category row (Local storage, Cookies…) rather than one origin
-    /// under it, so the two never share a selection, as in Chromium.
+    /// under it, so the two never share a selection, as in a Chromium browser.
     var category = false
     var origin = ""
     var frame = ""

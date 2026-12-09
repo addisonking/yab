@@ -2,8 +2,8 @@ import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
 
-// Adding an extension is an arrival, not a form, the way
-// connecting an account or naming websites should feel. One column in the middle of the
+// Adding an extension is an arrival, not a form, the earlier app's way of
+// connecting Spotify or naming websites. One column in the middle of the
 // pane; one mark that stays through every step, wearing where the extension
 // comes from at its corner, a ring while yab works and a tick when it has
 // landed; and one button that carries the whole flow and only re-words
@@ -133,7 +133,7 @@ final class ExtensionAdding: ObservableObject {
     }
 
     /// A store link on the clipboard is what someone copied to add, the
-    /// way a setup step looks for a pasted ID there.
+    /// way the earlier app's Spotify step finds the Client ID there.
     func offerClipboard() {
         guard !busy, let text = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
               text.count < 400, text != link,
@@ -709,7 +709,7 @@ struct ExtensionAdd: View {
 
     /// What it would also like, a box each, unticked: the manifest's
     /// optional permissions and sites. Ticked, it is given now; left, the
-    /// extension is asked about it when it asks, as in Chromium. A tick is a
+    /// extension is asked about it when it asks, as in Chrome. A tick is a
     /// state and lands at once.
     private func later(_ extras: [Extensions.Extra]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -842,7 +842,7 @@ private enum Flight {
     static let chip: CGFloat = 18
     static let overlap: CGFloat = 5
     static let shown = 3
-    /// The arrival curve: the trip is most of the pane's height.
+    /// The earlier app's Invite curve: the trip is most of the pane's height.
     static let curve: Animation = .timingCurve(0.32, 0.72, 0, 1, duration: 0.42)
 }
 

@@ -47,10 +47,10 @@ struct StoreCatalogTests {
 
     private static let site = URL(string: "https://yetanotherbrowser.com/store/catalog.json")
 
-    private func plugin(_ revision: String, reviewed: StoreCatalog.Reviewed? = .init(by: "samrivera", date: "2026-10-04", commit: "4ac91e2")) -> StoreCatalog.Item {
+    private func plugin(_ revision: String, reviewed: StoreCatalog.Reviewed? = .init(by: "serenacloud", date: "2026-10-04", commit: "4ac91e2")) -> StoreCatalog.Item {
         StoreCatalog.Item(id: "sponsor-skip", name: "Sponsor skip", intent: "Skip sponsored segments.", sites: ["example.com"], host: "example.com",
                           rung: "Page", rights: "Run code on example.com. It can read and change these pages. Talks to api.example.com.",
-                          revision: revision, commit: "4ac91e2", by: "samrivera", picks: nil, added: nil, fixed: nil, check: nil, kept: nil,
+                          revision: revision, commit: "4ac91e2", by: "serenacloud", picks: nil, added: nil, fixed: nil, check: nil, kept: nil,
                           pictures: nil, versions: nil, reviewed: reviewed)
     }
 
@@ -67,10 +67,10 @@ struct StoreCatalogTests {
         let json = """
         {"format":1,"items":[{"id":"sponsor-skip","name":"Sponsor skip","intent":"Skip.","sites":["www.youtube.com"],"host":"youtube.com",
         "rung":"Page","rights":"Run code on youtube.com.","revision":"\(String(repeating: "b", count: 64))","by":"Yab",
-        "reviewed":{"by":"samrivera","date":"2026-10-04","commit":"4ac91e2"}}]}
+        "reviewed":{"by":"serenacloud","date":"2026-10-04","commit":"4ac91e2"}}]}
         """
         let items = try #require(StoreCatalog.decode(Data(json.utf8)))
-        #expect(items[0].reviewed == .init(by: "samrivera", date: "2026-10-04", commit: "4ac91e2"))
+        #expect(items[0].reviewed == .init(by: "serenacloud", date: "2026-10-04", commit: "4ac91e2"))
         #expect(items[0].plugin)
     }
 

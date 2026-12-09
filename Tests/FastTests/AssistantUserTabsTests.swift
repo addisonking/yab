@@ -23,7 +23,11 @@ struct AssistantUserTabsTests {
             browser.activeID = nil
             yours.restore(url: URL(string: url)!, title: "Apply")
             session = Agents.shared.attach(name: "Grok Bot")
-            var grant = AssistantGrant(id: Assistants.newID(), name: "Grok Bot", client: "grok-bot", space: browser.spaces.first?.id, made: Date())
+            // Granted the space the user's tab is in, the one on screen. The
+            // first of the list is not always it: the shared test world can
+            // come up without spaces.json, and SpaceRecovery then lists a
+            // space from a session file another test left before Personal.
+            var grant = AssistantGrant(id: Assistants.newID(), name: "Grok Bot", client: "grok-bot", space: browser.spaceID, made: Date())
             grant.never = never
             self.grant = grant
             Assistants.shared.keep(grant)

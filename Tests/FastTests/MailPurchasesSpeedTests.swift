@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MailCore
 
-// What reading purchases out of a heap of mail costs (a real mailbox,
+// What reading purchases out of a heap of mail costs (a developer's Mac,
 // 2026-10-25: 8,000 candidates over two accounts kept a core busy without
 // rest). Receipts as the big senders write them: tables of inline styles,
 // a Cyrillic line, the total near the end. The time is printed for A/B runs

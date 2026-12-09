@@ -31,7 +31,7 @@ struct PageSnapshot {
 };
 
 // CEF patch 0118: a picture copied from the page's compositor surface and
-// scaled by the GPU before it is read back, as Chromium's tab thumbnails are
+// scaled by the GPU before it is read back, as a Chromium browser's tab thumbnails are
 // (ThumbnailTabHelper, RenderWidgetHostView::CopyFromSurface). It draws
 // nothing again and holds no capturer, so no wake lock and no visibility.
 #if defined(CEF_YAB_PAGE_SURFACE_VERSION) && CEF_API_ADDED(CEF_EXPERIMENTAL)

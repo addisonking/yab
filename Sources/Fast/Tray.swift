@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-// A list that opens from a button: its own panel over the window, glass:
-// the material, then a tone of the ground
+// A list that opens from a button: its own panel over the window, glass the
+// way the earlier app's panel is glass, the material, then a tone of the ground
 // between it and the content, then the content, in one rounded frame with a
 // hairline round it.
 //

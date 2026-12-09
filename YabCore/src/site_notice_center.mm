@@ -185,7 +185,7 @@ bool Activate(NSString* action, NSInteger index, NSDictionary* userInfo) {
 }  // namespace yc::notices
 
 // The Alerts helper's half: Chromium's own service runs here unchanged,
-// unsandboxed as in Chromium (kNoSandbox), and the stand-in hands each change
+// unsandboxed as in a Chromium browser (kNoSandbox), and the stand-in hands each change
 // to the browser process over Mach, the way this process already finds its
 // browser (MachPortRendezvousServer). Nothing on disk, nothing listening.
 extern "C" void yc_notices_install_in_alerts_helper(int argc, char* argv[]) {

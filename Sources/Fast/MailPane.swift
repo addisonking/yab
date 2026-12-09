@@ -13,7 +13,7 @@ struct MailPane: View {
     @MailStill private var still
     @MailInstant private var instant
 
-    /// The column the list and a thread share, one width: the
+    /// The column the list and a thread share, as wide as a mail app's: the
     /// list's rows and a thread's words on one edge, so a subject travels
     /// straight up into its head; narrower windows take all of the page.
     static let measure: CGFloat = 820
@@ -118,8 +118,8 @@ struct MailPane: View {
         let washOut = wash.animation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.13 * pace))
         let washIn = wash.animation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.2 * pace).delay(0.05 * pace))
         let fadeOut = AnyTransition.opacity.animation(.linear(duration: 0.08 * pace))
-        // The letter under its words from early on, under the card still
-        // flying: never a frame with neither. In
+        // The letter under its words from early on, as a wallet app's next screen
+        // shows under the card still flying: never a frame with neither. In
         // place, not rising: its words land where it stands.
         let under = AnyTransition.opacity.animation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.2 * pace).delay(0.04 * pace))
         switch (move, screen) {
@@ -2228,7 +2228,7 @@ private struct MailOpensCard: View {
 
 /// The folded mails between two open ones, in one stack: the thread's
 /// history, a quiet line each (who, their first words, when) and no
-/// hairline between them. The names stand in one
+/// hairline between them, as a mail app stacks them. The names stand in one
 /// column as wide as the widest of them, so "You" leaves no hole and the
 /// words begin together. A long thread's middle is a line of its own, how
 /// many more and who, opened in place; a click on a mail opens it where it is.

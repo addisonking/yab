@@ -466,12 +466,12 @@ final class TabStackTests: XCTestCase {
         XCTAssertEqual(app.surfaces.chromeOpacity, 1)
     }
 
-    // MARK: - The gallery's measured look (Metrics.TabGallery, TabGalleryTiming)
+    // MARK: - Arc's look, measured (Metrics.TabGallery, TabGalleryTiming)
 
-    /// On a 375 x 812 screen the layout puts the cards at the reference
-    /// positions: left edges 291.8 (in front), 80.5 (the focus), 11.3 and -9.5,
+    /// On Arc's own screen the layout puts the cards where its recording has
+    /// them: left edges 291.8 (in front), 80.5 (the focus), 11.3 and -9.5,
     /// their middles at 418, the focus card rounded 24.5.
-    func testOnTheReferenceScreenTheCardsStandAtTheirPositions() {
+    func testOnArcsScreenTheCardsStandWhereArcsDo() {
         let layout = TabGalleryLayout(screen: CGSize(width: 375, height: 812), count: 4)
         XCTAssertEqual(layout.initialFocus, 2)
         let current = layout.card(3, focus: 2), focus = layout.card(2, focus: 2)
@@ -481,19 +481,19 @@ final class TabStackTests: XCTestCase {
         XCTAssertEqual(one.minX, 11.3, accuracy: 0.1)
         XCTAssertEqual(two.minX, -9.5, accuracy: 0.1)
         for card in [current, focus, one, two] { XCTAssertEqual(card.midY, 418, accuracy: 0.1) }
-        // Our content area there is 682 high (the reference is 688): heights within 6.
+        // Our content area there is 682 high (Arc's 688): its heights within 6.
         XCTAssertEqual(focus.height, 530.7, accuracy: 6)
         XCTAssertEqual(current.height, 536.6, accuracy: 6)
         XCTAssertEqual(focus.minY, 152.3, accuracy: 3)
         XCTAssertEqual(layout.radius(of: focus), 24.5, accuracy: 0.4)
-        // Each card is its page's own shape (262 x 531 there).
+        // Each card is its page's own shape, as Arc's (262 x 531 there).
         XCTAssertEqual(focus.width / focus.height, 375 / (812 - Metrics.statusBar), accuracy: 0.002)
         XCTAssertEqual(focus.width, 262, accuracy: 4)
-        // The newest card at the focus stands in the middle (85 of 375 each side).
+        // The newest card at the focus stands in the middle, as Arc's (85 of 375 each side).
         let newest = layout.card(3, focus: 3)
         XCTAssertEqual(newest.midX, 187.5, accuracy: 0.5)
         XCTAssertEqual(newest.minX, 56.5, accuracy: 4)
-        // The focus card's title runs to 16 short of the next card's icon (ends at 294).
+        // The focus card's title runs to 16 short of the next card's icon (Arc's ends at 294).
         XCTAssertEqual(focus.minX + 18 + 20 + 6.5 + layout.titleWidth(2, focus: 2), 294, accuracy: 1)
     }
 
@@ -511,7 +511,7 @@ final class TabStackTests: XCTestCase {
         XCTAssertLessThan(current.rect.minX, focus.rect.maxX, "and over its right part")
         // Older: each shows less than the one before it, and is smaller.
         let shows = [focus.rect.minX - one.rect.minX, one.rect.minX - two.rect.minX, two.rect.minX - three.rect.minX]
-        XCTAssertEqual(shows[0], 74.2, accuracy: 0.5, "the reference is 69 of 375")
+        XCTAssertEqual(shows[0], 74.2, accuracy: 0.5, "Arc's 69 of 375")
         XCTAssertEqual(shows[1], 22.3, accuracy: 0.5)
         XCTAssertEqual(shows[2], 12.9, accuracy: 0.5)
         XCTAssertGreaterThan(focus.rect.height, one.rect.height)
@@ -525,7 +525,7 @@ final class TabStackTests: XCTestCase {
         XCTAssertEqual(layout.rect(depth: -1).minX - layout.rect(depth: 0).minX, layout.step, accuracy: 0.001)
         XCTAssertEqual(layout.card(at: CGPoint(x: current.rect.minX + 5, y: 400), focus: 3), 4, "the newer card where two overlap")
         XCTAssertEqual(layout.card(at: CGPoint(x: one.rect.minX + 5, y: 400), focus: 3), 2)
-        // Let go: a short throw or a third of the way pages on;
+        // Let go: a short throw or a third of the way pages on, as Arc's;
         // the tab in front on the right comes to the focus with a short swipe.
         XCTAssertEqual(TabGalleryLayout.settle(from: 3, moved: 3.2, thrown: 3.4), 4, "a short throw left brings the card on the right")
         XCTAssertEqual(TabGalleryLayout.settle(from: 3, moved: 3.35, thrown: 3.36), 4, "a third of the way pages on")
@@ -574,7 +574,7 @@ final class TabStackTests: XCTestCase {
             XCTAssertEqual(end[i].opacity, 1, accuracy: 0.001)
             XCTAssertEqual(end[i].icon, rest.icon, accuracy: 0.001)
         }
-        // Order of things: the page leaves at once, the stack's card 0.02 s
+        // Arc's order of things: the page leaves at once, the stack's card 0.02 s
         // later and slower, straightening before it has half grown.
         let early = TabGalleryMotion.opening(3, layout: layout, stack: stack, t: 0.02)
         XCTAssertEqual(early.rect, stack.front)
@@ -754,7 +754,7 @@ final class TabStackTests: XCTestCase {
         for (t, arc) in cardToPage { XCTAssertEqual(T.cardToPage.value(t), arc, accuracy: 0.02, "card into its page at \(t)") }
         let cardToStack: [(Double, CGFloat)] = [(0.084, 0.753), (0.1, 0.851), (0.117, 0.906), (0.133, 0.947), (0.15, 0.976), (0.183, 0.997)]
         for (t, arc) in cardToStack { XCTAssertEqual(T.cardToStack.value(t), arc, accuracy: 0.02, "card into the stack at \(t)") }
-        XCTAssertEqual(T.barProgress(0.1), 0.72, accuracy: 0.06, "the bar's buttons, 0.68 at 0.1 s in the reference")
+        XCTAssertEqual(T.barProgress(0.1), 0.72, accuracy: 0.06, "the bar's buttons, Arc's 0.68 at 0.1 s")
         XCTAssertEqual(T.barProgress(0.19), 1)
     }
 

@@ -601,7 +601,7 @@ final class PageControlsTests: XCTestCase {
         XCTAssertTrue(app.buttons["plate.menu.reload"].waitForExistence(timeout: 3))
         XCTAssertFalse(element("chrome.plate").exists)
         let expanded = Date()
-        // The page menu: the plate is its address row (the host only, however long
+        // Arc's menu: the plate is its address row (the host only, however long
         // the page's name), tiles, the list, Site Settings at its foot.
         let host = element("plate.menu.host"), reader = app.buttons["plate.menu.reader"]
         let site = app.buttons["plate.menu.siteSettings"]

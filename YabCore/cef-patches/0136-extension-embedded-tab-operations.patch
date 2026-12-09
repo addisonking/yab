@@ -1,397 +1,5 @@
---- a/chrome/browser/extensions/external_action_origin.h
-+++ b/chrome/browser/extensions/external_action_origin.h
-@@ -5,6 +5,8 @@
- #include <memory>
- #include <string>
- #include <utility>
-+#include "base/values.h"
-+#include "base/functional/callback.h"
- #include "base/memory/weak_ptr.h"
- #include "base/supports_user_data.h"
- #include "base/unguessable_token.h"
-@@ -31,6 +33,11 @@
- // Embedder hooks, set by CEF on the UI thread before any browser exists. Null
- // hooks are no-ops, so ordinary builds keep Chrome's behavior.
- struct ExternalExtensionHooks {
-+  // The embedder owns logical tab placement. Physically moving its concealed
-+  // producers would invalidate the one-page external-host binding.
-+  bool (*tab_operation)(content::WebContents*, const std::string&,
-+                        const std::string&, const base::ListValue&,
-+                        base::OnceCallback<void(base::Value, std::string)>*) = nullptr;
-   // The action popup |popup| (with an ExternalActionOrigin) was shown in
-   // |widget|, or is being destroyed.
-   void (*popup_shown)(content::WebContents* popup, views::Widget* widget) =
---- /dev/null
-+++ b/chrome/browser/extensions/external_tab_operations.h
-@@ -0,0 +1,38 @@
-+// Native extension operations on the embedder's authoritative tab model.
-+#ifndef CHROME_BROWSER_EXTENSIONS_EXTERNAL_TAB_OPERATIONS_H_
-+#define CHROME_BROWSER_EXTENSIONS_EXTERNAL_TAB_OPERATIONS_H_
-+#include "chrome/browser/extensions/external_action_origin.h"
-+#include "chrome/browser/extensions/external_tab_model.h"
-+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
-+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-+#include "chrome/browser/ui/tabs/tab_strip_model.h"
-+#include "extensions/browser/extension_function.h"
-+#include "extensions/common/extension.h"
-+namespace extensions {
-+inline bool RequestExternalTabOperation(ExtensionFunction* function,
-+    const std::string& method, const base::ListValue& args,
-+    base::OnceCallback<void(base::Value, std::string)> done) {
-+  auto hook = GetExternalExtensionHooks().tab_operation;
-+  if (!hook || !function->extension()) return false;
-+  auto* owner = function->GetSenderWebContents();
-+  if (auto* origin = owner ? ExternalActionOrigin::Get(owner) : nullptr)
-+    owner = origin->Owner(owner);
-+  auto usable = [function](content::WebContents* page) {
-+    auto* model = ExternalTabModel::Get(page);
-+    return page && page->GetBrowserContext() == function->browser_context() &&
-+           model && model->embedded();
-+  };
-+  if (!usable(owner)) owner = ExternalTabFocus::Get(function->browser_context());
-+  if (!usable(owner)) {
-+    owner = nullptr;
-+    ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
-+        [&](BrowserWindowInterface* browser) {
-+          auto* page = browser->GetTabStripModel()->GetActiveWebContents();
-+          if (!usable(page)) return true;
-+          owner = page; return false;
-+        });
-+  }
-+  return owner && hook(owner, function->extension()->id(), method, args, &done);
-+}
-+}  // namespace extensions
-+#endif
---- a/chrome/browser/extensions/api/tabs/tabs_api.cc
-+++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
-@@ -27,6 +27,7 @@
- #include "chrome/browser/extensions/browser_window_util.h"
- #include "chrome/browser/extensions/chrome_extension_function_details.h"
- #include "chrome/browser/extensions/extension_tab_util.h"
-+#include "chrome/browser/extensions/external_tab_operations.h"
- #include "chrome/browser/extensions/open_tab_helper.h"
- #include "chrome/browser/extensions/tab_helper.h"
- #include "chrome/browser/extensions/window_controller.h"
-@@ -1058,6 +1059,18 @@
-   std::optional<windows::Create::Params> params =
-       windows::Create::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if ((!params->create_data || params->create_data->type == windows::CreateType::kNone || params->create_data->type == windows::CreateType::kNormal) && RequestExternalTabOperation(this, "windows.create", args(),
-+      base::BindOnce([](scoped_refptr<WindowsCreateFunction> self, base::Value value, std::string error) {
-+
-+        if (error.empty() && value.is_int()) {
-+          auto* window = ExtensionTabUtil::GetControllerFromWindowID(ChromeExtensionFunctionDetails(self.get()), value.GetInt(), &error);
-+          if (window) value = base::Value(window->CreateWindowValueForExtension(self->extension(), WindowController::kPopulateTabs, self->source_context_type()));
-+        }
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   DCHECK(extension() || source_context_type() == mojom::ContextType::kWebUi ||
-          source_context_type() == mojom::ContextType::kUntrustedWebUi);
-@@ -1418,7 +1431,9 @@
-       // Its own window, the one the response names, not the owner's.
-       if (ExternalTabModel::BindOwnWindow(
-               external_page.get(), owner,
--              ExtensionTabUtil::GetWindowId(new_window))) {
-+              // The controller can still see the inherited owner model here.
-+              // Seed the new popup from its own session, before rebinding it.
-+              new_window->GetSessionID().id())) {
-         hooks.tab_created(external_page.get(), nullptr, false, -1,
-                           extension()->id());
-       }
-@@ -1838,6 +1853,13 @@
-   std::optional<windows::Remove::Params> params =
-       windows::Remove::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "windows.remove", args(),
-+      base::BindOnce([](scoped_refptr<WindowsRemoveFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   WindowController* window_controller = nullptr;
-   std::string error;
-@@ -2170,11 +2192,13 @@
-     return false;
-   }
- 
--  if (!MatchesBool(query_info_.pinned, candidate_tab->IsPinned())) {
--    return false;
--  }
--
--  if (query_info_.group_id.has_value()) {
-+  if (!MatchesBool(query_info_.pinned, model && model->embedded() ? model->pinned() : candidate_tab->IsPinned())) {
-+    return false;
-+  }
-+
-+  if (query_info_.group_id.has_value() && model && model->embedded()) {
-+    if (*query_info_.group_id != model->group_id()) return false;
-+  } else if (query_info_.group_id.has_value()) {
-     std::optional<tab_groups::TabGroupId> group = candidate_tab->GetGroup();
-     if (query_info_.group_id.value() == -1) {
-       if (group.has_value()) {
-@@ -2187,7 +2211,6 @@
-       return false;
-     }
-   }
--
-   if (query_info_.split_view_id.has_value()) {
-     std::optional<split_tabs::SplitTabId> split = candidate_tab->GetSplit();
-     if (query_info_.split_view_id.value() == -1) {
-@@ -2286,6 +2309,20 @@
-   std::optional<tabs::Create::Params> params =
-       tabs::Create::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabs.create", args(),
-+      base::BindOnce([](scoped_refptr<TabsCreateFunction> self, base::Value value, std::string error) {
-+
-+        if (error.empty() && value.is_int()) {
-+          WindowController* window = nullptr; content::WebContents* contents = nullptr; int index = -1;
-+          if (tabs_internal::GetTabById(value.GetInt(), self->browser_context(), self->include_incognito_information(), &window, &contents, &index, &error))
-+            value = base::Value(tabs_internal::CreateTabObjectHelper(contents, self->extension(), self->source_context_type(),
-+                window ? window->GetBrowserWindowInterface() : nullptr, index).ToValue());
-+        }
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   const tabs::Create::Params::CreateProperties& create_properties =
-       params->create_properties;
-@@ -3219,6 +3256,27 @@
- ExtensionFunction::ResponseAction TabsMoveFunction::Run() {
-   std::optional<tabs::Move::Params> params = tabs::Move::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabs.move", args(),
-+      base::BindOnce([](scoped_refptr<TabsMoveFunction> self, base::Value value, std::string error) {
-+
-+        if (error.empty()) {
-+          std::vector<int> ids;
-+          if (value.is_int()) ids.push_back(value.GetInt());
-+          else if (value.is_list()) for (const auto& id : value.GetList()) if (id.is_int()) ids.push_back(id.GetInt());
-+          base::ListValue result;
-+          for (int id : ids) {
-+            WindowController* window = nullptr; content::WebContents* contents = nullptr; int index = -1;
-+            if (!tabs_internal::GetTabById(id, self->browser_context(), self->include_incognito_information(), &window, &contents, &index, &error)) break;
-+            result.Append(tabs_internal::CreateTabObjectHelper(contents, self->extension(), self->source_context_type(),
-+                window ? window->GetBrowserWindowInterface() : nullptr, index).ToValue());
-+          }
-+          value = result.size() == 1 ? std::move(result[0]) : base::Value(std::move(result));
-+        }
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   int new_index = params->move_properties.index;
-   const auto& window_id = params->move_properties.window_id;
-@@ -3569,6 +3627,13 @@
-   std::optional<tabs::Group::Params> params =
-       tabs::Group::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabs.group", args(),
-+      base::BindOnce([](scoped_refptr<TabsGroupFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   std::string error;
- 
-@@ -3716,6 +3781,13 @@
-   std::optional<tabs::Ungroup::Params> params =
-       tabs::Ungroup::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabs.ungroup", args(),
-+      base::BindOnce([](scoped_refptr<TabsUngroupFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   std::vector<int> tab_ids;
-   if (params->tab_ids.as_integers) {
---- a/chrome/browser/extensions/api/tab_groups/tab_groups_api.cc
-+++ b/chrome/browser/extensions/api/tab_groups/tab_groups_api.cc
-@@ -8,6 +8,7 @@
- #include <string>
- #include <utility>
- #include <vector>
-+#include "base/functional/bind.h"
- 
- #include "base/strings/pattern.h"
- #include "base/strings/utf_string_conversions.h"
-@@ -15,6 +16,7 @@
- #include "chrome/browser/extensions/browser_extension_window_controller.h"
- #include "chrome/browser/extensions/chrome_extension_function_details.h"
- #include "chrome/browser/extensions/extension_tab_util.h"
-+#include "chrome/browser/extensions/external_tab_operations.h"
- #include "chrome/browser/profiles/profile.h"
- #include "chrome/browser/tab_list/tab_list_interface.h"
- #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-@@ -98,6 +100,13 @@
-   DCHECK(params.has_value());
- 
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabGroups.get", args(),
-+      base::BindOnce([](scoped_refptr<TabGroupsGetFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
-   int group_id = params->group_id;
- 
-   tab_groups::TabGroupId id = tab_groups::TabGroupId::CreateEmpty();
-@@ -119,6 +128,13 @@
-   std::optional<api::tab_groups::Query::Params> params =
-       api::tab_groups::Query::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabGroups.query", args(),
-+      base::BindOnce([](scoped_refptr<TabGroupsQueryFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   base::ListValue result_list;
-   Profile* profile = Profile::FromBrowserContext(browser_context());
-@@ -220,6 +236,13 @@
-   std::optional<api::tab_groups::Update::Params> params =
-       api::tab_groups::Update::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabGroups.update", args(),
-+      base::BindOnce([](scoped_refptr<TabGroupsUpdateFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   int group_id = params->group_id;
-   WindowController* window = nullptr;
-@@ -318,6 +341,13 @@
-   std::optional<api::tab_groups::Move::Params> params =
-       api::tab_groups::Move::Params::Create(args());
-   EXTENSION_FUNCTION_VALIDATE(params);
-+  if (RequestExternalTabOperation(this, "tabGroups.move", args(),
-+      base::BindOnce([](scoped_refptr<TabGroupsMoveFunction> self, base::Value value, std::string error) {
-+        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
-+                                      : self->WithArguments(std::move(value)))
-+                                    : self->Error(std::move(error)));
-+      }, base::WrapRefCounted(this)))) return RespondLater();
-+
- 
-   int group_id = params->group_id;
-   int new_index = params->move_properties.index;
---- a/chrome/browser/extensions/external_tab_model.h
-+++ b/chrome/browser/extensions/external_tab_model.h
-@@ -3,6 +3,9 @@
- #define CHROME_BROWSER_EXTENSIONS_EXTERNAL_TAB_MODEL_H_
- #include <algorithm>
- #include <memory>
-+#include <map>
-+#include <string>
-+#include "components/sessions/core/session_id.h"
- #include <utility>
- #include <vector>
- #include "base/supports_user_data.h"
-@@ -221,6 +224,48 @@
-   }
-   bool active() const { return contents_ && group_->active.get() == contents_.get(); }
-   int window() const { return group_->window; }
-+  static bool BindLogicalWindow(content::WebContents* contents,
-+                                const std::string& key, int index, bool active) {
-+    if (!contents || contents->IsBeingDestroyed() || key.empty()) return false;
-+    auto* context = contents->GetBrowserContext();
-+    auto* windows = static_cast<LogicalWindows*>(context->GetUserData(&kWindowsKey));
-+    if (!windows) {
-+      auto made = std::make_unique<LogicalWindows>(); windows = made.get();
-+      context->SetUserData(&kWindowsKey, std::move(made));
-+    }
-+    auto group = windows->all[key].lock();
-+    if (!group) {
-+      group = std::make_shared<Group>(); group->window = SessionID::NewUnique().id();
-+      group->embedded = true; windows->all[key] = group;
-+    }
-+    auto* current = Get(contents);
-+    if (current && current->group_ != group) {
-+      std::erase_if(current->group_->tabs, [contents](const auto& tab) { return tab.get() == contents; });
-+      if (current->group_->active.get() == contents) current->group_->active.reset();
-+    }
-+    if (!current || current->group_ != group) {
-+      contents->SetUserData(&kKey, std::unique_ptr<ExternalTabModel>(
-+          new ExternalTabModel(contents, group, nullptr, nullptr)));
-+    }
-+    Compact(*group);
-+    auto& tabs = group->tabs;
-+    std::erase_if(tabs, [contents](const auto& tab) { return tab.get() == contents; });
-+    const auto at = index < 0 ? tabs.size() : std::min(static_cast<size_t>(index), tabs.size());
-+    tabs.insert(tabs.begin() + at, contents->GetWeakPtr());
-+    if (active) group->active = contents->GetWeakPtr();
-+    if (!context->GetUserData(&kEmbeddedKey))
-+      context->SetUserData(&kEmbeddedKey, std::make_unique<base::SupportsUserData::Data>());
-+    return true;
-+  }
-+  int group_id() const { return folder_; }
-+  void SetGroupId(int id) { folder_ = id; }
-+  bool pinned() const { return pinned_; }
-+  void SetPinned(bool pinned) { pinned_ = pinned; }
-+  void SetOpener(content::WebContents* opener) {
-+    opener_ = opener && contents_ && !opener->IsBeingDestroyed() &&
-+        opener->GetBrowserContext() == contents_->GetBrowserContext()
-+        ? opener->GetWeakPtr() : base::WeakPtr<content::WebContents>();
-+  }
-   int index() const {
-     Compact(*group_);
-     for (size_t i = 0; i < group_->tabs.size(); ++i)
-@@ -246,6 +291,10 @@
-     base::WeakPtr<content::WebContents> active;
-     std::vector<base::WeakPtr<content::WebContents>> tabs;
-   };
-+  struct LogicalWindows : base::SupportsUserData::Data {
-+    std::map<std::string, std::weak_ptr<Group>> all;
-+  };
-+  inline static const int kWindowsKey = 0;
-   static void Compact(Group& group) {
-     std::erase_if(group.tabs, [](const auto& tab) {
-       return !tab || tab->IsBeingDestroyed();
-@@ -259,6 +308,8 @@
-         owner_(owner ? owner->GetWeakPtr() : base::WeakPtr<content::WebContents>()) {}
-   inline static const int kKey = 0;
-   inline static const int kEmbeddedKey = 0;
-+  bool pinned_ = false;
-+  int folder_ = -1;
-   std::shared_ptr<Group> group_;
-   base::WeakPtr<content::WebContents> contents_, opener_, owner_;
- };
---- a/chrome/browser/extensions/extension_tab_util.cc
-+++ b/chrome/browser/extensions/extension_tab_util.cc
-@@ -404,10 +404,10 @@
-   tab_object.selected = is_active;
-   tab_object.highlighted = external_model ? external_model->active()
-                                           : tab_interface && tab_interface->IsSelected();
--  tab_object.pinned = tab_interface && tab_interface->IsPinned();
--
--  tab_object.group_id = -1;
--  if (tab_interface) {
-+  tab_object.pinned = external_model && external_model->embedded() ? external_model->pinned() : tab_interface && tab_interface->IsPinned();
-+
-+  tab_object.group_id = external_model && external_model->embedded() ? external_model->group_id() : -1;
-+  if (tab_interface && !(external_model && external_model->embedded())) {
-     std::optional<tab_groups::TabGroupId> group = tab_interface->GetGroup();
-     if (group.has_value()) {
-       tab_object.group_id = GetGroupId(group.value());
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 21292da..a69b2e5 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -59,6 +59,7 @@
@@ -402,7 +10,7 @@
  #define CEF_YAB_EXTERNAL_PAGE_VERSION 1
  #define CEF_YAB_NATIVE_PRINT_VERSION 1
  #define CEF_YAB_NATIVE_MEDIA_SESSION_VERSION 1
-@@ -1367,6 +1368,13 @@
+@@ -1399,6 +1400,13 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
    /*--cef(added=experimental)--*/
    virtual bool SetExternalTabGroup(CefRefPtr<CefBrowser> lead, int index,
                                     bool active) = 0;
@@ -416,9 +24,31 @@
    ///
    /// Delegates native key status to the exact bound page. UI thread only.
    ///
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index d70dad3..0d5c96d 100644
+--- a/cef/libcef/browser/browser_host_base.cc
++++ b/cef/libcef/browser/browser_host_base.cc
+@@ -1270,6 +1270,15 @@ bool CefBrowserHostBase::SetExternalPageSize(const CefSize& size) {
+ #endif
+ }
+ 
++bool CefBrowserHostBase::SetExternalTabState(CefRefPtr<CefDictionaryValue> state) {
++  CEF_REQUIRE_UIT_RETURN(false);
++#if BUILDFLAG(IS_MAC)
++  return cef::external_host::SetTabState(this, state);
++#else
++  return false;
++#endif
++}
++
+ bool CefBrowserHostBase::SetExternalTabGroup(CefRefPtr<CefBrowser> lead,
+                                               int index, bool active) {
+   CEF_REQUIRE_UIT_RETURN(false);
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index 6fa3502..97470fe 100644
 --- a/cef/libcef/browser/browser_host_base.h
 +++ b/cef/libcef/browser/browser_host_base.h
-@@ -311,6 +311,7 @@
+@@ -316,6 +316,7 @@ class CefBrowserHostBase : public CefBrowserHost,
    bool SetExternalPageSize(const CefSize& size) override;
    bool SetExternalPageVisibility(bool visible) override;
    bool SetExternalTabGroup(CefRefPtr<CefBrowser> lead, int index, bool active) override;
@@ -426,27 +56,11 @@
    bool SetExternalPageFocus(bool focused) override;
    bool ReplyExternalPageSelect(int token, int index) override;
    CefRefPtr<CefListValue> GetExtensionActionMenu(
---- a/cef/libcef/browser/browser_host_base.cc
-+++ b/cef/libcef/browser/browser_host_base.cc
-@@ -1255,6 +1255,15 @@
-   CEF_REQUIRE_UIT_RETURN(false);
- #if BUILDFLAG(IS_MAC)
-   return cef::external_host::ResizePage(this, size);
-+#else
-+  return false;
-+#endif
-+}
-+
-+bool CefBrowserHostBase::SetExternalTabState(CefRefPtr<CefDictionaryValue> state) {
-+  CEF_REQUIRE_UIT_RETURN(false);
-+#if BUILDFLAG(IS_MAC)
-+  return cef::external_host::SetTabState(this, state);
- #else
-   return false;
- #endif
+diff --git a/cef/libcef/browser/views/external_host_mac.h b/cef/libcef/browser/views/external_host_mac.h
+index f949495..f6865eb 100644
 --- a/cef/libcef/browser/views/external_host_mac.h
 +++ b/cef/libcef/browser/views/external_host_mac.h
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,7 @@ CefRefPtr<CefDictionaryValue> PageState(CefBrowserHostBase* browser);
  bool ResizePage(CefBrowserHostBase* browser, const CefSize& size);
  bool ShowPage(CefBrowserHostBase* browser, bool visible);
  bool GroupPage(CefBrowserHostBase* browser, CefBrowserHostBase* lead, int index, bool active);
@@ -454,6 +68,8 @@
  bool FocusPage(CefBrowserHostBase* browser, bool focused);
  bool SelectPage(CefBrowserHostBase* browser, int token, int index);
  bool OpenAction(CefBrowserHostBase* browser, const std::string& extension_id,
+diff --git a/cef/libcef/browser/views/external_host_mac.mm b/cef/libcef/browser/views/external_host_mac.mm
+index c1d2b8b..01ebf27 100644
 --- a/cef/libcef/browser/views/external_host_mac.mm
 +++ b/cef/libcef/browser/views/external_host_mac.mm
 @@ -32,6 +32,10 @@
@@ -467,7 +83,24 @@
  #include "chrome/common/extensions/api/tabs.h"
  #include "extensions/browser/event_router.h"
  #include "chrome/browser/extensions/extension_tab_util.h"
-@@ -873,6 +877,7 @@
+@@ -52,6 +56,7 @@
+ #include "chrome/browser/extensions/extension_view_host_factory.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
+@@ -614,7 +619,7 @@ class ExternalPage : public content::WebContentsObserver,
+   bool Bind(CefBrowserHostBase* browser, views::Widget* widget) {
+     if (!browser || !widget || widget_ || !Enable(widget)) return false;
+     auto chrome=ChromeBrowserHostImpl::FromBaseChecked(browser);
+-    document_pip_=chrome->browser() && chrome->browser()->GetType()==BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE;
++    document_pip_=chrome->browser() && DesktopBrowserWindowCapabilities::IsDocumentPictureInPicture(chrome->browser());
+     if(document_pip_) {
+       auto* frame=web_contents()->GetOpener();
+       auto* owner=frame?content::WebContents::FromRenderFrameHost(frame):nullptr;
+@@ -873,6 +878,7 @@ CefRefPtr<CefDictionaryValue> PageState(CefBrowserHostBase* browser) {
    result->SetInt("browserId", browser->GetIdentifier());
    result->SetInt("extensionTabId", extensions::ExtensionTabUtil::GetTabId(contents));
    result->SetInt("extensionWindowId", extensions::ExtensionTabUtil::GetWindowIdOfTab(contents));
@@ -475,7 +108,7 @@
    return result;
  }
  bool ResizePage(CefBrowserHostBase* browser, const CefSize& size) {
-@@ -898,6 +903,60 @@
+@@ -898,6 +904,60 @@ bool SelectPage(CefBrowserHostBase* browser, int token, int index) {
  }
  
  namespace {
@@ -536,7 +169,7 @@
  void TabActivateRequested(content::WebContents* contents) {
    CefRefPtr<CefBrowserHostBase> browser;
    auto handler = DisplayHandlerFor(contents, &browser);
-@@ -938,6 +997,82 @@
+@@ -938,6 +998,83 @@ bool SidePanelOpen(content::WebContents* contents,
  }
  }  // namespace
  
@@ -557,7 +190,8 @@
 +      router->BroadcastEvent(std::make_unique<extensions::Event>(
 +          extensions::events::TABS_ON_ACTIVATED,
 +          extensions::api::tabs::OnActivated::kEventName,
-+          extensions::api::tabs::OnActivated::Create(info),
++          base::MakeRefCounted<extensions::EventArgs>(
++              extensions::api::tabs::OnActivated::Create(info)),
 +          contents->GetBrowserContext()));
 +    }
 +  }
@@ -580,7 +214,7 @@
 +    if (!changed.empty()) {
 +      if (auto* router = extensions::EventRouter::Get(contents->GetBrowserContext())) {
 +        auto event = std::make_unique<extensions::Event>(extensions::events::TABS_ON_UPDATED,
-+            extensions::api::tabs::OnUpdated::kEventName, base::ListValue(), contents->GetBrowserContext());
++            extensions::api::tabs::OnUpdated::kEventName, base::MakeRefCounted<extensions::EventArgs>(), contents->GetBrowserContext());
 +        event->will_dispatch_callback = base::BindRepeating(&LogicalTabUpdated, contents->GetWeakPtr(), changed);
 +        router->BroadcastEvent(std::move(event));
 +      }
@@ -607,7 +241,7 @@
 +        else if (*name == "moved") { histogram = extensions::events::TAB_GROUPS_ON_MOVED; event = "tabGroups.onMoved"; }
 +        else continue;
 +        base::ListValue args; args.Append(group->Clone());
-+        router->BroadcastEvent(std::make_unique<extensions::Event>(histogram, event, std::move(args), contents->GetBrowserContext()));
++        router->BroadcastEvent(std::make_unique<extensions::Event>(histogram, event, base::MakeRefCounted<extensions::EventArgs>(std::move(args)), contents->GetBrowserContext()));
 +      }
 +    }
 +    auto result = base::JSONReader::Read(state->GetString("result").ToString(), base::JSON_PARSE_RFC);
@@ -619,7 +253,17 @@
  bool GroupPage(CefBrowserHostBase* browser, CefBrowserHostBase* lead, int index, bool active) {
    auto* contents = browser ? browser->GetWebContents() : nullptr;
    auto* owner = lead ? lead->GetWebContents() : nullptr;
-@@ -983,6 +1118,7 @@
+@@ -956,7 +1093,8 @@ bool GroupPage(CefBrowserHostBase* browser, CefBrowserHostBase* lead, int index,
+       router->BroadcastEvent(std::make_unique<extensions::Event>(
+           extensions::events::TABS_ON_ACTIVATED,
+           extensions::api::tabs::OnActivated::kEventName,
+-          extensions::api::tabs::OnActivated::Create(info),
++          base::MakeRefCounted<extensions::EventArgs>(
++              extensions::api::tabs::OnActivated::Create(info)),
+           contents->GetBrowserContext()));
+     }
+   }
+@@ -983,6 +1121,7 @@ void InstallExtensionHooks() {
    hooks.tab_created = &TabCreated;
    hooks.tab_model_created = &BindNativeTabModel;
    hooks.tab_activate_requested = &TabActivateRequested;
@@ -627,9 +271,261 @@
    hooks.window_focus_requested = &WindowFocusRequested;
    hooks.side_panel_open = &SidePanelOpen;
    InstallConsentHooks();
+diff --git a/chrome/browser/extensions/api/tab_groups/tab_groups_api.cc b/chrome/browser/extensions/api/tab_groups/tab_groups_api.cc
+index fbfbf54..2d4d6f2 100644
+--- a/chrome/browser/extensions/api/tab_groups/tab_groups_api.cc
++++ b/chrome/browser/extensions/api/tab_groups/tab_groups_api.cc
+@@ -8,6 +8,7 @@
+ #include <string>
+ #include <utility>
+ #include <vector>
++#include "base/functional/bind.h"
+ 
+ #include "base/strings/pattern.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -15,6 +16,7 @@
+ #include "chrome/browser/extensions/browser_extension_window_controller.h"
+ #include "chrome/browser/extensions/chrome_extension_function_details.h"
+ #include "chrome/browser/extensions/extension_tab_util.h"
++#include "chrome/browser/extensions/external_tab_operations.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/tab_list/tab_list_interface.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+@@ -98,6 +100,13 @@ ExtensionFunction::ResponseAction TabGroupsGetFunction::Run() {
+   CHECK(params.has_value(), base::NotFatalUntil::M161);
+ 
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabGroups.get", args(),
++      base::BindOnce([](scoped_refptr<TabGroupsGetFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+   int group_id = params->group_id;
+ 
+   tab_groups::TabGroupId id = tab_groups::TabGroupId::CreateEmpty();
+@@ -119,6 +128,13 @@ ExtensionFunction::ResponseAction TabGroupsQueryFunction::Run() {
+   std::optional<api::tab_groups::Query::Params> params =
+       api::tab_groups::Query::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabGroups.query", args(),
++      base::BindOnce([](scoped_refptr<TabGroupsQueryFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   base::ListValue result_list;
+   Profile* profile = Profile::FromBrowserContext(browser_context());
+@@ -220,6 +236,13 @@ ExtensionFunction::ResponseAction TabGroupsUpdateFunction::Run() {
+   std::optional<api::tab_groups::Update::Params> params =
+       api::tab_groups::Update::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabGroups.update", args(),
++      base::BindOnce([](scoped_refptr<TabGroupsUpdateFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   int group_id = params->group_id;
+   WindowController* window = nullptr;
+@@ -318,6 +341,13 @@ ExtensionFunction::ResponseAction TabGroupsMoveFunction::Run() {
+   std::optional<api::tab_groups::Move::Params> params =
+       api::tab_groups::Move::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabGroups.move", args(),
++      base::BindOnce([](scoped_refptr<TabGroupsMoveFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   int group_id = params->group_id;
+   int new_index = params->move_properties.index;
+diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/extensions/api/tabs/tabs_api.cc
+index e70d3c6..6ad8375 100644
+--- a/chrome/browser/extensions/api/tabs/tabs_api.cc
++++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/extensions/browser_window_util.h"
+ #include "chrome/browser/extensions/chrome_extension_function_details.h"
+ #include "chrome/browser/extensions/extension_tab_util.h"
++#include "chrome/browser/extensions/external_tab_operations.h"
+ #include "chrome/browser/extensions/open_tab_helper.h"
+ #include "chrome/browser/extensions/tab_helper.h"
+ #include "chrome/browser/extensions/window_controller.h"
+@@ -764,11 +765,13 @@ bool TabsQueryFunction::MatchesTab(::tabs::TabInterface* candidate_tab,
+     return false;
+   }
+ 
+-  if (!MatchesBool(query_info_.pinned, candidate_tab->IsPinned())) {
++  if (!MatchesBool(query_info_.pinned, model && model->embedded() ? model->pinned() : candidate_tab->IsPinned())) {
+     return false;
+   }
+ 
+-  if (query_info_.group_id.has_value()) {
++  if (query_info_.group_id.has_value() && model && model->embedded()) {
++    if (*query_info_.group_id != model->group_id()) return false;
++  } else if (query_info_.group_id.has_value()) {
+     std::optional<tab_groups::TabGroupId> group = candidate_tab->GetGroup();
+     if (query_info_.group_id.value() == -1) {
+       if (group.has_value()) {
+@@ -781,7 +784,6 @@ bool TabsQueryFunction::MatchesTab(::tabs::TabInterface* candidate_tab,
+       return false;
+     }
+   }
+-
+   if (query_info_.split_view_id.has_value()) {
+     std::optional<split_tabs::SplitTabId> split = candidate_tab->GetSplit();
+     if (query_info_.split_view_id.value() == -1) {
+@@ -882,6 +884,20 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
+   std::optional<tabs::Create::Params> params =
+       tabs::Create::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabs.create", args(),
++      base::BindOnce([](scoped_refptr<TabsCreateFunction> self, base::Value value, std::string error) {
++
++        if (error.empty() && value.is_int()) {
++          WindowController* window = nullptr; content::WebContents* contents = nullptr; int index = -1;
++          if (tabs_util::GetTabById(value.GetInt(), self->browser_context(), self->include_incognito_information(), &window, &contents, &index, &error))
++            value = base::Value(CreateTabObjectHelper(contents, self->extension(), self->source_context_type(),
++                window ? window->GetBrowserWindowInterface() : nullptr, index).ToValue());
++        }
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   const tabs::Create::Params::CreateProperties& create_properties =
+       params->create_properties;
+@@ -1827,6 +1843,27 @@ ExtensionFunction::ResponseValue TabsUpdateFunction::GetResult(
+ ExtensionFunction::ResponseAction TabsMoveFunction::Run() {
+   std::optional<tabs::Move::Params> params = tabs::Move::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabs.move", args(),
++      base::BindOnce([](scoped_refptr<TabsMoveFunction> self, base::Value value, std::string error) {
++
++        if (error.empty()) {
++          std::vector<int> ids;
++          if (value.is_int()) ids.push_back(value.GetInt());
++          else if (value.is_list()) for (const auto& id : value.GetList()) if (id.is_int()) ids.push_back(id.GetInt());
++          base::ListValue result;
++          for (int id : ids) {
++            WindowController* window = nullptr; content::WebContents* contents = nullptr; int index = -1;
++            if (!tabs_util::GetTabById(id, self->browser_context(), self->include_incognito_information(), &window, &contents, &index, &error)) break;
++            result.Append(CreateTabObjectHelper(contents, self->extension(), self->source_context_type(),
++                window ? window->GetBrowserWindowInterface() : nullptr, index).ToValue());
++          }
++          value = result.size() == 1 ? std::move(result[0]) : base::Value(std::move(result));
++        }
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   int new_index = params->move_properties.index;
+   const auto& window_id = params->move_properties.window_id;
+@@ -2191,6 +2228,13 @@ ExtensionFunction::ResponseAction TabsGroupFunction::Run() {
+   std::optional<tabs::Group::Params> params =
+       tabs::Group::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabs.group", args(),
++      base::BindOnce([](scoped_refptr<TabsGroupFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   std::string error;
+ 
+@@ -2338,6 +2382,13 @@ ExtensionFunction::ResponseAction TabsUngroupFunction::Run() {
+   std::optional<tabs::Ungroup::Params> params =
+       tabs::Ungroup::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "tabs.ungroup", args(),
++      base::BindOnce([](scoped_refptr<TabsUngroupFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   std::vector<int> tab_ids;
+   if (params->tab_ids.as_integers) {
+diff --git a/chrome/browser/extensions/api/tabs/windows_api.cc b/chrome/browser/extensions/api/tabs/windows_api.cc
+index fe0e4b0..31cf492 100644
+--- a/chrome/browser/extensions/api/tabs/windows_api.cc
++++ b/chrome/browser/extensions/api/tabs/windows_api.cc
+@@ -3,10 +3,12 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/extensions/api/tabs/windows_api.h"
++#include "chrome/browser/extensions/chrome_extension_function_details.h"
+ #include "chrome/browser/extensions/external_action_origin.h"
+ #include "chrome/browser/extensions/external_extension_window.h"
+ #include "chrome/browser/extensions/external_surface_hooks.h"
+ #include "chrome/browser/extensions/external_tab_model.h"
++#include "chrome/browser/extensions/external_tab_operations.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ 
+ #include <stdint.h>
+@@ -574,6 +576,18 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
+   std::optional<windows::Create::Params> params =
+       windows::Create::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if ((!params->create_data || params->create_data->type == windows::CreateType::kNone || params->create_data->type == windows::CreateType::kNormal) && RequestExternalTabOperation(this, "windows.create", args(),
++      base::BindOnce([](scoped_refptr<WindowsCreateFunction> self, base::Value value, std::string error) {
++
++        if (error.empty() && value.is_int()) {
++          auto* window = ExtensionTabUtil::GetControllerFromWindowID(ChromeExtensionFunctionDetails(self.get()), value.GetInt(), &error);
++          if (window) value = base::Value(window->CreateWindowValueForExtension(self->extension(), WindowController::kPopulateTabs, self->source_context_type()));
++        }
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   CHECK(extension() || source_context_type() == mojom::ContextType::kWebUi ||
+             source_context_type() == mojom::ContextType::kUntrustedWebUi,
+@@ -934,7 +948,9 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
+       // Its own window, the one the response names, not the owner's.
+       if (ExternalTabModel::BindOwnWindow(
+               external_page.get(), owner,
+-              ExtensionTabUtil::GetWindowId(new_window))) {
++              // The controller can still see the inherited owner model here.
++              // Seed the new popup from its own session, before rebinding it.
++              new_window->GetSessionID().id())) {
+         hooks.tab_created(external_page.get(), nullptr, false, -1,
+                           extension()->id());
+       }
+@@ -1359,6 +1375,13 @@ ExtensionFunction::ResponseAction WindowsRemoveFunction::Run() {
+   std::optional<windows::Remove::Params> params =
+       windows::Remove::Params::Create(args());
+   EXTENSION_FUNCTION_VALIDATE(params);
++  if (RequestExternalTabOperation(this, "windows.remove", args(),
++      base::BindOnce([](scoped_refptr<WindowsRemoveFunction> self, base::Value value, std::string error) {
++        self->Respond(error.empty() ? (value.is_none() ? self->NoArguments()
++                                      : self->WithArguments(std::move(value)))
++                                    : self->Error(std::move(error)));
++      }, base::WrapRefCounted(this)))) return RespondLater();
++
+ 
+   WindowController* window_controller = nullptr;
+   std::string error;
+diff --git a/chrome/browser/extensions/browser_extension_window_controller.cc b/chrome/browser/extensions/browser_extension_window_controller.cc
+index 2b5b470..26ce88d 100644
 --- a/chrome/browser/extensions/browser_extension_window_controller.cc
 +++ b/chrome/browser/extensions/browser_extension_window_controller.cc
-@@ -137,6 +137,8 @@
+@@ -137,6 +137,8 @@ BrowserExtensionWindowController* BrowserExtensionWindowController::From(
  }
  
  int BrowserExtensionWindowController::GetWindowId() const {
@@ -638,7 +534,7 @@
    return static_cast<int>(session_id_.id());
  }
  
-@@ -145,7 +147,8 @@
+@@ -145,7 +147,8 @@ std::string BrowserExtensionWindowController::GetWindowTypeText() const {
    // producer, except one an extension's windows.create({type: "popup"}) made
    // (ExternalExtensionWindow), which is a "popup" as in Chrome: wallets look
    // for their notification window by that type to focus it again.
@@ -648,3 +544,173 @@
      return api::tabs::ToString(ExternalExtensionWindow::Get(GetActiveTab())
                                     ? api::tabs::WindowType::kPopup
                                     : api::tabs::WindowType::kNormal);
+diff --git a/chrome/browser/extensions/extension_tab_util.cc b/chrome/browser/extensions/extension_tab_util.cc
+index fce5497..61c03c9 100644
+--- a/chrome/browser/extensions/extension_tab_util.cc
++++ b/chrome/browser/extensions/extension_tab_util.cc
+@@ -405,10 +405,10 @@ api::tabs::Tab ExtensionTabUtil::CreateTabObject(
+   tab_object.selected = is_active;
+   tab_object.highlighted = external_model ? external_model->active()
+                                           : tab_interface && tab_interface->IsSelected();
+-  tab_object.pinned = tab_interface && tab_interface->IsPinned();
++  tab_object.pinned = external_model && external_model->embedded() ? external_model->pinned() : tab_interface && tab_interface->IsPinned();
+ 
+-  tab_object.group_id = -1;
+-  if (tab_interface) {
++  tab_object.group_id = external_model && external_model->embedded() ? external_model->group_id() : -1;
++  if (tab_interface && !(external_model && external_model->embedded())) {
+     std::optional<tab_groups::TabGroupId> group = tab_interface->GetGroup();
+     if (group.has_value()) {
+       tab_object.group_id = GetGroupId(group.value());
+diff --git a/chrome/browser/extensions/external_action_origin.h b/chrome/browser/extensions/external_action_origin.h
+index 3dce408..7f99425 100644
+--- a/chrome/browser/extensions/external_action_origin.h
++++ b/chrome/browser/extensions/external_action_origin.h
+@@ -5,6 +5,8 @@
+ #include <memory>
+ #include <string>
+ #include <utility>
++#include "base/values.h"
++#include "base/functional/callback.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/supports_user_data.h"
+ #include "base/unguessable_token.h"
+@@ -31,6 +33,11 @@ class ExtensionUninstallDialog;
+ // Embedder hooks, set by CEF on the UI thread before any browser exists. Null
+ // hooks are no-ops, so ordinary builds keep Chrome's behavior.
+ struct ExternalExtensionHooks {
++  // The embedder owns logical tab placement. Physically moving its concealed
++  // producers would invalidate the one-page external-host binding.
++  bool (*tab_operation)(content::WebContents*, const std::string&,
++                        const std::string&, const base::ListValue&,
++                        base::OnceCallback<void(base::Value, std::string)>*) = nullptr;
+   // The action popup |popup| (with an ExternalActionOrigin) was shown in
+   // |widget|, or is being destroyed.
+   void (*popup_shown)(content::WebContents* popup, views::Widget* widget) =
+diff --git a/chrome/browser/extensions/external_tab_model.h b/chrome/browser/extensions/external_tab_model.h
+index 8184ac5..26ba5b2 100644
+--- a/chrome/browser/extensions/external_tab_model.h
++++ b/chrome/browser/extensions/external_tab_model.h
+@@ -3,6 +3,9 @@
+ #define CHROME_BROWSER_EXTENSIONS_EXTERNAL_TAB_MODEL_H_
+ #include <algorithm>
+ #include <memory>
++#include <map>
++#include <string>
++#include "components/sessions/core/session_id.h"
+ #include <utility>
+ #include <vector>
+ #include "base/supports_user_data.h"
+@@ -221,6 +224,48 @@ class ExternalTabModel : public base::SupportsUserData::Data {
+   }
+   bool active() const { return contents_ && group_->active.get() == contents_.get(); }
+   int window() const { return group_->window; }
++  static bool BindLogicalWindow(content::WebContents* contents,
++                                const std::string& key, int index, bool active) {
++    if (!contents || contents->IsBeingDestroyed() || key.empty()) return false;
++    auto* context = contents->GetBrowserContext();
++    auto* windows = static_cast<LogicalWindows*>(context->GetUserData(&kWindowsKey));
++    if (!windows) {
++      auto made = std::make_unique<LogicalWindows>(); windows = made.get();
++      context->SetUserData(&kWindowsKey, std::move(made));
++    }
++    auto group = windows->all[key].lock();
++    if (!group) {
++      group = std::make_shared<Group>(); group->window = SessionID::NewUnique().id();
++      group->embedded = true; windows->all[key] = group;
++    }
++    auto* current = Get(contents);
++    if (current && current->group_ != group) {
++      std::erase_if(current->group_->tabs, [contents](const auto& tab) { return tab.get() == contents; });
++      if (current->group_->active.get() == contents) current->group_->active.reset();
++    }
++    if (!current || current->group_ != group) {
++      contents->SetUserData(&kKey, std::unique_ptr<ExternalTabModel>(
++          new ExternalTabModel(contents, group, nullptr, nullptr)));
++    }
++    Compact(*group);
++    auto& tabs = group->tabs;
++    std::erase_if(tabs, [contents](const auto& tab) { return tab.get() == contents; });
++    const auto at = index < 0 ? tabs.size() : std::min(static_cast<size_t>(index), tabs.size());
++    tabs.insert(tabs.begin() + at, contents->GetWeakPtr());
++    if (active) group->active = contents->GetWeakPtr();
++    if (!context->GetUserData(&kEmbeddedKey))
++      context->SetUserData(&kEmbeddedKey, std::make_unique<base::SupportsUserData::Data>());
++    return true;
++  }
++  int group_id() const { return folder_; }
++  void SetGroupId(int id) { folder_ = id; }
++  bool pinned() const { return pinned_; }
++  void SetPinned(bool pinned) { pinned_ = pinned; }
++  void SetOpener(content::WebContents* opener) {
++    opener_ = opener && contents_ && !opener->IsBeingDestroyed() &&
++        opener->GetBrowserContext() == contents_->GetBrowserContext()
++        ? opener->GetWeakPtr() : base::WeakPtr<content::WebContents>();
++  }
+   int index() const {
+     Compact(*group_);
+     for (size_t i = 0; i < group_->tabs.size(); ++i)
+@@ -246,6 +291,10 @@ class ExternalTabModel : public base::SupportsUserData::Data {
+     base::WeakPtr<content::WebContents> active;
+     std::vector<base::WeakPtr<content::WebContents>> tabs;
+   };
++  struct LogicalWindows : base::SupportsUserData::Data {
++    std::map<std::string, std::weak_ptr<Group>> all;
++  };
++  inline static const int kWindowsKey = 0;
+   static void Compact(Group& group) {
+     std::erase_if(group.tabs, [](const auto& tab) {
+       return !tab || tab->IsBeingDestroyed();
+@@ -259,6 +308,8 @@ class ExternalTabModel : public base::SupportsUserData::Data {
+         owner_(owner ? owner->GetWeakPtr() : base::WeakPtr<content::WebContents>()) {}
+   inline static const int kKey = 0;
+   inline static const int kEmbeddedKey = 0;
++  bool pinned_ = false;
++  int folder_ = -1;
+   std::shared_ptr<Group> group_;
+   base::WeakPtr<content::WebContents> contents_, opener_, owner_;
+ };
+diff --git a/chrome/browser/extensions/external_tab_operations.h b/chrome/browser/extensions/external_tab_operations.h
+new file mode 100644
+index 0000000..91ba093
+--- /dev/null
++++ b/chrome/browser/extensions/external_tab_operations.h
+@@ -0,0 +1,38 @@
++// Native extension operations on the embedder's authoritative tab model.
++#ifndef CHROME_BROWSER_EXTENSIONS_EXTERNAL_TAB_OPERATIONS_H_
++#define CHROME_BROWSER_EXTENSIONS_EXTERNAL_TAB_OPERATIONS_H_
++#include "chrome/browser/extensions/external_action_origin.h"
++#include "chrome/browser/extensions/external_tab_model.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "extensions/browser/extension_function.h"
++#include "extensions/common/extension.h"
++namespace extensions {
++inline bool RequestExternalTabOperation(ExtensionFunction* function,
++    const std::string& method, const base::ListValue& args,
++    base::OnceCallback<void(base::Value, std::string)> done) {
++  auto hook = GetExternalExtensionHooks().tab_operation;
++  if (!hook || !function->extension()) return false;
++  auto* owner = function->GetSenderWebContents();
++  if (auto* origin = owner ? ExternalActionOrigin::Get(owner) : nullptr)
++    owner = origin->Owner(owner);
++  auto usable = [function](content::WebContents* page) {
++    auto* model = ExternalTabModel::Get(page);
++    return page && page->GetBrowserContext() == function->browser_context() &&
++           model && model->embedded();
++  };
++  if (!usable(owner)) owner = ExternalTabFocus::Get(function->browser_context());
++  if (!usable(owner)) {
++    owner = nullptr;
++    ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
++        [&](BrowserWindowInterface* browser) {
++          auto* page = browser->GetTabStripModel()->GetActiveWebContents();
++          if (!usable(page)) return true;
++          owner = page; return false;
++        });
++  }
++  return owner && hook(owner, function->extension()->id(), method, args, &done);
++}
++}  // namespace extensions
++#endif

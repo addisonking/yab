@@ -1,7 +1,8 @@
 import AppKit
 
 // Every row of Settings by name, so the search at the top of the sidebar
-// finds the switch itself and not only the page it is on. A result is the page, and under it the rows on it that answered;
+// finds the switch itself and not only the page it is on, the way a launcher's
+// does. A result is the page, and under it the rows on it that answered;
 // choosing a row opens its page and brings the row into view.
 
 /// One row somewhere in Settings: what it is called there, the other words
@@ -24,7 +25,7 @@ struct SettingsItem: Identifiable, Hashable {
     static func == (a: SettingsItem, b: SettingsItem) -> Bool { a.id == b.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    /// Where the page should scroll to find it under the current settings.
+    /// Where the page should scroll to find it as things are set now.
     @MainActor
     func anchor(_ prefs: Preferences) -> String {
         shown(prefs) ? id : within ?? id
@@ -333,8 +334,13 @@ struct SettingsItem: Identifiable, Hashable {
         SettingsItem(id: "pins", page: .spaces, title: "Pins",
                      words: "pinned tabs pins in every space each space shared favorites essentials arc zen same everywhere",
                      shown: { $0.usesSpaces }),
+        SettingsItem(id: "pin-recent-hover", page: .tabs, title: "Show recent pages on pin hover",
+                     words: "Recent here favorite hover pin previews favorite previews recent pages enable disable"),
         SettingsItem(id: "link-routes", page: .spaces, title: "Air Traffic Control",
                      words: "air traffic control flight control arc route routes links from other apps slack mail open always site space rules",
+                     shown: { $0.usesSpaces && (BrowserWindows.shared.activeBrowser?.spaces.count ?? 0) > 1 }),
+        SettingsItem(id: "link-routes-manual", page: .spaces, title: "Use manual rule priority",
+                     words: "air traffic control routes order drag first match", within: "link-routes",
                      shown: { $0.usesSpaces && (BrowserWindows.shared.activeBrowser?.spaces.count ?? 0) > 1 }),
         SettingsItem(id: "boosts", page: .boosts, title: "Boosts",
                      words: "boosts userscripts user.js tampermonkey greasemonkey styles site changes customize site store claude agent"),

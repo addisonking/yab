@@ -461,7 +461,12 @@ final class HostPipe: @unchecked Sendable {
 
     func stop() {
         lock.withLock { stoppedByYab = true }
-        finish()
+        if finish() { reapAfterEOF() }
+    }
+
+    // A host may close stdout before exiting. The port's disconnect handler
+    // is already gone by then, so both EOF and explicit stop own cleanup.
+    private func reapAfterEOF() {
         // EOF is the native messaging host's normal way out. Foundation
         // reaps the child; a host that ignores EOF gets a bounded grace.
         let process = self.process
@@ -551,7 +556,7 @@ final class HostPipe: @unchecked Sendable {
             }
         }
         outputLock.unlock()
-        if ended { finish() }
+        if ended, finish(), process.isRunning { reapAfterEOF() }
     }
 
     private func take(_ chunk: Data) {
@@ -587,9 +592,9 @@ final class HostPipe: @unchecked Sendable {
     }
 
     /// Comes twice, once from each end, often at the same moment.
-    func finish() {
+    @discardableResult func finish() -> Bool {
         lock.lock()
-        guard !finished else { lock.unlock(); return }
+        guard !finished else { lock.unlock(); return false }
         finished = true
         let pending = waiters
         waiters = []
@@ -607,6 +612,7 @@ final class HostPipe: @unchecked Sendable {
         outputLock.unlock()
         pending.forEach { $0.reader.resume(throwing: ExtensionNative.Refused(why: "Native host has exited.")) }
         exit?()
+        return true
     }
 }
 

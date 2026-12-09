@@ -11,9 +11,12 @@ extension NativeAppleModelTests {
             try #require(Store.settings !== UserDefaults.standard)
             let defaults = Store.settings
             let previous = defaults.object(forKey: AppleModelAccess.disabledKey)
+            let previousTidy = defaults.object(forKey: "tidy.tabs")
             defer {
                 if let previous { defaults.set(previous, forKey: AppleModelAccess.disabledKey) }
                 else { defaults.removeObject(forKey: AppleModelAccess.disabledKey) }
+                if let previousTidy { defaults.set(previousTidy, forKey: "tidy.tabs") }
+                else { defaults.removeObject(forKey: "tidy.tabs") }
                 NotificationCenter.default.post(name: AppleModelAccess.changed, object: nil)
             }
             AppleModelAccess.setEnabled(false, in: defaults)
@@ -25,6 +28,10 @@ extension NativeAppleModelTests {
             #expect(await ShortNames.model("Fixture title") == nil)
             #expect(await ChatTitles.model("Fixture question") == nil)
             #expect(await LinkFolders.model(["Fixture one", "Fixture two"]) == nil)
+            // Tidy has its own switch and ignores the Apple Intelligence one
+            // (FormModel.tidyReady); its own switch off is what stops it.
+            #expect(FormModel.permitsTidy { true })
+            defaults.set(false, forKey: "tidy.tabs")
             #expect(await TidyTabs.model("Fixture tabs") == nil)
             #expect(await LinkSummary.gist(LinkSummary.Page(title: "Fixture", text: "Owned fixture")) == nil)
             #expect(await ThreadNamer.mac("Fixture thread") == nil)

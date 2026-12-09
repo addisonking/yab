@@ -37,7 +37,7 @@ struct ExtensionTipTests {
         #expect(ExtensionTip.label(action: "", name: Self.stackName, displayName: nil, shortName: "") == "BrowserStack Bug Capture")
         // WebKit hands the whole name over as the short name when there is none.
         #expect(ExtensionTip.label(action: Self.stackName, name: Self.stackName, displayName: Self.stackName, shortName: Self.stackName) == "BrowserStack Bug Capture")
-        // A title of its own stays, as the extension's tip says it.
+        // A title of its own stays, as a Chromium browser's tip says it.
         #expect(ExtensionTip.label(action: "Open Claude", name: "Claude", displayName: "Claude", shortName: "") == "Open Claude")
     }
 

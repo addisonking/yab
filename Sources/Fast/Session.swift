@@ -93,9 +93,13 @@ enum Session {
     /// Whether a tab at this address is written down: a web page, or a page
     /// on this Mac, as a start page of your own pinned (feedback #214),
     /// which Arc keeps and syncs as it is. Never about:blank, a data: or
-    /// one of Yab's own pages.
-    static func writes(_ url: URL) -> Bool {
+    /// one of Yab's own pages, except an explicitly pinned Mail door.
+    /// Mail's loose page is recreated in its own space, not restored here.
+    static func writes(_ url: URL) -> Bool { writes(url, pinned: false) }
+
+    static func writes(_ url: URL, pinned: Bool) -> Bool {
         url.scheme?.hasPrefix("http") == true || url.isFileURL
+            || pinned && (url == MailPage.url || url.absoluteString == MailPage.url.absoluteString + "/")
     }
 
     /// The first space's is the session there always was; another space's
@@ -196,16 +200,27 @@ enum Session {
     /// on disk, the space as the object: what sync listens for.
     static let written = Notification.Name("yab.session.written")
 
-    static func write(now: Bool = false, space: UUID? = nil, window: UUID? = nil, _ shape: Shape) {
+    /// A recovery can clear its old row only after the destination is on
+    /// disk. Both writes use the same queue; an interrupted clear leaves
+    /// both copies for the recovery's identity merge on the next launch.
+    static func write(now: Bool = false, space: UUID? = nil, window: UUID? = nil, clearing source: UUID? = nil, _ shape: Shape) {
         let file = Session.file(space, window: window)
+        let old = source.map { Session.file($0) }.flatMap { $0 == file ? nil : $0 }
+        let empty = Shape(tabs: [], active: 0)
         asked(file, shape)
         let put = { MainBudget.chunk("session.write") {
             defer { landed(file) }
             guard let data = try? JSONEncoder().encode(shape) else { return }
-            try? FileManager.default.createDirectory(
+            guard (try? FileManager.default.createDirectory(
                 at: file.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            try? data.write(to: file, options: .atomic)
+            )) != nil, (try? data.write(to: file, options: .atomic)) != nil else { return }
+            // Do not publish an empty pending source. Until the copy has
+            // landed it is still readable, and a newer queued source write
+            // must keep its own pending value rather than be masked here.
+            if let old, let bytes = try? JSONEncoder().encode(empty),
+               (try? bytes.write(to: old, options: .atomic)) != nil, let source {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: written, object: source) }
+            }
             if window == nil {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: written, object: space ?? Space.firstID) }
             }

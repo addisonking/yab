@@ -91,7 +91,7 @@ struct SyncMailTests {
         #expect(History.signInStep(try url("http://127.0.0.1:52144/oauth?state=abc&code=4/0Ad&scope=gmail")))
         #expect(History.signInStep(try url("https://accounts.google.com/o/oauth2/v2/auth?client_id=1.apps&redirect_uri=http://127.0.0.1&login_hint=me@gmail.test")))
         #expect(History.signInStep(try url("https://accounts.google.com/signin?login_hint=me@gmail.test")))
-        #expect(!History.signInStep(try url("https://github.com/sam?tab=repositories")))
+        #expect(!History.signInStep(try url("https://github.com/serena?tab=repositories")))
         #expect(!History.signInStep(try url("https://example.test/search?code=swift")))
         let visits = [
             Visit(url: "http://127.0.0.1:52144/oauth?state=abc&code=4/0Ad", key: "127.0.0.1:52144/oauth", title: "", count: 1, last: Date()),

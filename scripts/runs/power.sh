@@ -34,7 +34,9 @@ yab_route_on_battery() {
   # A Mac outside the farm (a contributor's, a CI runner) builds where it is,
   # on battery too: only a Mac the farm set up has this folder.
   [ -d "$HOME/.local/state/yab-farm" ] || return 0
-  if yab_queue_enabled && [ -f "$root/scripts/remote/farm.py" ]; then
+  local farm_runtime="$HOME/.local/state/yab-farm/runtime"
+  [ -f "$farm_runtime/farm.py" ] || farm_runtime="${FARM_HOME:-$HOME/Documents/GitHub/farm}/runtime"
+  if yab_queue_enabled && [ -f "$root/farm" ]; then
     local forwarded=(env) key relative="${PWD#"$root"}"
     for key in YAB_WMO YAB_PROBE YAB_TEST_FILTER; do
       [ -z "${!key+x}" ] || forwarded+=("$key=${!key}")
@@ -45,9 +47,9 @@ yab_route_on_battery() {
   fi
   # Direct build.sh / swift calls on main use the shared queue even when
   # its service marker is missing, preserving lane and compiler coordination.
-  if [ -f "$root/scripts/remote/farm-hosts.json" ] && [ -f "$root/farm" ]; then
+  if [ -f "$farm_runtime/farm-hosts.json" ] && [ -f "$root/farm" ]; then
     local main_name local_name
-    main_name="$(/usr/bin/python3 -c 'import json,pwd,os,sys; h=json.load(open(sys.argv[1]))["hosts"]["main"]; print(h["local_hostname"] if pwd.getpwuid(os.getuid()).pw_name == h["user"] else "")' "$root/scripts/remote/farm-hosts.json")" || exit 75
+    main_name="$(/usr/bin/python3 -c 'import json,pwd,os,sys; h=json.load(open(sys.argv[1]))["hosts"]["main"]; print(h["local_hostname"] if pwd.getpwuid(os.getuid()).pw_name == h["user"] else "")' "$farm_runtime/farm-hosts.json")" || exit 75
     local_name="$(/usr/sbin/scutil --get LocalHostName 2>/dev/null)" || local_name="$(hostname -s)"
     if [ -n "$main_name" ] && [ "$local_name" = "$main_name" ]; then
       echo 'Sending this Yab run through the shared farm queue.' >&2
@@ -58,7 +60,7 @@ yab_route_on_battery() {
       # Keep the original relative working directory and literal arguments.
       local relative="${PWD#"$root"}"
       relative="${relative#/}"
-      exec /usr/bin/python3 "$root/scripts/remote/farm.py" exec -- /bin/bash -c \
+      exec /usr/bin/python3 "$farm_runtime/farm.py" exec -- /bin/bash -c \
         'cd "$1" && shift && exec "$@"' farm-direct "${relative:-.}" "${forwarded[@]}" "$@"
     fi
   fi

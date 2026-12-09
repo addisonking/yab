@@ -418,7 +418,7 @@ enum MailAgent {
     }
 
     /// Whom a draft goes to and what it carries, in words: "to Anna, Cc
-    /// Lee, files: deck.pdf".
+    /// Morgan, files: deck.pdf".
     static func said(_ draft: MailDraft) -> String {
         var parts = ["to " + draft.to.map(\.said).joined(separator: ", ")]
         if !draft.cc.isEmpty { parts.append("Cc " + draft.cc.map(\.said).joined(separator: ", ")) }
@@ -563,7 +563,7 @@ enum MailAgent {
         /// Accept keeps one (MailRSVP), so the card shows it once it goes.
         var rsvp: MailRSVP?
 
-        /// Whom, in words: "Jakub Novak, Anna".
+        /// Whom, in words: "Jakub Hašek, Anna".
         var to: String { draft.to.map(\.said).joined(separator: ", ") }
 
         /// The line over its words on the card: every address and the subject.

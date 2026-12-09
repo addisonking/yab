@@ -1,3 +1,5 @@
+diff --git a/chrome/browser/download/BUILD.gn b/chrome/browser/download/BUILD.gn
+index 6f9c54b..fe98077 100644
 --- a/chrome/browser/download/BUILD.gn
 +++ b/chrome/browser/download/BUILD.gn
 @@ -3,6 +3,7 @@
@@ -8,15 +10,15 @@
  import("//components/enterprise/buildflags/buildflags.gni")
  import("//components/offline_pages/buildflags/features.gni")
  import("//components/safe_browsing/buildflags.gni")
-@@ -186,6 +187,7 @@
-   ]
+@@ -184,6 +185,7 @@ source_set("impl") {
  
    deps = [
      ":status_text_builder_utils",
 +    "//cef/libcef/features:buildflags",
      "//chrome/browser:browser_process",
      "//chrome/browser:primitives",
-@@ -236,6 +238,11 @@
+     "//chrome/browser/actor",
+@@ -238,6 +240,11 @@ source_set("impl") {
      "//url",
    ]
  

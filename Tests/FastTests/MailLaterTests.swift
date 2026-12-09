@@ -52,6 +52,23 @@ struct MailLaterTests {
         #expect(MailLater.parse("gibberish", now: now, calendar: Self.calendar) == nil)
     }
 
+    /// A time the detector reads in words, not only a clock's, is the time
+    /// asked for: "at 3" is three in the afternoon, not that morning's 9:00.
+    /// (Dates in full: the detector reads "tomorrow" off the real clock.)
+    @Test func aTimeSaidInWordsIsKept() {
+        let now = Self.day(28, 10)
+        func hour(_ words: String) -> Int? {
+            MailLater.parse(words, now: now, calendar: .current).map { Calendar.current.component(.hour, from: $0) }
+        }
+        #expect(hour("October 29, 2026 at 3") == 15)
+        #expect(hour("October 29, 2026 at 6 o'clock") == 18)
+        #expect(hour("October 29, 2026 lunch") == 12)
+        #expect(hour("October 29, 2026 at night").map { (18...23).contains($0) } == true)
+        #expect(hour("October 29, 2026 dinner").map { (18...23).contains($0) } == true)
+        // A day alone is still its morning.
+        #expect(hour("October 29, 2026") == 9)
+    }
+
     static func utc(_ month: Int, _ day: Int, _ hour: Int) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

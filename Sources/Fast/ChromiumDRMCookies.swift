@@ -218,6 +218,8 @@ final class ChromiumDRMCookies: NSObject, WKHTTPCookieStoreObserver {
     private var queue: Task<Void, Error>?
     private var importing: Task<Void, Never>?
     private var importTried = false
+    /// This import is ChromiumCookieRecovery's: Chromium's own cookies stay.
+    private var recoveringImport = false
     /// The helper is new: the session cookies the ledger names aren't in it.
     private var lostSession = false
     /// Hosts settled while the import runs: its older copy never goes over them.
@@ -953,7 +955,15 @@ final class ChromiumDRMCookies: NSObject, WKHTTPCookieStoreObserver {
         importTried = true
         do {
             try await serial { [weak self] in try await self?.load() }.value
-            guard book.ledger.imported != true else { return }
+            let recovering = ChromiumCookieRecovery.pending(profile)
+            guard book.ledger.imported != true || recovering else { return }
+            if recovering, book.ledger.imported == true {
+                // 0.56.0 lost Chromium's jar under a ledger that still names it
+                // (ChromiumCookieRecovery): WebKit's comes over again, from scratch.
+                book = ChromiumCookieBook()
+                NSLog("Chromium cookies: bringing WebKit's jar over again after Chromium 158")
+            }
+            recoveringImport = recovering
             let began = Date()
             // WebKit answers on the main thread; everything after it runs off it.
             let all = await store.httpCookieStore.allCookies()
@@ -974,6 +984,8 @@ final class ChromiumDRMCookies: NSObject, WKHTTPCookieStoreObserver {
             imported.seconds = (Date().timeIntervalSince(began) * 100).rounded() / 100
             importSkip = []
             try await saveNow()
+            if recovering { ChromiumCookieRecovery.finished(profile) }
+            recoveringImport = false
             NSLog("Chromium cookies: imported %d of %d in %.2f s, refused %d, partitioned %d",
                   imported.cookies, rows.count, imported.seconds, imported.refused, imported.partitioned)
         } catch is CancellationError {
@@ -986,11 +998,31 @@ final class ChromiumDRMCookies: NSObject, WKHTTPCookieStoreObserver {
 
     /// Whether any row was noted in the ledger.
     private func send(_ part: [ChromiumCookieImportRow]) async throws -> Bool {
-        let unsettled = part.filter { row in
+        var unsettled = part.filter { row in
             book.ledger.webKit[row.cookie.key] == nil && !importSkip.contains { ChromiumCookieScope.matches(host: $0, key: row.cookie.key) }
         }
         guard !unsettled.isEmpty else { return false }
         let (core, id) = try await endpoint()
+        if recoveringImport {
+            // A cookie Chromium has now was set there since 0.56.0 (a sign-in
+            // made again): it stays. Only WebKit's side is noted, so the next
+            // reconcile reads Chromium's as the newer one.
+            var paths: [String: Set<String>] = [:]
+            for row in unsettled {
+                let parts = row.cookie.key.split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
+                guard parts.count == 3 else { continue }
+                let domain = parts[0].hasPrefix(".") ? String(parts[0].dropFirst()) : String(parts[0])
+                paths[domain, default: []].insert(String(parts[1]))
+            }
+            var present = Set<String>()
+            for (host, seen) in paths {
+                let held = try await readChromium(core, id, ChromiumCookieScope(host: host, paths: seen))
+                present.formUnion(held.keys)
+            }
+            for row in unsettled where present.contains(row.cookie.key) { book.note(row, accepted: false) }
+            unsettled.removeAll { present.contains($0.cookie.key) }
+            guard !unsettled.isEmpty else { return true }
+        }
         let answer = try await core.request("drm.cookies.setBatch", params: ["tab": .string(id), "cookies": .array(unsettled.map(\.payload))], timeout: 30)
         guard case .array(let results) = answer["results"], results.count == unsettled.count else {
             throw YabCoreError.remote("Missing cookie batch results")

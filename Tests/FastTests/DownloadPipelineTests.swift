@@ -115,6 +115,20 @@ struct DownloadPipelineTests {
         #expect(world.browser.downloading.isEmpty && world.browser.downloadParts.isEmpty)
     }
 
+    @Test func anIllustratorFileServedAsPostScriptLandsUnderItsOwnName() async throws {
+        let world = try World(); defer { world.close() }
+        let download = Download()
+        world.browser.keep(download)
+        let served = try #require(HTTPURLResponse(url: URL(string: "https://download.invalid/art/logo.ai")!, statusCode: 200,
+                                                  httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/postscript"]))
+        var answered = false
+        world.browser.download(download, decideDestinationUsing: served,
+                               suggestedFilename: try #require(served.suggestedFilename)) { _ in answered = true }
+        for _ in 0..<600 where !answered { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(answered)
+        #expect(world.browser.downloadFiles[ObjectIdentifier(download)]?.lastPathComponent == "logo.ai")
+    }
+
     @Test func requestedNamesBelongToEachTransferEvenWhenTheURLsAndRedirectsMatch() async throws {
         let world = try World(); defer { world.close() }
         let first = Download(), second = Download()

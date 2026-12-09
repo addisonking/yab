@@ -183,7 +183,7 @@ struct PageViewport: Equatable {
 }
 
 /// The keyboard over a page while one of the page's own fields holds it:
-/// the page viewport counts it as browser chrome at the bottom.
+/// the page viewport counts it as chrome at the bottom.
 @MainActor
 enum PageKeyboard {
     /// Its frame in screen coordinates, and the page whose field brought it.

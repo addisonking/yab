@@ -2,7 +2,7 @@ import AppKit
 
 // Chrome's favicon permission, chrome-extension://<id>/_favicon/?pageUrl=…,
 // answered from the icons Yab keeps (Icons.swift): the shim turns such an
-// image or fetch into "favicon.get" (extension-shims.js). Like Chromium's,
+// image or fetch into "favicon.get" (extension-shims.js). Like Chrome's,
 // only what the browser already has, nothing fetched for it; a site it has
 // no icon for gets one plain globe, the same picture every time, which is
 // how OneTab tells "no icon" from an icon and asks elsewhere.
@@ -30,7 +30,7 @@ enum ExtensionFavicon {
         return answer
     }
 
-    /// The icon for a site with none, gray as Chromium's.
+    /// The icon for a site with none, gray as Chrome's.
     private static var globe: NSImage {
         let configuration = NSImage.SymbolConfiguration(pointSize: 64, weight: .regular)
             .applying(.init(paletteColors: [.systemGray]))

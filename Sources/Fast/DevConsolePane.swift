@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// Console's panel, as Chromium draws it (DevConsole.swift for what it holds):
+// Console's panel, as a Chromium browser draws it (DevConsole.swift for what it holds):
 // the toolbar (sidebar, clear, copy, the context, live expressions, the filter,
 // the levels, the issues, the gear), the settings Chrome has under its gear,
 // the sidebar, the live expressions pinned at the top, the messages, and
@@ -140,7 +140,7 @@ struct ConsoleToolbar: View {
     /// Copy: the button copies every shown message, one line each; the
     /// chevron beside it opens the picker, whose card shows what each way
     /// would put on the pasteboard, so a wall of stacks is asked for,
-    /// never dragged along as Chromium does with whatever is unfolded.
+    /// never dragged along as a Chromium browser does with whatever is unfolded.
     private var copyPicker: some View {
         HStack(spacing: 0) {
             icon("doc.on.doc", "Copy console") { browser.consoleCopy(panel.shown(log)) }
@@ -587,7 +587,7 @@ enum ConsoleInk {
     static let property = tone(0x881391, 0xE36EEC)
     static let tag = tone(0x881280, 0x5DB0D7)
     static let attribute = tone(0x994500, 0x9BBBDC)
-    /// Elements: an attribute's value, a CSS property's name, a comment, as Chromium's.
+    /// Elements: an attribute's value, a CSS property's name, a comment, as a Chromium browser's.
     static let attributeValue = tone(0x1A1AA6, 0xF29766)
     static let cssName = tone(0xC80000, 0x5DB0D7)
     static let comment = tone(0x236E25, 0x747474)
@@ -790,7 +790,7 @@ struct ConsoleRow: View, Equatable {
         }
     }
 
-    /// A value written inline as Chromium writes it: strings quoted inside
+    /// A value written inline as a Chromium browser writes it: strings quoted inside
     /// objects, numbers blue, an object's preview behind ▶.
     static func inline(_ value: ConsoleValue, top: Bool, link: URL?, open: Bool) -> AttributedString {
         var run: AttributedString

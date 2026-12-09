@@ -40,11 +40,11 @@ struct TabRenameTests {
         })
     }
 
-    @Test func twoTapsOnOneTabOpenTheField() {
-        withTabs(2) { browser, tabs in
-            browser.tapTab(tabs[1])
+    @Test func twoTapsOnOneTabOpenTheField() throws {
+        try withTabs(2) { browser, tabs in
+            try plainTabClick(tabs[1], in: browser)
             #expect(browser.editingTab == nil)
-            browser.tapTab(tabs[1])
+            try plainTabClick(tabs[1], in: browser, at: 1.1)
             #expect(browser.editingTab == tabs[1].id)
             browser.cancelTabEdit()
         }

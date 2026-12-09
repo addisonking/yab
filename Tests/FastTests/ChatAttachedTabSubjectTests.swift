@@ -20,8 +20,8 @@ struct ChatAttachedTabSubjectTests {
 
         init() {
             _ = NSApplication.shared
-            members.restore(url: URL(string: "http://127.0.0.1:9/files/team/members")!, title: "Members – Northwind, Inc. Admin")
-            notion.restore(url: URL(string: "http://127.0.0.1:9/notion/refunds")!, title: "New refund policy")
+            members.restore(url: URL(string: "http://127.0.0.1:9/files/team/members")!, title: "Members – Fluently, Inc. Admin")
+            notion.restore(url: URL(string: "http://127.0.0.1:9/notion/refunds")!, title: "Новая политика возвратов")
             browser.lay([notion, members])
             // The Notion page is in front, as the chat's first page was.
             browser.activeID = notion.id
@@ -47,7 +47,7 @@ struct ChatAttachedTabSubjectTests {
         // A chat already going, begun on the Notion page.
         let session = world.agents.attach(name: "Subject fixture")
         session.nativeOriginTab = world.notion.id
-        world.agents.followUp(session.id, "sam@mail.example\nPlease give them Full Access.",
+        world.agents.followUp(session.id, "reader-five@example.test\nДай им, пожалуйста, Full Access.",
                               with: [.tab(world.members.id)])
         #expect(session.nativeOriginTab == world.members.id,
                 "native_context's taskTargets must name the attached tab, not the page the chat began on")
@@ -71,8 +71,8 @@ struct ChatAttachedTabSubjectTests {
     @Test func aTaskFollowUpWithATabIsNotSentBackToItsOldTabs() {
         let given = "The user points you at their tab abcd1234 (http://127.0.0.1:9/m), \"Members\". "
             + ChatAttachment.subject([])
-        let prompt = Agents.aboutTabsPrompt("Please give them Full Access.", given: given, bypass: false)
-        #expect(prompt.contains("«Please give them Full Access.»"), "the quote holds only their words")
+        let prompt = Agents.aboutTabsPrompt("Дай им, пожалуйста, Full Access.", given: given, bypass: false)
+        #expect(prompt.contains("«Дай им, пожалуйста, Full Access.»"), "the quote holds only their words")
         #expect(!prompt.contains("«The user points you"), "what went with the words stays out of their quote")
         #expect(prompt.contains("Work in the tab they attached"))
         #expect(!prompt.contains("tabs you already have open"),

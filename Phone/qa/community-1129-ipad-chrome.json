@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "community-1129-ipad-chrome",
+  "summary": "iPad All Tabs closes without phone chrome and the Settings card keeps its top inset and outside dismissal",
+  "owner_session": "yab-day-20261125-pr-integration",
+  "origin_commits": [
+    "3f86a9d859a7631b5aa6833a0f428784907151bf"
+  ],
+  "platform": "ios",
+  "paths": [
+    "Phone/Sources/App/TabletWorkspaceView.swift",
+    "Phone/Sources/Design/Metrics.swift",
+    "Phone/Sources/Settings/SettingsLayer.swift",
+    "Phone/Sources/Tabs/TabGalleryLayer.swift",
+    "Phone/Sources/Tabs/TabGalleryLayout.swift",
+    "Phone/Sources/Tabs/TabStack.swift",
+    "Phone/Tests/TabStackTests.swift",
+    "Phone/Tests/TabletWorkspaceTests.swift",
+    "Phone/UITests/TabletLayoutUITests.swift"
+  ],
+  "suites": [
+    "YabPhoneTests.TabletWorkspaceTests",
+    "YabPhoneTests.TabStackTests",
+    "YabPhoneUITests.TabletLayoutUITests"
+  ],
+  "checks": [],
+  "probes": [],
+  "manual": [
+    "On an iPad-sized built app, open All Tabs and select a page: no phone plate, back button or stack circle flashes while the gallery closes. Repeat on iPhone: normal phone chrome remains.",
+    "Open Settings on iPad: the close button clears the card's top edge, and a tap on the dimmed area outside dismisses it. The iPhone presentation keeps its existing behavior.",
+    "Mobile proof remains separate from macOS deferred QA: run the targeted iOS unit/UI suites through Phone/scripts/remote on an allowed simulator and read the transition frames; simulator output does not establish physical-iPad acceptance."
+  ],
+  "needs": [
+    "ios-sim",
+    "xcodegen"
+  ],
+  "avoid_hosts": [
+    "main"
+  ],
+  "request_ids": []
+}

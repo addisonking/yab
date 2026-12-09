@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › Field (Search until 2026-10-25), laid out as a launcher's settings: what it is at the
+/// Settings › Field (Search until 2026-10-25), the way a launcher lays out its Launcher: what it is at the
 /// top, the few switches, then a table of every site Tab can search, its
 /// keyword typed straight into its row and a box to turn it off.
 struct SearchPage: View {

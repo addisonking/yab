@@ -58,7 +58,7 @@ struct MemorySkillsSettingsTests {
     }
 
     @Test func aNoteIsNamedByWhatItSays() {
-        #expect(MemoryShelf.title(path: "USER.md", body: "# User Briefing\n- Sam") == "About you")
+        #expect(MemoryShelf.title(path: "USER.md", body: "# User Briefing\n- Serena") == "About you")
         #expect(MemoryShelf.title(path: "people/jane-doe.md", body: "---\nname: Jane Doe\nkind: person\n---\n## Current") == "Jane Doe")
         #expect(MemoryShelf.title(path: "projects/yab.md", body: "# yab, the browser\n\n- ships Fridays") == "yab, the browser")
         #expect(MemoryShelf.title(path: "concepts/quiet-motion.md", body: "- frequent paths quiet") == "Quiet Motion")

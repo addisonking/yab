@@ -109,8 +109,17 @@ final class QuietSitesTests: XCTestCase {
         // the exceptions that reach it, nothing that blocks.
         let lines = (0..<6).map { "||ads\($0).example^" } + (0..<12).map { "##.slot\($0)" } + ["@@||news.example^$ghide"]
         let split = try XCTUnwrap(Filters.lists(Filters.convert(lines), perList: 8))
-        XCTAssertEqual(split.lists.count, 3)
+        // A bare host produces separate resource and child-frame rules:
+        // twelve blocking rules occupy two lists, then two hiding lists.
+        XCTAssertEqual(split.lists.count, 4)
         XCTAssertEqual(split.hiding, 2)
+        var blockingRules = 0
+        for list in split.lists.dropLast(split.hiding) {
+            let rules = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(list.utf8)) as? [[String: Any]])
+            XCTAssertTrue(rules.allSatisfy { ($0["action"] as? [String: Any])?["type"] as? String == "block" })
+            blockingRules += rules.count
+        }
+        XCTAssertEqual(blockingRules, 12)
         for list in split.lists.suffix(split.hiding) {
             let rules = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(list.utf8)) as? [[String: Any]])
             let actions = Set(rules.map { ($0["action"] as? [String: Any])?["type"] as? String ?? "" })

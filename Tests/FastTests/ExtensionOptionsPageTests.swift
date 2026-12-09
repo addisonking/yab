@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import Fast
 
-/// An options page asked for again brings its open tab forward, a
-/// singleton tab, whatever its fragment (feedback #322).
+/// An options page asked for again brings its open tab forward, as a Chromium browser's
+/// singleton tab does, whatever its fragment (feedback #322).
 @Suite struct ExtensionOptionsPageTests {
     private let page = URL(string: "yab-extension://abc/options/options.html")!
 

@@ -893,6 +893,9 @@ final class Routines: ObservableObject {
         // Carried on in its chat, not in its agent's own thread.
         if fresh, session === resume { session.thread = nil }
         session.routine = trial ? nil : routine.id
+        // A run is a task of its own: its plan out of room or signed out,
+        // another plan takes it, Gemini among them, as a new chat's would.
+        if session.cli == "claude" || session.cli == "codex", session.state == .starting { session.movable = true }
         session.boostOrigin = BoostContributions.pluginID(routine.id)
         if mail != nil { session.mail = true }
         if trial { trials[session.id] = routine }

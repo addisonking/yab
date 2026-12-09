@@ -124,7 +124,7 @@ public final class Journal: @unchecked Sendable {
     /// isn't even decoded (one chat's steps, `chat/…`, among every chat's).
     /// An id in `now` outside them is read on its own.
     ///
-    /// `shown`: a three-way reconcile, as Chromium's sync takes only what the
+    /// `shown`: a three-way reconcile, as a Chromium browser Sync takes only what the
     /// person did as a local change, never a difference from the merged
     /// state. Each record's fields as these files last said them are kept
     /// (`shown` table); a field goes up only when the files changed it since,
@@ -136,13 +136,16 @@ public final class Journal: @unchecked Sendable {
     /// once reconciled this way, the journal stands in for what was shown.
     /// `orphaned`: records missing from `now` removed though the files never
     /// held them.
+    /// `insist`: ids whose fields go up as the files have them even when the
+    /// files didn't change them since they were shown (a seed that came from
+    /// elsewhere over a page this device still holds, register 3060).
     /// `revive`: with `shown`, a record removed elsewhere that the files
     /// still hold unchanged comes back when this says so (given the record
     /// and what the files say); otherwise it stays removed.
     @discardableResult
     public func reconcile(_ collection: String, _ now: [String: [String: Value]], within: ((Record) -> Bool)? = nil,
                           under: Set<String>? = nil, blank: Bool = false, shown: Bool = false,
-                          orphaned: ((Record) -> Bool)? = nil,
+                          orphaned: ((Record) -> Bool)? = nil, insist: Set<String> = [],
                           revive: ((Record, [String: Value]) -> Bool)? = nil) throws -> [Record.Key] {
         try queue.sync {
             let kind = Kind.of(collection)
@@ -173,7 +176,7 @@ public final class Journal: @unchecked Sendable {
                 for (id, fields) in now {
                     var record = have[id]?.0 ?? Record(collection: collection, id: id)
                     var want = fields
-                    if started, let had = have[id]?.0, let was = base[id] {
+                    if started, !insist.contains(id), let had = have[id]?.0, let was = base[id] {
                         // Only what the files changed since they last said
                         // `was`, over the record as it stands. One removed
                         // elsewhere comes back with all the files say: its
@@ -234,6 +237,12 @@ public final class Journal: @unchecked Sendable {
             if a != b { out[name] = a }
         }
         return out
+    }
+
+    /// Whether `collection` was once reconciled with `shown`, so a record
+    /// missing from the files is removed only when they had it.
+    public func showing(_ collection: String) -> Bool {
+        queue.sync { Journal.meta(db, "shown." + collection) != nil }
     }
 
     /// Each record of `collection` as this device's files last said it

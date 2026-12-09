@@ -130,6 +130,7 @@ final class FormRelay: NSObject, PageScriptReceiving {
                 }
             case "draft":
                 tab?.draft = body["on"] as? Bool ?? false
+                tab?.heardTyped(body["kept"], at: (body["url"] as? String).flatMap { URL(string: $0) })
             case "busy":
                 // An AI chat or a builder at work, or done (ChatBusy).
                 if let tab {

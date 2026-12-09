@@ -11,7 +11,7 @@ struct PageMenu {
 };
 static std::map<std::string, PageMenu> pageMenus;
 
-// chrome/app/chrome_command_ids.h, Chromium 156.0.8078.48.
+// chrome/app/chrome_command_ids.h, Chromium 158.0.8127.89 (same values as 156).
 static const int kExtensionCommandFirst = 49000, kExtensionCommandLast = 49999;
 static const int kChromeCommandCopy = 50150, kChromeCommandCut = 50151, kChromeCommandPaste = 50152;
 static const int kChromeCommandSelectAll = 50156;
@@ -120,7 +120,7 @@ static bool OpenPageMenu(Tab* tab, CefRefPtr<CefFrame> frame, CefRefPtr<CefConte
 //   as the native PDF's do (print_find.inc), and the wire carries its path;
 //   the client reads and removes it. Chromium keeps bulk bytes off its
 //   control channel the same way (mojo data pipes and shared memory).
-// A reader asks for a bounded size and JPEG, as Chromium's own image requests
+// A reader asks for a bounded size and JPEG, as a Chromium browser's own image requests
 // for Lens do (ChromeRenderFrameObserver::RequestImageForContextNode).
 class ImageBytes : public CefDownloadImageCallback {
   NSString* request_;

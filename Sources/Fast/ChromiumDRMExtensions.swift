@@ -168,9 +168,20 @@ final class ChromiumDRMExtensionSession {
         guard let core, let activeCore else { return false }
         return control == eventTab && core === activeCore
     }
+    /// The page Chrome would call the active tab of the current window:
+    /// a small window's page while that window is in front (a popup window
+    /// of its own, as Extensions.follow tells WebKit), else the peek up over
+    /// the tab in front, else that tab. Bitwarden opens its inline menu only
+    /// in the page its worker finds active; the row's tab answered for a
+    /// peek and a small window, so their fields got no menu (row 2940).
+    static func frontPage(smallWindow: Tab?, browser: Browser?) -> Tab? {
+        if let smallWindow { return smallWindow }
+        guard let browser, browser.windowPurpose == .normal else { return nil }
+        return browser.peeking ?? browser.active
+    }
     private func activeVirtualTab(_ extensionID: String) -> Any {
-        guard let browser = BrowserWindows.shared.activeBrowser, browser.windowPurpose == .normal,
-              let tab = browser.active, !tab.gone, tab.engineKind == .webKit else { return NSNull() }
+        guard let tab = Self.frontPage(smallWindow: LinkWindow.inFront?.tab, browser: BrowserWindows.shared.activeBrowser),
+              !tab.gone, tab.engineKind == .webKit else { return NSNull() }
         // Zero means the browser selected a WebKit tab, but this worker can't address it.
         guard tab.chromiumProfile == profile, let bridge = pages[tab.id]?.value else { return 0 }
         return bridge.activeNumber(for: extensionID) ?? 0
@@ -409,7 +420,7 @@ final class ChromiumDRMExtensions {
     }
     private func world(_ id: String) -> WKContentWorld { .world(name: "yab-chromium-extension-" + id) }
     private func allowed(_ id: String, _ url: URL) -> Bool {
-        // An extension's own pages are its own trust domain, as in Chrome;
+        // An extension's own pages are its own trust domain, as in a Chromium browser;
         // every other address needs a site grant.
         url.scheme == "chrome-extension" && url.host == id
             || (entries[id]?["grants"] as? [String] ?? []).contains { ChromiumDRMExtensionScripts.matches($0, url: url) }
@@ -422,7 +433,7 @@ final class ChromiumDRMExtensions {
         return number
     }
     /// An extension's own page registers under its real chrome-extension
-    /// URL, the way Chrome reports sender.url. Cores from before the registry
+    /// URL, the way a Chromium browser reports sender.url. Cores from before the registry
     /// took those URLs reject them, and the page embedding the frame stands
     /// in for the sender there.
     private func register(_ id: String, _ url: URL, document: Document, frame: Int, topURL: URL) async throws -> JSONValue {

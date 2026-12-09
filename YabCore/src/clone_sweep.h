@@ -8,7 +8,7 @@
 // real space once an update replaces the app it was cloned from.
 //
 // This finds this app's copies that no running process can own and removes
-// them, as Chromium's own manager means to (its TODO, crbug.com/343784575):
+// them, as a Chromium browser's own manager means to (its TODO, crbug.com/343784575):
 //  - a copy is made by a YabCore after that YabCore started, so one born
 //    before every running YabCore of this bundle id belongs to none. Only
 //    YabCore makes copies; Yab's own processes are no owners (an agent's

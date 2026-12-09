@@ -1,6 +1,6 @@
 import Foundation
 
-// Favorites in ⌘T's field, kept in its root (feedback #67):
+// Favorites in ⌘T's field, as a launcher keeps them in its root (feedback #67):
 // ⇧⌘F on a row keeps it under Favorites in the empty field, right after
 // Now, in your order (⌥⌘↑ and ⌥⌘↓ move it), until ⇧⌘F again takes it out.
 // A place of the field's own, a page, a Quick Action, a command or a page of

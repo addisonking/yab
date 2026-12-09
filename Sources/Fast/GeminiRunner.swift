@@ -33,7 +33,7 @@ enum GeminiSupport {
     Call only this workspace's yab-browser MCP tools through call_mcp_tool. Read each tool's exact schema before calling it; native browser tool names and arguments are different.
     Use open with url, then text with tab to read a page. The text result is already the page's contents. Once it contains the information the user requested, answer from it and stop; do not call snapshot or eval to read the same text again.
     open uses an agent tab even when the same URL or domain is already open. Inspect or work in an existing user tab only when the user explicitly refers to it or gives it as the task's target; do not search their tabs by domain to choose where to work. Read an explicitly given user tab with text or snapshot. Never call eval in that tab; eval is only for tabs this session opened and owns. For eval the required arguments are tab and js, never expr or code. Never close a user's tab.
-    For a button, use snapshot, then click with both tab and ref, then read the changed page with text. If snapshot says e1 button, the click tool's arguments are {"tab":"the returned tab id","ref":"e1"}. Put these arguments inside call_mcp_tool's Arguments field; never call click with empty Arguments {}, an element index, element_id or a native browser tool's parameter names. open requires url; snapshot and text require tab. Native browser tools, shell, files, other MCP servers and subagents remain unavailable. A denied call is not permission to bypass these rules.
+    For a button, use snapshot, then click with both tab and ref, then read the changed page with text. If snapshot says e1 button, the click tool's arguments are {"tab":"the returned tab id","ref":"e1"}. Put these arguments inside call_mcp_tool's Arguments field; never call click with empty Arguments {}, an element index, element_id or a native browser tool's parameter names. open requires url; snapshot and text require tab. To go to another page in a tab you opened, call navigate with Arguments {"tab":"the tab id","url":"https://..."}: tab and url go inside Arguments, next to nothing else; if a call is refused for its arguments, fix them and call the same tool again rather than opening a new tab. Keep few tabs: close each with close once you have read what you need from it. Native browser tools, shell, files, other MCP servers and subagents remain unavailable. A denied call is not permission to bypass these rules.
     """
     nonisolated static let noTools = "Gemini can answer and chat in Yab, but it can't use Yab's tools yet."
     nonisolated static let fromPhone = "Gemini isn't available for chats and tasks from iPhone yet."
@@ -244,7 +244,8 @@ enum GeminiSupport {
 }
 
 /// Incremental NDJSON decoding. A result's counters cover the entire process,
-/// while tool failures remain failures even when the provider says SUCCESS.
+/// while unrecovered tool failures and permission denials remain failures even
+/// when the provider says SUCCESS.
 struct GeminiStream {
     struct Usage: Equatable {
         var input = 0, output = 0, thinking = 0, cached = 0, total = 0
@@ -293,6 +294,7 @@ struct GeminiStream {
     private(set) var authenticationRequired = false
     private var cumulative = Usage()
     private var failure: String?
+    private var unrecoveredToolFailure = false
     private var diagnosticTail = ""
     /// Only unconsumed diagnostics participate in denial detection. Keep the
     /// full tail separately so a later nonzero exit still explains itself.
@@ -323,7 +325,7 @@ struct GeminiStream {
         guard !broken, !active else { throw Failure("Wait for Gemini's result before sending another turn.") }
         guard attachments == 0 else { throw Failure("Gemini attachments are not supported by this text transport.") }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure("A text prompt is required.") }
-        active = true; failure = nil; diagnosticTail = ""; diagnosticScan = ""; steps = [:]; dispatched = [:]; completedSteps = []; deniedNativeSteps = []; turn += 1
+        active = true; failure = nil; unrecoveredToolFailure = false; diagnosticTail = ""; diagnosticScan = ""; steps = [:]; dispatched = [:]; completedSteps = []; deniedNativeSteps = []; turn += 1
         var line = try JSONSerialization.data(withJSONObject: ["event": "user", "message": ["content": text]])
         line.append(0x0A)
         return line
@@ -481,11 +483,20 @@ struct GeminiStream {
                 let output = tool["output"] as? String ?? ""
                 let structured = tool["output"] as? [String: Any]
                     ?? (try? JSONSerialization.jsonObject(with: Data(output.utf8))) as? [String: Any]
-                if state == "ERROR" || error != nil || structured?["isError"] as? Bool == true || Self.denial(output) {
-                    failure = "Gemini could not complete a tool."
+                let structuredText = (structured?["content"] as? [[String: Any]] ?? [])
+                    .compactMap { $0["text"] as? String }.joined(separator: "\n")
+                let outputText = output.isEmpty ? structuredText : output
+                let stepFailed = state == "ERROR" || error != nil || structured?["isError"] as? Bool == true
+                let errorDetail = [error?["type"] as? String, error?["message"] as? String].compactMap { $0 }.joined(separator: " ")
+                let denied = Self.denial(errorDetail) || (stepFailed && Self.denial(outputText))
+                if stepFailed {
                     item.state = .failed
+                    if denied { failure = "Gemini could not complete a tool." }
+                    else { unrecoveredToolFailure = true }
+                } else if state == "DONE" {
+                    unrecoveredToolFailure = false
                 }
-                if !output.isEmpty { item.text = String(output.suffix(ChatItem.outputKept)) }
+                if !outputText.isEmpty { item.text = String(outputText.suffix(ChatItem.outputKept)) }
                 if let message = error?["message"] as? String { item.text = message }
             }
             if item.state != .failed { item.state = state == "DONE" ? .done : .running }
@@ -504,15 +515,18 @@ struct GeminiStream {
             let reportedUsage = baselineKnown ? delta : nil
             baselineKnown = true
             cumulative = used; active = false
-            // A denied native call may be retried through Yab. A failed
-            // Yab tool or the CLI's own error remains a failed result.
+            // A denied native call or recoverable Yab tool error may be retried
+            // through Yab. An unrecovered Yab tool error, a permission-denied Yab
+            // tool, or the CLI's own error remains a failed result.
             let recovered = failure == Self.permissionFailure && recoveredNativeDenial(diagnosticScan)
-            let error = info["error"] as? String ?? (recovered ? nil : failure)
+            let toolFailure = unrecoveredToolFailure ? "Gemini could not complete a tool." : nil
+            let error = info["error"] as? String ?? (recovered ? nil : failure) ?? toolFailure
             let response = info["response"] as? String ?? ""
             // This result consumed the diagnostics seen so far, including
             // a confirmed native denial recovered through Yab. New stderr
             // after it must still be able to fail the final process outcome.
             failure = nil
+            unrecoveredToolFailure = false
             diagnosticScan = ""
             let unfinished = steps.values.contains { $0.state == .running }
             return [.result(Result(conversation: id, status: status, response: response,
@@ -537,6 +551,9 @@ final class GeminiRunner {
         let workspace: URL
         let model: String?
         var effort: String? = nil
+        /// Efforts the selected model accepts, when known from the catalog;
+        /// nil falls back to GeminiModels.efforts.
+        var supportedEfforts: [String]? = nil
         let conversation: String?
         /// Yab's own binary, the MCP server's command.
         let command: String
@@ -647,8 +664,14 @@ final class GeminiRunner {
         /// (GeminiStream.yabTools) stops a tool that slips past them.
         func prepare() throws -> (env: [String: String], cwd: URL) {
             guard model?.isEmpty != true else { throw GeminiStream.Failure("Gemini needs a model name.") }
-            if let effort, !GeminiModels.efforts.contains(effort) {
-                throw GeminiStream.Failure("This Gemini model supports Low, Medium or High effort. Choose one in the model picker and try again.")
+            let allowedEfforts = supportedEfforts ?? GeminiModels.efforts
+            if let effort, !allowedEfforts.contains(effort) {
+                if allowedEfforts.isEmpty {
+                    throw GeminiStream.Failure("This Gemini model doesn't support custom effort. Choose Auto in the effort picker and try again.")
+                }
+                let names = allowedEfforts.map(AgentModels.effortTitle)
+                let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " or " + names.last! : names[0]
+                throw GeminiStream.Failure("This Gemini model supports \(list) effort. Choose one in the model picker and try again.")
             }
             if let mcpArgs {
                 guard GeminiSupport.toolsProven else { throw GeminiStream.Failure(GeminiSupport.noTools) }

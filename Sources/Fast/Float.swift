@@ -370,6 +370,10 @@ final class Floater {
 
     private var ticker: Timer?
     private var listening: Timer?
+    /// The page's own words to read for the subtitles. Chromium's native
+    /// picture has none to give (its captions are the player's, in its
+    /// state): nothing is asked for them five times a second (T386).
+    var pageWords = true
     private var captions: Captions?
     /// Turned off here, for a page with no tracks to turn off: its words
     /// are still read, never drawn.
@@ -746,6 +750,7 @@ final class Floater {
         }
         // Subtitles change with speech, and half a second behind it reads as
         // late; a fifth is under what an eye notices against a mouth.
+        guard pageWords else { return }
         listening = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 // Tucked away, the words aren't shown: the page isn't asked
@@ -1391,13 +1396,14 @@ final class Floater {
     private var glideTuckFrom: CGFloat = 0
     private var glideTuckTo: CGFloat = 0
     /// What is left out past the edge, a video's and a call's alike: the
-    /// tab, all but its last 4 points.
+    /// tab, all but its last 4 points, as the system browser's.
     private var lipWidth: CGFloat { FloatEdgeTab.shown }
     /// Coming out from behind the side rather than going: the picture
     /// clears in another order than it frosted (`TuckLook`).
     private var tuckOut = false
-    /// How the picture looks part of the way behind a side, tuned frame by
-    /// frame at 240 fps. `p` is how far the window has gone, nought out, one tucked; on
+    /// How the picture looks part of the way behind a side, as the system browser's
+    /// picture in picture does it, read off a 240 fps recording frame by
+    /// frame. `p` is how far the window has gone, nought out, one tucked; on
     /// the park spring (`progress`) 0.1 s in is 0.17 of the way.
     ///
     /// Going, from the moment it is let go: the buttons go in the first
@@ -1503,8 +1509,8 @@ final class Floater {
         lip?.edgeAlpha = trayRect == nil ? look.tab : 0
         CATransaction.commit()
         tuckMask = mask
-        // The window's shadow is the shape it has, tucked too: it keeps its
-        // shadow and the hairline AppKit rings it with.
+        // The window's shadow is the shape it has, tucked too, as the system browser's
+        // keeps its shadow and the hairline AppKit rings it with.
         if !panel.hasShadow { panel.hasShadow = true }
         panel.invalidateShadow()
         // A carry can reveal the entire picture before the hand lets go.
@@ -1766,8 +1772,8 @@ final class Floater {
 
     // MARK: - a tucked call's tray
 
-    // Tucked, a call still says what wants you, at its edge
-    // (papers/family-values-motion): the tab is the one surface,
+    // Tucked, a call still says what wants you, at its edge, as a wallet app's
+    // trays do (papers/family-values-motion): the tab is the one surface,
     // grown out from the edge into a tray for someone asking to come in, a
     // message, a hand, and taken back into it; the chevron stays where it
     // is at the screen's edge. Who talks is light along the tab's inner
@@ -1939,7 +1945,7 @@ final class Floater {
         hold(Self.holdTime(item))
     }
 
-    /// The tray's shape to its size for `open`, in one step.
+    /// The tray's shape to its size for `open`, in a wallet app's step.
     private func resize(open: Bool, item: EdgeTray.Item? = nil) {
         guard let tray, let panel, let ground = panel.contentView, let side = parked,
               let item = item ?? tray.item else { return }
@@ -2610,7 +2616,7 @@ final class Floater {
                 playMark.set(!playing, now: window?.isVisible != true)
                 pause.setAccessibilityLabel(playing ? "Pause" : "Play")
                 // Paused or played, the buttons come up, and go again as
-                // ever: paused, the picture is left bare.
+                // ever: paused, the picture is left bare, as the system browser's.
                 poke()
             }
         }
@@ -2757,7 +2763,7 @@ final class Floater {
                 + [speed, words].filter { !$0.isHidden }
         }
         /// Paused or playing, every button goes with the pointer and leaves
-        /// the bare picture. Held up,
+        /// the bare picture, as the system browser's picture in picture does. Held up,
         /// the pause button stays, its spinner turning.
         override var faded: [NSView] { (spinning ? buttons.filter { $0 !== pause } : buttons).map { surface($0) } + [bar, scrubber, note] }
         override var pressable: [NSView] { buttons }
@@ -5224,7 +5230,7 @@ enum Isolate {
       }
 
       // A press asks for a video even when none plays: one paused, or
-      // loaded and not started yet. Big
+      // loaded and not started yet, as the system browser's own button takes it. Big
       // enough to be the thing watched, not an icon or a hidden preview.
       function resting(v) {
         var box = v.getBoundingClientRect();

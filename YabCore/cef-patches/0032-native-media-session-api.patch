@@ -1,3 +1,18 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index 3c6c63e..e59fb98 100644
+--- a/cef/BUILD.gn
++++ b/cef/BUILD.gn
+@@ -649,6 +649,8 @@ source_set("libcef_static") {
+     "libcef/browser/download_manager_delegate.h",
+     "libcef/browser/download_manager_delegate_impl.cc",
+     "libcef/browser/download_manager_delegate_impl.h",
++    "libcef/browser/external_media_session.cc",
++    "libcef/browser/external_media_session.h",
+     "libcef/browser/external_file_dialog.cc",
+     "libcef/browser/external_file_dialog.h",
+     "libcef/browser/file_dialog_manager.cc",
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index f1e8135..609f680 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -55,6 +55,7 @@
@@ -8,10 +23,11 @@
  
  class CefBrowserHost;
  class CefClient;
-@@ -1165,6 +1166,26 @@
+@@ -1196,6 +1197,26 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+   /*--cef(added=experimental)--*/
    virtual CefRefPtr<CefDictionaryValue> GetExternalPageState() = 0;
  
-   ///
++  ///
 +  /// Returns this browser's current native MediaSession snapshot. The native
 +  /// routed frame and committed document own its opaque control token. An
 +  /// unavailable routed frame yields available=false. UI thread only.
@@ -31,16 +47,18 @@
 +  virtual bool SendNativeMediaSessionAction(const CefString& token,
 +      const CefString& action, double seconds) = 0;
 +
-+  ///
+   ///
    /// Requests a page size on that browser's own native geometry endpoint.
    /// Duplicate sizes are idempotent. A shared physical owner is refused.
-   ///
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index e759366..06b9bc7 100644
 --- a/cef/include/cef_display_handler.h
 +++ b/cef/include/cef_display_handler.h
-@@ -203,6 +203,16 @@
+@@ -202,6 +202,16 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
+   virtual void OnAudioStateChanged(CefRefPtr<CefBrowser> browser,
                                      bool audible) {}
  
-   ///
++  ///
 +  /// Called on the UI thread with a full native MediaSession snapshot for
 +  /// this exact browser/request context. Token, frame and document ownership
 +  /// come from the native routed service. available=false retires ownership.
@@ -50,83 +68,11 @@
 +  virtual void OnNativeMediaSessionState(CefRefPtr<CefBrowser> browser,
 +      CefRefPtr<CefDictionaryValue> state) {}
 +
-+  ///
+   ///
    /// Called on the UI thread when the primary page's CSS background color
    /// changes. |has_color| is false when the page has no background color.
-   /// An embedder that hosts the compositor remotely can fill area the page
---- a/cef/libcef/browser/browser_host_base.h
-+++ b/cef/libcef/browser/browser_host_base.h
-@@ -287,6 +287,9 @@
-   bool SetPageFrozen(bool frozen) override;
-   bool FinishNativePrint(const CefString& request) override;
-   CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
-+  CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
-+  bool SendNativeMediaSessionAction(const CefString& token,
-+      const CefString& action, double seconds) override;
-   bool SetExternalPageSize(const CefSize& size) override;
-   bool SetExternalPageVisibility(bool visible) override;
-   bool SetExternalPageFocus(bool focused) override;
---- a/cef/libcef/browser/browser_host_base.cc
-+++ b/cef/libcef/browser/browser_host_base.cc
-@@ -3,6 +3,7 @@
- // found in the LICENSE file.
- 
- #include "cef/libcef/browser/browser_host_base.h"
-+#include "cef/libcef/common/api_version_util.h"
- 
- #include <tuple>
- 
-@@ -1091,6 +1092,20 @@
- #endif
- }
- 
-+
-+CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeMediaSessionState() {
-+  CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
-+      ? contents_delegate_.GetNativeMediaSessionState() : CefDictionaryValue::Create();
-+}
-+
-+bool CefBrowserHostBase::SendNativeMediaSessionAction(const CefString& token,
-+    const CefString& action, double seconds) {
-+  CEF_REQUIRE_UIT_RETURN(false);
-+  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) &&
-+      contents_delegate_.SendNativeMediaSessionAction(token, action, seconds);
-+}
-+
- CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetExternalPageState() {
-   CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
- #if BUILDFLAG(IS_MAC)
---- a/cef/libcef/browser/browser_contents_delegate.h
-+++ b/cef/libcef/browser/browser_contents_delegate.h
-@@ -50,6 +50,8 @@
- // Tracks state and executes client callbacks based on WebContents callbacks.
- // Includes functionality that is shared by Alloy and Chrome styles. Only
- // accessed on the UI thread.
-+class CefExternalMediaSession;
-+
- class CefBrowserContentsDelegate : public content::WebContentsDelegate,
-                                    public content::WebContentsObserver {
-  public:
-@@ -79,6 +81,9 @@
-       delete;
- 
-   void ObserveWebContents(content::WebContents* new_contents);
-+  CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
-+  bool SendNativeMediaSessionAction(const CefString& token,
-+      const CefString& action, double seconds);
- 
-   // Manage observer objects. The observer must either outlive this object or
-   // be removed before destruction.
-@@ -202,6 +207,8 @@
-   void OnFullscreenModeChange(bool fullscreen);
- 
-   void OnStateChanged(State state_changed);
-+  void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
-+  std::unique_ptr<CefExternalMediaSession> external_media_session_;
- 
-   scoped_refptr<CefBrowserInfo> browser_info_;
- 
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 994291e..9671424 100644
 --- a/cef/libcef/browser/browser_contents_delegate.cc
 +++ b/cef/libcef/browser/browser_contents_delegate.cc
 @@ -3,6 +3,8 @@
@@ -138,10 +84,10 @@
  
  #include "base/memory/raw_ptr.h"
  #include "cef/libcef/browser/browser_event_util.h"
-@@ -99,11 +101,17 @@
- 
+@@ -101,11 +103,17 @@ CefBrowserContentsDelegate::~CefBrowserContentsDelegate() = default;
  void CefBrowserContentsDelegate::ObserveWebContents(
      content::WebContents* new_contents) {
+   find_observation_.Reset();
 +  external_media_session_.reset();
  #if BUILDFLAG(IS_MAC)
    external_text_input_.reset();
@@ -156,11 +102,10 @@
  #if BUILDFLAG(IS_MAC)
    if (new_contents && CEF_API_IS_ADDED(CEF_EXPERIMENTAL)) {
      external_text_input_ = std::make_unique<CefExternalTextInput>(
-@@ -137,6 +145,29 @@
-   }
+@@ -145,6 +153,29 @@ void CefBrowserContentsDelegate::OnExternalTextInput(
  }
  #endif
-+
+ 
 +
 +CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::GetNativeMediaSessionState() {
 +  auto state = external_media_session_ ? external_media_session_->State()
@@ -183,81 +128,92 @@
 +    handler->OnNativeMediaSessionState(owner, state);
 +  }
 +}
- 
++
  void CefBrowserContentsDelegate::AddObserver(Observer* observer) {
    observers_.AddObserver(observer);
---- a/cef/BUILD.gn
-+++ b/cef/BUILD.gn
-@@ -616,6 +616,8 @@
-     "libcef/browser/download_manager_delegate.h",
-     "libcef/browser/download_manager_delegate_impl.cc",
-     "libcef/browser/download_manager_delegate_impl.h",
-+    "libcef/browser/external_media_session.cc",
-+    "libcef/browser/external_media_session.h",
-     "libcef/browser/external_file_dialog.cc",
-     "libcef/browser/external_file_dialog.h",
-     "libcef/browser/file_dialog_manager.cc",
---- /dev/null
-+++ b/cef/libcef/browser/external_media_session.h
-@@ -0,0 +1,58 @@
-+// Deferred native MediaSession boundary. Not installed in the active SDK.
-+#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_SESSION_H_
-+#define CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_SESSION_H_
+ }
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 5c25388..45694ae 100644
+--- a/cef/libcef/browser/browser_contents_delegate.h
++++ b/cef/libcef/browser/browser_contents_delegate.h
+@@ -53,6 +53,8 @@ constexpr inline CefBrowserContentsState operator|(
+ // Tracks state and executes client callbacks based on WebContents callbacks.
+ // Includes functionality that is shared by Alloy and Chrome styles. Only
+ // accessed on the UI thread.
++class CefExternalMediaSession;
 +
-+#include "base/functional/callback.h"
-+#include "base/memory/weak_ptr.h"
-+#include "base/unguessable_token.h"
-+#include "cef/include/cef_values.h"
-+#include "content/public/browser/weak_document_ptr.h"
-+#include "content/public/browser/web_contents_observer.h"
-+#include "mojo/public/cpp/bindings/receiver.h"
-+#include "services/media_session/public/mojom/media_session.mojom.h"
+ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+                                    public content::WebContentsObserver,
+                                    public find_in_page::FindResultObserver {
+@@ -83,6 +85,9 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+       delete;
+ 
+   void ObserveWebContents(content::WebContents* new_contents);
++  CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
++  bool SendNativeMediaSessionAction(const CefString& token,
++      const CefString& action, double seconds);
+ 
+   // Manage observer objects. The observer must either outlive this object or
+   // be removed before destruction.
+@@ -208,6 +213,8 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+   void OnFullscreenModeChange(bool fullscreen);
+ 
+   void OnStateChanged(State state_changed);
++  void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
++  std::unique_ptr<CefExternalMediaSession> external_media_session_;
+ 
+   scoped_refptr<CefBrowserInfo> browser_info_;
+ 
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 783cb36..890e1b2 100644
+--- a/cef/libcef/browser/browser_host_base.cc
++++ b/cef/libcef/browser/browser_host_base.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "cef/libcef/browser/browser_host_base.h"
++#include "cef/libcef/common/api_version_util.h"
+ 
+ #include <tuple>
+ 
+@@ -1101,6 +1102,20 @@ bool CefBrowserHostBase::FinishNativePrint(const CefString& request) {
+ #endif
+ }
+ 
 +
-+namespace content { class MediaSession; }
++CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeMediaSessionState() {
++  CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
++      ? contents_delegate_.GetNativeMediaSessionState() : CefDictionaryValue::Create();
++}
 +
-+// UI sequence only. All ownership comes from the original native session's
-+// routed frame. An absent routed frame is unavailable, never the main frame.
-+class CefExternalMediaSession final
-+    : public content::WebContentsObserver,
-+      public media_session::mojom::MediaSessionObserver {
-+ public:
-+  using Changed = base::RepeatingCallback<void(CefRefPtr<CefDictionaryValue>)>;
-+  CefExternalMediaSession(content::WebContents* contents, Changed changed);
-+  ~CefExternalMediaSession() override;
++bool CefBrowserHostBase::SendNativeMediaSessionAction(const CefString& token,
++    const CefString& action, double seconds) {
++  CEF_REQUIRE_UIT_RETURN(false);
++  return CEF_API_IS_ADDED(CEF_EXPERIMENTAL) &&
++      contents_delegate_.SendNativeMediaSessionAction(token, action, seconds);
++}
 +
-+  CefRefPtr<CefDictionaryValue> State();
-+  bool Action(const std::string& token, const std::string& action, double seconds);
-+
-+  void MediaSessionCreated(content::MediaSession* session) override;
-+  void DidFinishNavigation(content::NavigationHandle*) override;
-+  void RenderFrameDeleted(content::RenderFrameHost*) override;
-+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override;
-+  void WebContentsDestroyed() override;
-+
-+  void MediaSessionInfoChanged(media_session::mojom::MediaSessionInfoPtr) override;
-+  void MediaSessionMetadataChanged(
-+      const std::optional<media_session::MediaMetadata>&) override;
-+  void MediaSessionActionsChanged(
-+      const std::vector<media_session::mojom::MediaSessionAction>&) override;
-+  void MediaSessionImagesChanged(
-+      const base::flat_map<media_session::mojom::MediaSessionImageType,
-+                          std::vector<media_session::MediaImage>>&) override;
-+  void MediaSessionPositionChanged(
-+      const std::optional<media_session::MediaPosition>&) override;
-+
-+ private:
-+  void Publish();
-+  void Clear(const char* reason);
-+  Changed changed_;
-+  mojo::Receiver<media_session::mojom::MediaSessionObserver> receiver_{this};
-+  content::WeakDocumentPtr document_;
-+  base::UnguessableToken token_;
-+  base::UnguessableToken registration_;
-+  std::string request_;
-+  base::WeakPtrFactory<CefExternalMediaSession> weak_{this};
-+};
-+
-+#endif
+ CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetExternalPageState() {
+   CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
+ #if BUILDFLAG(IS_MAC)
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index d1d6209..4de7f61 100644
+--- a/cef/libcef/browser/browser_host_base.h
++++ b/cef/libcef/browser/browser_host_base.h
+@@ -292,6 +292,9 @@ class CefBrowserHostBase : public CefBrowserHost,
+   bool SetPageFrozen(bool frozen) override;
+   bool FinishNativePrint(const CefString& request) override;
+   CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
++  CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
++  bool SendNativeMediaSessionAction(const CefString& token,
++      const CefString& action, double seconds) override;
+   bool SetExternalPageSize(const CefSize& size) override;
+   bool SetExternalPageVisibility(bool visible) override;
+   bool SetExternalPageFocus(bool focused) override;
+diff --git a/cef/libcef/browser/external_media_session.cc b/cef/libcef/browser/external_media_session.cc
+new file mode 100644
+index 0000000..834ae0e
 --- /dev/null
 +++ b/cef/libcef/browser/external_media_session.cc
 @@ -0,0 +1,205 @@
@@ -466,3 +422,67 @@
 +void CefExternalMediaSession::MediaSessionActionsChanged(const std::vector<media_session::mojom::MediaSessionAction>&) { Publish(); }
 +void CefExternalMediaSession::MediaSessionImagesChanged(const base::flat_map<media_session::mojom::MediaSessionImageType, std::vector<media_session::MediaImage>>&) { Publish(); }
 +void CefExternalMediaSession::MediaSessionPositionChanged(const std::optional<media_session::MediaPosition>&) { Publish(); }
+diff --git a/cef/libcef/browser/external_media_session.h b/cef/libcef/browser/external_media_session.h
+new file mode 100644
+index 0000000..fa3c031
+--- /dev/null
++++ b/cef/libcef/browser/external_media_session.h
+@@ -0,0 +1,58 @@
++// Deferred native MediaSession boundary. Not installed in the active SDK.
++#ifndef CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_SESSION_H_
++#define CEF_LIBCEF_BROWSER_EXTERNAL_MEDIA_SESSION_H_
++
++#include "base/functional/callback.h"
++#include "base/memory/weak_ptr.h"
++#include "base/unguessable_token.h"
++#include "cef/include/cef_values.h"
++#include "content/public/browser/weak_document_ptr.h"
++#include "content/public/browser/web_contents_observer.h"
++#include "mojo/public/cpp/bindings/receiver.h"
++#include "services/media_session/public/mojom/media_session.mojom.h"
++
++namespace content { class MediaSession; }
++
++// UI sequence only. All ownership comes from the original native session's
++// routed frame. An absent routed frame is unavailable, never the main frame.
++class CefExternalMediaSession final
++    : public content::WebContentsObserver,
++      public media_session::mojom::MediaSessionObserver {
++ public:
++  using Changed = base::RepeatingCallback<void(CefRefPtr<CefDictionaryValue>)>;
++  CefExternalMediaSession(content::WebContents* contents, Changed changed);
++  ~CefExternalMediaSession() override;
++
++  CefRefPtr<CefDictionaryValue> State();
++  bool Action(const std::string& token, const std::string& action, double seconds);
++
++  void MediaSessionCreated(content::MediaSession* session) override;
++  void DidFinishNavigation(content::NavigationHandle*) override;
++  void RenderFrameDeleted(content::RenderFrameHost*) override;
++  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override;
++  void WebContentsDestroyed() override;
++
++  void MediaSessionInfoChanged(media_session::mojom::MediaSessionInfoPtr) override;
++  void MediaSessionMetadataChanged(
++      const std::optional<media_session::MediaMetadata>&) override;
++  void MediaSessionActionsChanged(
++      const std::vector<media_session::mojom::MediaSessionAction>&) override;
++  void MediaSessionImagesChanged(
++      const base::flat_map<media_session::mojom::MediaSessionImageType,
++                          std::vector<media_session::MediaImage>>&) override;
++  void MediaSessionPositionChanged(
++      const std::optional<media_session::MediaPosition>&) override;
++
++ private:
++  void Publish();
++  void Clear(const char* reason);
++  Changed changed_;
++  mojo::Receiver<media_session::mojom::MediaSessionObserver> receiver_{this};
++  content::WeakDocumentPtr document_;
++  base::UnguessableToken token_;
++  base::UnguessableToken registration_;
++  std::string request_;
++  base::WeakPtrFactory<CefExternalMediaSession> weak_{this};
++};
++
++#endif

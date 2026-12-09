@@ -263,6 +263,12 @@ enum Mcp {
     static var reading: Bool { sub && profile == "context_explorer" }
     /// The task has a name, or was asked for one.
     static var named = false
+    /// The agent tabs this session opened and hasn't closed: past a few,
+    /// `open` reminds it to close what it has read and reuse a tab, so a
+    /// research task doesn't fill the user's list (35 Gmail and Vanta tabs
+    /// at once, 2026-12-03).
+    static var held: Set<String> = []
+    static let heldEnough = 4
     private static var inbox: Inbox?
     static var cancelled: Bool { inbox?.cancelled == true }
     /// What the user let agents have beyond the browser, as the browser

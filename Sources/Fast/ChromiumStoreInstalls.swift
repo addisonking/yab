@@ -1,23 +1,23 @@
 import Foundation
 import YabCoreClient
 
-// Store extensions in Chromium are installed from the store as Chromium does
-// it: the CRX the store signed goes through Chromium's own installer (CEF
-// 0021/0022, `extension.installCrx`), so Chromium records it as from the store
+// Store extensions in Chromium are installed the way a Chromium browser installs them from
+// the store: the CRX the store signed goes through Chrome's own installer (CEF
+// 0021/0022, `extension.installCrx`), so Chrome records it as from the store
 // with the store's update_url, and its ExtensionUpdater keeps it current (at
-// start and every five hours).
+// start and every five hours), as in a Chromium browser.
 //
 // Before, Yab loaded the same package as an unpacked folder carrying the
-// store's key. The id was the store's, but Chromium never updates an unpacked
+// store's key. The id was the store's, but Chrome never updates an unpacked
 // extension, and Yab's daily check replaced only the WebKit copy: the Chromium
 // copies of Claude, ChatGPT and BrowserStack ran a version behind the list.
 //
 // Those move over once, in place (ChromiumExtensionSync.moveToStoreInstalls):
 // the store's current CRX is installed over the unpacked one. Same id, so
-// Chromium takes it as an update of that extension: its storage, IndexedDB and
-// local storage stay where they are, and so do Chromium's own settings for it
+// Chrome takes it as an update of that extension: its storage, IndexedDB and
+// local storage stay where they are, and so do Chrome's own settings for it
 // (allowed in private, site access). Pins and the rest live in the one list.
-// Folders a developer loaded stay unpacked, as Chromium keeps them.
+// Folders a developer loaded stay unpacked, as a Chromium browser keeps them.
 
 enum ChromiumStoreInstalls {
     /// developerPrivate's `location` for each.

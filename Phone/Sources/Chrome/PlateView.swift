@@ -345,7 +345,7 @@ extension PlatePaging {
 }
 
 /// One line of words that never shows "…": wider than its room, it keeps
-/// its end (a host's domain) and fades out at its start.
+/// its end (a host's domain) and fades out at its start, as Arc's address.
 final class HeadFadeLabel: UIView {
     let label = UILabel()
     private let fade = CAGradientLayer()

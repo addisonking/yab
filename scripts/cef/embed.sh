@@ -29,8 +29,8 @@ info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
 if not re.fullmatch(r'[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+', info['CFBundleIdentifier']):
     sys.exit('CEF: invalid parent bundle identifier')
 header = (cef / 'include/cef_version.h').read_text()
-if not re.search(r'#define CEF_VERSION_MAJOR\s+156\b', header):
-    sys.exit('CEF: requires CEF 156')
+if not re.search(r'#define CEF_VERSION_MAJOR\s+158\b', header):
+    sys.exit('CEF: requires CEF 158')
 for binary in [helper, cef / 'Release/Chromium Embedded Framework.framework/Chromium Embedded Framework']:
     arch = subprocess.check_output(['lipo', '-archs', str(binary)], text=True).strip()
     if arch != 'arm64':

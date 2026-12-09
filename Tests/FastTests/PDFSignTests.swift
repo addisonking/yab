@@ -9,9 +9,9 @@ import Testing
 // signature put in its box, and the file Done makes, read back with PDFKit.
 @MainActor
 struct PDFSignTests {
-    static let sam: Profile = {
+    static let serena: Profile = {
         var p = Profile()
-        p.name = "Sam Rivera"
+        p.name = "Serena Kirkwood"
         p.role = "Founder"
         p.company = "Yab Labs"
         return p
@@ -19,8 +19,8 @@ struct PDFSignTests {
 
     static let address: StreetAddress = {
         var a = StreetAddress(id: "home")
-        a.name = "Sam Rivera"
-        a.email = "sam@example.com"
+        a.name = "Serena Kirkwood"
+        a.email = "serena@example.com"
         a.phone = "+1 415 555 0100"
         return a
     }()
@@ -82,7 +82,7 @@ struct PDFSignTests {
     }
 
     static func desk(_ document: PDFDocument? = nil, shelf: SignatureShelf? = nil) -> PDFDesk {
-        PDFDesk(document: document ?? contract(), source: URL(string: "https://acme.example/Acme-MSA.pdf"), profile: sam,
+        PDFDesk(document: document ?? contract(), source: URL(string: "https://acme.example/Acme-MSA.pdf"), profile: serena,
                 address: address, today: day, shelf: shelf ?? SignatureMemory())
     }
 
@@ -115,9 +115,9 @@ struct PDFSignTests {
     @Test func offersWhatFormRulesAllow() {
         let boxes = PDFFill.boxes(Self.contract())
         func hint(_ name: String) -> String? {
-            PDFFill.hint(for: boxes.first { $0.name == name }!, profile: Self.sam, address: Self.address, today: Self.day)
+            PDFFill.hint(for: boxes.first { $0.name == name }!, profile: Self.serena, address: Self.address, today: Self.day)
         }
-        #expect(hint("Name") == "Sam Rivera")
+        #expect(hint("Name") == "Serena Kirkwood")
         #expect(hint("Title") == "Founder")
         #expect(hint("Date") == "October 20, 2026")
         // "Company size" is never your company.
@@ -133,11 +133,11 @@ struct PDFSignTests {
             w.fieldName = "f"
             return PDFBox(annotation: w, page: 0, kind: .text, name: "f", label: label)
         }
-        func hint(_ label: String) -> String? { PDFFill.hint(for: box(label), profile: Self.sam, address: Self.address, today: Self.day) }
-        #expect(hint("Email") == "sam@example.com")
+        func hint(_ label: String) -> String? { PDFFill.hint(for: box(label), profile: Self.serena, address: Self.address, today: Self.day) }
+        #expect(hint("Email") == "serena@example.com")
         #expect(hint("Phone number") == "+1 415 555 0100")
-        #expect(hint("First name") == "Sam")
-        #expect(hint("Last name") == "Rivera")
+        #expect(hint("First name") == "Serena")
+        #expect(hint("Last name") == "Kirkwood")
         #expect(hint("Company") == "Yab Labs")
         #expect(hint("Company name") == "Yab Labs")
         #expect(hint("Date of birth") == nil)
@@ -151,9 +151,9 @@ struct PDFSignTests {
         let desk = Self.desk()
         #expect(desk.mode == .fill)
         #expect(desk.current == Self.index(desk, "Name"))
-        #expect(desk.ghostWords == "Sam Rivera")
+        #expect(desk.ghostWords == "Serena Kirkwood")
         desk.enter()
-        #expect(desk.boxes[Self.index(desk, "Name")].value == "Sam Rivera")
+        #expect(desk.boxes[Self.index(desk, "Name")].value == "Serena Kirkwood")
         // Tab goes on to the next box words go in: past the tick.
         #expect(desk.current == Self.index(desk, "size"))
         #expect(desk.ghostWords == nil)
@@ -234,7 +234,7 @@ struct PDFSignTests {
         let desk = Self.desk(shelf: shelf)
         desk.set(.sign)
         #expect(desk.sheet)
-        #expect(desk.pad.name == "Sam Rivera")
+        #expect(desk.pad.name == "Serena Kirkwood")
         desk.pad.way = .mouse
         desk.pad.ink = { var ink = PenInk(); ink.begin(CGPoint(x: 20, y: 40), at: 0); for i in 1...30 { ink.add(CGPoint(x: 20 + Double(i) * 8, y: 40 + Double(i % 5) * 6), at: Double(i) * 0.01) }; return ink }()
         desk.finishSheet()
@@ -273,11 +273,11 @@ struct PDFSignTests {
     }
 
     @Test func aTypedSignatureIsAPicture() {
-        let png = Signature.picture(typing: "Sam Rivera", hand: SignatureInk.hands[0])
+        let png = Signature.picture(typing: "Serena Kirkwood", hand: SignatureInk.hands[0])
         #expect(png != nil)
         let signature = Signature(id: "Yab Signature 1", png: png!)
         #expect(signature.size.width > signature.size.height * 2)
-        #expect(SignatureSheetModel.initials(of: "Sam Rivera") == "S.R.")
+        #expect(SignatureSheetModel.initials(of: "Serena Kirkwood") == "S.K.")
     }
 
     @Test func inkThinsAsItSpeedsUp() {
@@ -307,7 +307,7 @@ struct PDFSignTests {
 
         let shelf = SignatureMemory()
         shelf.keep(Self.signature(), initials: false)
-        let desk = PDFDesk(document: PDFDocument(url: original)!, source: original, profile: Self.sam, address: Self.address,
+        let desk = PDFDesk(document: PDFDocument(url: original)!, source: original, profile: Self.serena, address: Self.address,
                            today: Self.day, shelf: shelf)
         desk.enter() // Name
         desk.step(1) // past Company size
@@ -329,7 +329,7 @@ struct PDFSignTests {
         // No form left to change.
         #expect(page.annotations.isEmpty)
         let words = page.string ?? ""
-        #expect(words.contains("Sam Rivera"))
+        #expect(words.contains("Serena Kirkwood"))
         #expect(words.contains("Founder"))
         #expect(words.contains("October 20, 2026"))
         #expect(words.contains("Countersigned"))

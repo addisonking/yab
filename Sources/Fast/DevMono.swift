@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// The face DevTools sets code in. As in Chromium, whose DevTools has no font
+/// The face DevTools sets code in. As in a Chromium browser, whose DevTools has no font
 /// setting of its own and sets code in CSS `monospace`, which is the
 /// browser's Fixed-width font (Settings > Appearance > Customize fonts):
 /// Yab's Fixed-width font (Appearance > Fonts > Customize…) is DevTools'

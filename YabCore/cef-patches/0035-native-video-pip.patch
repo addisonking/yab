@@ -1,6 +1,8 @@
+diff --git a/cef/BUILD.gn b/cef/BUILD.gn
+index e24c15d..f7e2518 100644
 --- a/cef/BUILD.gn
 +++ b/cef/BUILD.gn
-@@ -1128,6 +1128,8 @@
+@@ -1165,6 +1165,8 @@ source_set("libcef_static") {
        "libcef/browser/views/external_print.h",
        "libcef/browser/views/external_host_mac.h",
        "libcef/browser/views/external_host_mac.mm",
@@ -9,49 +11,8 @@
        "libcef/browser/views/external_text_input.h",
        "libcef/browser/views/external_text_input.cc",
        "libcef/browser/views/external_text_value.h",
---- a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
-+++ b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
-@@ -5,6 +5,7 @@
- #include "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.h"
- 
- #include <set>
-+#include "content/public/browser/external_pip_routes.h"
- #include <utility>
- 
- #include "components/viz/common/surfaces/surface_id.h"
-@@ -337,6 +338,8 @@
-       service, player_id, std::move(player_remote),
-       session_remote->InitWithNewPipeAndPassReceiver(), std::move(observer));
- 
-+  external_pip::Begin(web_contents(), RenderFrameHost::FromID(player_id.frame_routing_id));
-+
-   // There can be a window already if this session is replacing an old one,
-   // without the old one being closed first.
-   if (!window_) {
-@@ -389,6 +392,7 @@
-   if (!active_session_ || active_session_->service() != service)
-     return;
- 
-+  external_pip::End(web_contents());
-   active_session_->Shutdown();
-   active_session_ = nullptr;
-   pip_session_media_position_ = std::nullopt;
-@@ -658,6 +662,7 @@
- }
- 
- void VideoPictureInPictureWindowControllerImpl::WebContentsDestroyed() {
-+  external_pip::End(web_contents());
-   if (window_) {
-     window_->Close();
-   }
-@@ -676,6 +681,7 @@
-         /*triggered_by_user=*/false);
-   }
- 
-+  external_pip::End(web_contents());
-   active_session_->Shutdown();
-   active_session_ = nullptr;
-   pip_session_media_position_ = std::nullopt;
+diff --git a/cef/include/cef_browser.h b/cef/include/cef_browser.h
+index 41a731e..f00b9da 100644
 --- a/cef/include/cef_browser.h
 +++ b/cef/include/cef_browser.h
 @@ -57,6 +57,7 @@
@@ -62,10 +23,11 @@
  
  class CefBrowserHost;
  class CefClient;
-@@ -1183,6 +1184,26 @@
+@@ -1214,6 +1215,26 @@ class CefBrowserHost : public virtual CefBaseRefCounted {
+   /*--cef(added=experimental)--*/
    virtual CefRefPtr<CefDictionaryValue> GetNativeCaptureState() = 0;
  
-   ///
++  ///
 +  /// Returns the original native video-PiP session's exact requesting document,
 +  /// opaque session token and independent overlay compositor surface. No main
 +  /// frame inference, page reparenting, polling or video duplication is used.
@@ -85,118 +47,35 @@
 +  virtual bool ControlNativeVideoPiP(const CefString& token,
 +      const CefString& action, const CefSize& size) = 0;
 +
-+  ///
+   ///
    /// Dispatches original capture stop callbacks in this browser. Kind is
    /// userMedia or screen. Requires the exact current opaque capture token.
-   /// True means dispatched; native state events establish completion.
---- a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
-+++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
-@@ -5,6 +5,7 @@
- #include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"
+diff --git a/cef/include/cef_display_handler.h b/cef/include/cef_display_handler.h
+index 36dcd24..cf42b0d 100644
+--- a/cef/include/cef_display_handler.h
++++ b/cef/include/cef_display_handler.h
+@@ -222,6 +222,16 @@ class CefDisplayHandler : public virtual CefBaseRefCounted {
+   virtual void OnNativeCaptureState(CefRefPtr<CefBrowser> browser,
+       CefRefPtr<CefDictionaryValue> state) {}
  
- #include <memory>
-+#include "content/public/browser/external_pip_routes.h"
- #include <string>
- 
- #include "base/check.h"
-@@ -423,7 +424,15 @@
- // static
- std::unique_ptr<content::VideoOverlayWindow> CreateVideoOverlayWindow(
-     content::VideoPictureInPictureWindowController* controller) {
--  return VideoOverlayWindowViews::Create(controller);
-+  auto window = VideoOverlayWindowViews::Create(controller);
-+  if (window) window->BindExternalHost();
-+  return window;
-+}
++  ///
++  /// Native original video-PiP session/surface state for this exact browser.
++  /// Native document/frame/session ownership and surfaceReady are explicit.
++  /// An inactive state retires the previous token and compositor context.
++  /// UI thread only; macOS only.
++  ///
++  /*--cef(added=experimental)--*/
++  virtual void OnNativeVideoPiPState(CefRefPtr<CefBrowser> browser,
++      CefRefPtr<CefDictionaryValue> state) {}
 +
-+bool VideoOverlayWindowViews::BindExternalHost() {
-+  externally_hosted_ = content::external_pip::Bind(controller_->GetWebContents(), this);
-+  if (externally_hosted_) SetPlaybackControlsVisibility(false);
-+  return externally_hosted_;
- }
- 
- VideoOverlayWindowViews::VideoOverlayWindowViews(
-@@ -777,6 +786,7 @@
- 
- void VideoOverlayWindowViews::UpdateControlsVisibility(bool is_visible,
-                                                        bool should_animate) {
-+  if (externally_hosted_) { is_visible = false; should_animate = false; }
-   if (is_moving_) {
-     // If we've already queued a visibility change for the same visibility, then
-     // only animate if both should animate (which matches what would have
-@@ -1472,6 +1482,8 @@
-       gfx::Rect(gfx::Point(0, 0), GetBounds().size()));
-   video_view_->SetBoundsRect(video_bounds);
-   video_view_->layer()->AsSurface()->SetSurfaceSize(video_bounds.size());
-+  if (externally_hosted_) content::external_pip::Geometry(controller_->GetWebContents(),
-+      video_bounds, natural_size_, std::string());
- 
-   if (IsOverlayViewShown()) {
-     overlay_view_->SetBoundsRect(gfx::Rect(GetBounds().size()));
-@@ -1972,7 +1984,7 @@
- }
- 
- void VideoOverlayWindowViews::SetSurfaceId(const viz::SurfaceId& surface_id) {
--  if (!show_playback_controls_) {
-+  if (!show_playback_controls_ && !externally_hosted_) {
-     show_playback_controls_ = true;
-     OnUpdateControlsBounds();
-   }
-@@ -1991,6 +2003,8 @@
-   video_surface->SetShowSurface(surface_id, GetBounds().size(),
-                                 cc::DeadlinePolicy::UseDefaultDeadline(),
-                                 /*stretch_content_to_fill_bounds=*/true);
-+  if (externally_hosted_) content::external_pip::Geometry(controller_->GetWebContents(),
-+      video_view_->bounds(), natural_size_, surface_id.ToString());
- }
- 
- void VideoOverlayWindowViews::SetPlaybackControlsVisibility(bool is_visible) {
---- a/cef/libcef/browser/browser_contents_delegate.h
-+++ b/cef/libcef/browser/browser_contents_delegate.h
-@@ -21,6 +21,7 @@
- class CefClient;
- #if BUILDFLAG(IS_MAC)
- class CefExternalTextInput;
-+class CefExternalPiP;
- struct CefExternalTextSnapshot;
- #endif
- 
-@@ -84,6 +85,9 @@
-   void ObserveWebContents(content::WebContents* new_contents);
-   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
-   CefRefPtr<CefDictionaryValue> GetNativeCaptureState();
-+  CefRefPtr<CefDictionaryValue> GetNativeVideoPiPState();
-+  bool ControlNativeVideoPiP(const CefString& token, const CefString& action,
-+      const CefSize& size);
-   bool StopNativeCapture(const CefString& token, const CefString& kind);
-   bool SendNativeMediaSessionAction(const CefString& token,
-       const CefString& action, double seconds);
-@@ -213,6 +217,10 @@
-   void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
-   std::unique_ptr<CefExternalMediaSession> external_media_session_;
-   std::unique_ptr<CefExternalCapture> external_capture_;
-+#if BUILDFLAG(IS_MAC)
-+  std::unique_ptr<CefExternalPiP> external_pip_;
-+#endif
-+  void OnNativeVideoPiPState(CefRefPtr<CefDictionaryValue> state);
-   void OnNativeCaptureState(CefRefPtr<CefDictionaryValue> state);
- 
-   scoped_refptr<CefBrowserInfo> browser_info_;
---- a/cef/libcef/browser/browser_host_base.h
-+++ b/cef/libcef/browser/browser_host_base.h
-@@ -289,6 +289,9 @@
-   CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
-   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
-   CefRefPtr<CefDictionaryValue> GetNativeCaptureState() override;
-+  CefRefPtr<CefDictionaryValue> GetNativeVideoPiPState() override;
-+  bool ControlNativeVideoPiP(const CefString& token, const CefString& action,
-+      const CefSize& size) override;
-   bool StopNativeCapture(const CefString& token, const CefString& kind) override;
-   bool SendNativeMediaSessionAction(const CefString& token,
-       const CefString& action, double seconds) override;
+   ///
+   /// Called on the UI thread when the primary page's CSS background color
+   /// changes. |has_color| is false when the page has no background color.
+diff --git a/cef/libcef/browser/browser_contents_delegate.cc b/cef/libcef/browser/browser_contents_delegate.cc
+index 866a40a..f756bff 100644
 --- a/cef/libcef/browser/browser_contents_delegate.cc
 +++ b/cef/libcef/browser/browser_contents_delegate.cc
-@@ -42,6 +42,7 @@
+@@ -43,6 +43,7 @@
  #if BUILDFLAG(IS_MAC)
  #include "base/functional/bind.h"
  #include "cef/libcef/browser/views/external_host_mac.h"
@@ -204,17 +83,17 @@
  #include "cef/libcef/browser/views/external_text_input.h"
  #include "cef/libcef/browser/views/external_text_value.h"
  #endif
-@@ -102,6 +103,9 @@
- 
+@@ -104,6 +105,9 @@ CefBrowserContentsDelegate::~CefBrowserContentsDelegate() = default;
  void CefBrowserContentsDelegate::ObserveWebContents(
      content::WebContents* new_contents) {
+   find_observation_.Reset();
 +#if BUILDFLAG(IS_MAC)
 +  external_pip_.reset();
 +#endif
    external_capture_.reset();
    external_media_session_.reset();
  #if BUILDFLAG(IS_MAC)
-@@ -110,6 +114,11 @@
+@@ -112,6 +116,11 @@ void CefBrowserContentsDelegate::ObserveWebContents(
  #endif
    WebContentsObserver::Observe(new_contents);
    if (new_contents && CEF_API_IS_ADDED(CEF_EXPERIMENTAL)) {
@@ -226,11 +105,10 @@
      external_capture_ = std::make_unique<CefExternalCapture>(new_contents,
          base::BindRepeating(&CefBrowserContentsDelegate::OnNativeCaptureState,
                             base::Unretained(this)));
-@@ -151,6 +160,33 @@
- }
+@@ -159,6 +168,33 @@ void CefBrowserContentsDelegate::OnExternalTextInput(
  #endif
  
-+
+ 
 +CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::GetNativeVideoPiPState() {
 +  auto state = CefDictionaryValue::Create();
 +#if BUILDFLAG(IS_MAC)
@@ -257,30 +135,48 @@
 +    handler->OnNativeVideoPiPState(owner, state);
 +  }
 +}
- 
++
  CefRefPtr<CefDictionaryValue> CefBrowserContentsDelegate::GetNativeCaptureState() {
    auto state = external_capture_ ? external_capture_->State() : CefDictionaryValue::Create();
---- a/chrome/browser/ui/views/overlay/video_overlay_window_views.h
-+++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
-@@ -72,6 +72,7 @@
-   VideoOverlayWindowViews& operator=(const VideoOverlayWindowViews&) = delete;
+   if (auto owner = browser()) state->SetInt("browserId", owner->GetIdentifier());
+diff --git a/cef/libcef/browser/browser_contents_delegate.h b/cef/libcef/browser/browser_contents_delegate.h
+index 3e4cd18..665b2c0 100644
+--- a/cef/libcef/browser/browser_contents_delegate.h
++++ b/cef/libcef/browser/browser_contents_delegate.h
+@@ -24,6 +24,7 @@ class CefBrowserPlatformDelegate;
+ class CefClient;
+ #if BUILDFLAG(IS_MAC)
+ class CefExternalTextInput;
++class CefExternalPiP;
+ struct CefExternalTextSnapshot;
+ #endif
  
-   ~VideoOverlayWindowViews() override;
-+  bool BindExternalHost();
+@@ -88,6 +89,9 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+   void ObserveWebContents(content::WebContents* new_contents);
+   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState();
+   CefRefPtr<CefDictionaryValue> GetNativeCaptureState();
++  CefRefPtr<CefDictionaryValue> GetNativeVideoPiPState();
++  bool ControlNativeVideoPiP(const CefString& token, const CefString& action,
++      const CefSize& size);
+   bool StopNativeCapture(const CefString& token, const CefString& kind);
+   bool SendNativeMediaSessionAction(const CefString& token,
+       const CefString& action, double seconds);
+@@ -219,6 +223,10 @@ class CefBrowserContentsDelegate : public content::WebContentsDelegate,
+   void OnNativeMediaSessionState(CefRefPtr<CefDictionaryValue> state);
+   std::unique_ptr<CefExternalMediaSession> external_media_session_;
+   std::unique_ptr<CefExternalCapture> external_capture_;
++#if BUILDFLAG(IS_MAC)
++  std::unique_ptr<CefExternalPiP> external_pip_;
++#endif
++  void OnNativeVideoPiPState(CefRefPtr<CefDictionaryValue> state);
+   void OnNativeCaptureState(CefRefPtr<CefDictionaryValue> state);
  
-   enum class WindowQuadrant { kBottomLeft, kBottomRight, kTopLeft, kTopRight };
- 
-@@ -584,6 +585,7 @@
- 
-   // True if the playback controls should be visible.
-   bool show_playback_controls_ = true;
-+  bool externally_hosted_ = false;
- 
-   base::WeakPtrFactory<VideoOverlayWindowViews> weak_factory_{this};
- };
+   scoped_refptr<CefBrowserInfo> browser_info_;
+diff --git a/cef/libcef/browser/browser_host_base.cc b/cef/libcef/browser/browser_host_base.cc
+index 07f05ee..56940c0 100644
 --- a/cef/libcef/browser/browser_host_base.cc
 +++ b/cef/libcef/browser/browser_host_base.cc
-@@ -1093,6 +1093,18 @@
+@@ -1103,6 +1103,18 @@ bool CefBrowserHostBase::FinishNativePrint(const CefString& request) {
  }
  
  
@@ -299,80 +195,23 @@
  CefRefPtr<CefDictionaryValue> CefBrowserHostBase::GetNativeCaptureState() {
    CEF_REQUIRE_UIT_RETURN(CefDictionaryValue::Create());
    return CEF_API_IS_ADDED(CEF_EXPERIMENTAL)
---- a/cef/include/cef_display_handler.h
-+++ b/cef/include/cef_display_handler.h
-@@ -223,6 +223,16 @@
-       CefRefPtr<CefDictionaryValue> state) {}
- 
-   ///
-+  /// Native original video-PiP session/surface state for this exact browser.
-+  /// Native document/frame/session ownership and surfaceReady are explicit.
-+  /// An inactive state retires the previous token and compositor context.
-+  /// UI thread only; macOS only.
-+  ///
-+  /*--cef(added=experimental)--*/
-+  virtual void OnNativeVideoPiPState(CefRefPtr<CefBrowser> browser,
-+      CefRefPtr<CefDictionaryValue> state) {}
-+
-+  ///
-   /// Called on the UI thread when the primary page's CSS background color
-   /// changes. |has_color| is false when the page has no background color.
-   /// An embedder that hosts the compositor remotely can fill area the page
---- /dev/null
-+++ b/content/public/browser/external_pip_routes.h
-@@ -0,0 +1,52 @@
-+// Original native video-PiP owner/widget routing. UI sequence only.
-+#ifndef CONTENT_PUBLIC_BROWSER_EXTERNAL_PIP_ROUTES_H_
-+#define CONTENT_PUBLIC_BROWSER_EXTERNAL_PIP_ROUTES_H_
-+#include <map>
-+#include <string>
-+#include <utility>
-+#include "base/functional/callback.h"
-+#include "base/no_destructor.h"
-+#include "base/unguessable_token.h"
-+#include "ui/gfx/geometry/rect.h"
-+#include "ui/gfx/geometry/size.h"
-+namespace views { class Widget; }
-+namespace content {
-+class WebContents;
-+class RenderFrameHost;
-+namespace external_pip {
-+struct Route {
-+  base::UnguessableToken registration;
-+  base::RepeatingCallback<void(RenderFrameHost*)> begin;
-+  base::RepeatingCallback<bool(views::Widget*)> bind;
-+  base::RepeatingCallback<void(const gfx::Rect&, const gfx::Size&, const std::string&)> geometry;
-+  base::RepeatingClosure end;
-+};
-+inline std::map<WebContents*, Route>& Routes() {
-+  static base::NoDestructor<std::map<WebContents*, Route>> routes;
-+  return *routes;
-+}
-+inline void Register(WebContents* owner, Route route) { Routes().insert_or_assign(owner, std::move(route)); }
-+inline void Remove(WebContents* owner, const base::UnguessableToken& registration) {
-+  auto found = Routes().find(owner);
-+  if (found != Routes().end() && found->second.registration == registration) Routes().erase(found);
-+}
-+inline void Begin(WebContents* owner, RenderFrameHost* frame) {
-+  auto found = Routes().find(owner);
-+  if (found != Routes().end()) found->second.begin.Run(frame);
-+}
-+inline bool Bind(WebContents* owner, views::Widget* widget) {
-+  auto found = Routes().find(owner);
-+  return found != Routes().end() && found->second.bind.Run(widget);
-+}
-+inline void Geometry(WebContents* owner, const gfx::Rect& crop, const gfx::Size& natural,
-+                     const std::string& surface) {
-+  auto found = Routes().find(owner);
-+  if (found != Routes().end()) found->second.geometry.Run(crop, natural, surface);
-+}
-+inline void End(WebContents* owner) {
-+  auto found = Routes().find(owner);
-+  if (found != Routes().end()) found->second.end.Run();
-+}
-+}  // namespace external_pip
-+}  // namespace content
-+#endif
+diff --git a/cef/libcef/browser/browser_host_base.h b/cef/libcef/browser/browser_host_base.h
+index d45307e..fb06402 100644
+--- a/cef/libcef/browser/browser_host_base.h
++++ b/cef/libcef/browser/browser_host_base.h
+@@ -294,6 +294,9 @@ class CefBrowserHostBase : public CefBrowserHost,
+   CefRefPtr<CefDictionaryValue> GetExternalPageState() override;
+   CefRefPtr<CefDictionaryValue> GetNativeMediaSessionState() override;
+   CefRefPtr<CefDictionaryValue> GetNativeCaptureState() override;
++  CefRefPtr<CefDictionaryValue> GetNativeVideoPiPState() override;
++  bool ControlNativeVideoPiP(const CefString& token, const CefString& action,
++      const CefSize& size) override;
+   bool StopNativeCapture(const CefString& token, const CefString& kind) override;
+   bool SendNativeMediaSessionAction(const CefString& token,
+       const CefString& action, double seconds) override;
+diff --git a/cef/libcef/browser/views/external_pip_mac.h b/cef/libcef/browser/views/external_pip_mac.h
+new file mode 100644
+index 0000000..fd24cdf
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_pip_mac.h
 @@ -0,0 +1,58 @@
@@ -434,6 +273,9 @@
 +  base::WeakPtrFactory<CefExternalPiP> weak_{this};
 +};
 +#endif
+diff --git a/cef/libcef/browser/views/external_pip_mac.mm b/cef/libcef/browser/views/external_pip_mac.mm
+new file mode 100644
+index 0000000..1c349b5
 --- /dev/null
 +++ b/cef/libcef/browser/views/external_pip_mac.mm
 @@ -0,0 +1,149 @@
@@ -586,3 +428,190 @@
 +  content::external_pip::Remove(web_contents(), registration_); ClearWidget();
 +  Observe(nullptr); reason_="browser-closed"; End();
 +}
+diff --git a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
+index a20b962..8f1e84f 100644
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"
+ 
+ #include <memory>
++#include "content/public/browser/external_pip_routes.h"
+ #include <string>
+ 
+ #include "base/check.h"
+@@ -423,7 +424,15 @@ std::unique_ptr<VideoOverlayWindowViews> VideoOverlayWindowViews::Create(
+ // static
+ std::unique_ptr<content::VideoOverlayWindow> CreateVideoOverlayWindow(
+     content::VideoPictureInPictureWindowController* controller) {
+-  return VideoOverlayWindowViews::Create(controller);
++  auto window = VideoOverlayWindowViews::Create(controller);
++  if (window) window->BindExternalHost();
++  return window;
++}
++
++bool VideoOverlayWindowViews::BindExternalHost() {
++  externally_hosted_ = content::external_pip::Bind(controller_->GetWebContents(), this);
++  if (externally_hosted_) SetPlaybackControlsVisibility(false);
++  return externally_hosted_;
+ }
+ 
+ VideoOverlayWindowViews::VideoOverlayWindowViews(
+@@ -777,6 +786,7 @@ bool VideoOverlayWindowViews::AreControlsVisible() const {
+ 
+ void VideoOverlayWindowViews::UpdateControlsVisibility(bool is_visible,
+                                                        bool should_animate) {
++  if (externally_hosted_) { is_visible = false; should_animate = false; }
+   if (is_moving_) {
+     // If we've already queued a visibility change for the same visibility, then
+     // only animate if both should animate (which matches what would have
+@@ -1472,6 +1482,8 @@ void VideoOverlayWindowViews::UpdateLayerBoundsWithLetterboxing(
+       gfx::Rect(gfx::Point(0, 0), GetBounds().size()));
+   video_view_->SetBoundsRect(video_bounds);
+   video_view_->layer()->AsSurface()->SetSurfaceSize(video_bounds.size());
++  if (externally_hosted_) content::external_pip::Geometry(controller_->GetWebContents(),
++      video_bounds, natural_size_, std::string());
+ 
+   if (IsOverlayViewShown()) {
+     overlay_view_->SetBoundsRect(gfx::Rect(GetBounds().size()));
+@@ -1974,7 +1986,7 @@ void VideoOverlayWindowViews::SetFaviconImages(
+ }
+ 
+ void VideoOverlayWindowViews::SetSurfaceId(const viz::SurfaceId& surface_id) {
+-  if (!show_playback_controls_) {
++  if (!show_playback_controls_ && !externally_hosted_) {
+     show_playback_controls_ = true;
+     OnUpdateControlsBounds();
+   }
+@@ -1993,6 +2005,8 @@ void VideoOverlayWindowViews::SetSurfaceId(const viz::SurfaceId& surface_id) {
+   video_surface->SetShowSurface(surface_id, GetBounds().size(),
+                                 cc::DeadlinePolicy::UseDefaultDeadline(),
+                                 /*stretch_content_to_fill_bounds=*/true);
++  if (externally_hosted_) content::external_pip::Geometry(controller_->GetWebContents(),
++      video_view_->bounds(), natural_size_, surface_id.ToString());
+ }
+ 
+ void VideoOverlayWindowViews::SetPlaybackControlsVisibility(bool is_visible) {
+diff --git a/chrome/browser/ui/views/overlay/video_overlay_window_views.h b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
+index 222a516..5c9f83f 100644
+--- a/chrome/browser/ui/views/overlay/video_overlay_window_views.h
++++ b/chrome/browser/ui/views/overlay/video_overlay_window_views.h
+@@ -72,6 +72,7 @@ class VideoOverlayWindowViews : public content::VideoOverlayWindow,
+   VideoOverlayWindowViews& operator=(const VideoOverlayWindowViews&) = delete;
+ 
+   ~VideoOverlayWindowViews() override;
++  bool BindExternalHost();
+ 
+   enum class WindowQuadrant { kBottomLeft, kBottomRight, kTopLeft, kTopRight };
+ 
+@@ -584,6 +585,7 @@ class VideoOverlayWindowViews : public content::VideoOverlayWindow,
+ 
+   // True if the playback controls should be visible.
+   bool show_playback_controls_ = true;
++  bool externally_hosted_ = false;
+ 
+   base::WeakPtrFactory<VideoOverlayWindowViews> weak_factory_{this};
+ };
+diff --git a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
+index 97bcf57..6f2bf9b 100644
+--- a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
++++ b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
+@@ -5,6 +5,7 @@
+ #include "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.h"
+ 
+ #include <set>
++#include "content/public/browser/external_pip_routes.h"
+ #include <utility>
+ 
+ #include "base/memory/weak_ptr.h"
+@@ -346,6 +347,8 @@ PictureInPictureResult VideoPictureInPictureWindowControllerImpl::StartSession(
+       service, player_id, std::move(player_remote),
+       session_remote->InitWithNewPipeAndPassReceiver(), std::move(observer));
+ 
++  external_pip::Begin(web_contents(), RenderFrameHost::FromID(player_id.frame_routing_id));
++
+   // There can be a window already if this session is replacing an old one,
+   // without the old one being closed first.
+   if (!window_) {
+@@ -398,6 +401,7 @@ void VideoPictureInPictureWindowControllerImpl::OnServiceDeleted(
+   if (!active_session_ || active_session_->service() != service)
+     return;
+ 
++  external_pip::End(web_contents());
+   active_session_->Shutdown();
+   active_session_ = nullptr;
+   pip_session_media_position_ = std::nullopt;
+@@ -676,6 +680,7 @@ void VideoPictureInPictureWindowControllerImpl::MediaMutedStatusChanged(
+ }
+ 
+ void VideoPictureInPictureWindowControllerImpl::WebContentsDestroyed() {
++  external_pip::End(web_contents());
+   if (window_) {
+     window_->Close();
+   }
+@@ -694,6 +699,7 @@ void VideoPictureInPictureWindowControllerImpl::OnLeavingPictureInPicture(
+         /*triggered_by_user=*/false);
+   }
+ 
++  external_pip::End(web_contents());
+   active_session_->Shutdown();
+   active_session_ = nullptr;
+   pip_session_media_position_ = std::nullopt;
+diff --git a/content/public/browser/external_pip_routes.h b/content/public/browser/external_pip_routes.h
+new file mode 100644
+index 0000000..041e6e9
+--- /dev/null
++++ b/content/public/browser/external_pip_routes.h
+@@ -0,0 +1,52 @@
++// Original native video-PiP owner/widget routing. UI sequence only.
++#ifndef CONTENT_PUBLIC_BROWSER_EXTERNAL_PIP_ROUTES_H_
++#define CONTENT_PUBLIC_BROWSER_EXTERNAL_PIP_ROUTES_H_
++#include <map>
++#include <string>
++#include <utility>
++#include "base/functional/callback.h"
++#include "base/no_destructor.h"
++#include "base/unguessable_token.h"
++#include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/size.h"
++namespace views { class Widget; }
++namespace content {
++class WebContents;
++class RenderFrameHost;
++namespace external_pip {
++struct Route {
++  base::UnguessableToken registration;
++  base::RepeatingCallback<void(RenderFrameHost*)> begin;
++  base::RepeatingCallback<bool(views::Widget*)> bind;
++  base::RepeatingCallback<void(const gfx::Rect&, const gfx::Size&, const std::string&)> geometry;
++  base::RepeatingClosure end;
++};
++inline std::map<WebContents*, Route>& Routes() {
++  static base::NoDestructor<std::map<WebContents*, Route>> routes;
++  return *routes;
++}
++inline void Register(WebContents* owner, Route route) { Routes().insert_or_assign(owner, std::move(route)); }
++inline void Remove(WebContents* owner, const base::UnguessableToken& registration) {
++  auto found = Routes().find(owner);
++  if (found != Routes().end() && found->second.registration == registration) Routes().erase(found);
++}
++inline void Begin(WebContents* owner, RenderFrameHost* frame) {
++  auto found = Routes().find(owner);
++  if (found != Routes().end()) found->second.begin.Run(frame);
++}
++inline bool Bind(WebContents* owner, views::Widget* widget) {
++  auto found = Routes().find(owner);
++  return found != Routes().end() && found->second.bind.Run(widget);
++}
++inline void Geometry(WebContents* owner, const gfx::Rect& crop, const gfx::Size& natural,
++                     const std::string& surface) {
++  auto found = Routes().find(owner);
++  if (found != Routes().end()) found->second.geometry.Run(crop, natural, surface);
++}
++inline void End(WebContents* owner) {
++  auto found = Routes().find(owner);
++  if (found != Routes().end()) found->second.end.Run();
++}
++}  // namespace external_pip
++}  // namespace content
++#endif

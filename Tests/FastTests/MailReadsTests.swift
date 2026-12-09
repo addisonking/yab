@@ -141,7 +141,7 @@ struct MailReadsTests {
         MailReads.set(true, in: store)
         let people = (1...11).map { MailPerson(name: "", address: "p\($0)@example.org") }
         let mine = MailReads.mine(store)
-        #expect(mine == ["me@example.com", "sam@fold.studio"])
+        #expect(mine == ["me@example.com", "sam@fold.test"])
         // Ten is the most, To, Cc and Bcc together; an address counted once.
         #expect(MailReads.wanted(MailDraft(to: Array(people.prefix(10))), mine: mine))
         #expect(MailReads.wanted(MailDraft(to: Array(people.prefix(4)), cc: Array(people.prefix(4)) + Array(people[4..<7]),
@@ -151,7 +151,7 @@ struct MailReadsTests {
         // Yourself, your alias, in any field, in any case.
         #expect(!MailReads.wanted(MailDraft(to: [Self.me]), mine: mine))
         #expect(!MailReads.wanted(MailDraft(to: [Self.anna], cc: [MailPerson(name: "", address: "Me@Example.com")]), mine: mine))
-        #expect(!MailReads.wanted(MailDraft(to: [Self.anna], bcc: [MailPerson(name: "Sam", address: "sam@fold.studio")]), mine: mine))
+        #expect(!MailReads.wanted(MailDraft(to: [Self.anna], bcc: [MailPerson(name: "Serena", address: "sam@fold.test")]), mine: mine))
         // Mail Yab writes for you: an unsubscribe, an answer to an invitation; and mail to nobody.
         #expect(!MailReads.wanted(MailDraft(id: "unsubscribe:1", to: [Self.anna]), mine: mine))
         #expect(!MailReads.wanted(MailDraft(id: "rsvp:1", to: [Self.anna]), mine: mine))
@@ -161,7 +161,7 @@ struct MailReadsTests {
         try await send(MailDraft(id: "new:1", to: people, subject: "Eleven", body: "Hello all.", messageID: "<yab-11@example.com>"),
                        store: store, gmail: gmail)
         #expect(try last(fake).type == "text/plain")
-        try await send(MailDraft(id: "new:2", to: [MailPerson(name: "", address: "sam@fold.studio")], subject: "Note to self",
+        try await send(MailDraft(id: "new:2", to: [MailPerson(name: "", address: "sam@fold.test")], subject: "Note to self",
                                  body: "Milk.", messageID: "<yab-self@example.com>"), store: store, gmail: gmail)
         #expect(try last(fake).type == "text/plain")
         #expect(store.readKeys(since: .distantPast).isEmpty)

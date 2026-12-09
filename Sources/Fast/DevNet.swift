@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-// Network, as Chromium's DevTools has it (docs/developer-mode.md, "Network").
+// Network, as a Chromium browser's DevTools has it (docs/developer-mode.md, "Network").
 //
 // What the page asks the network for is heard where WebKit hears it: in its
 // inspector's backend, below the page's own scripts, and handed to the
@@ -10,7 +10,7 @@ import Foundation
 // WI.Resource: redirects, timings, sizes, the headers really sent, the
 // initiator with its stack, WebSocket frames. A script of yab's in it
 // (DevNet.script) passes what changed to yab every quarter of a second, and
-// NetLog keeps it for the tab, as rows the way Chromium lists them: each hop of
+// NetLog keeps it for the tab, as rows the way a Chromium browser lists them: each hop of
 // a redirect a row of its own. The panel draws them (DevNetPane.swift);
 // bodies, overrides, blocking and throttling go back the same way.
 //
@@ -135,7 +135,7 @@ extension Array where Element == NetHeader {
     }
 }
 
-/// A row of the table: a resource, or one hop of its redirects, as Chromium
+/// A row of the table: a resource, or one hop of its redirects, as a Chromium browser
 /// lists each request it made on the way to where it ended.
 struct NetRow: Identifiable, Equatable {
     let id: Int
@@ -272,7 +272,7 @@ struct NetRow: Identifiable, Equatable {
         return hop > 0 ? resource.redirects[hop - 1].url : nil
     }
 
-    /// A file's name as Chromium writes an initiator: the page itself is
+    /// A file's name as a Chromium browser writes an initiator: the page itself is
     /// "(index)", anything else its last part.
     static func shortName(_ url: String) -> String {
         guard let parts = URLComponents(string: url) else { return url }
@@ -432,7 +432,7 @@ extension NetRow {
 
 // MARK: - the log
 
-/// The tab's requests as the card heard them, kept as Chromium keeps its
+/// The tab's requests as the card heard them, kept as a Chromium browser keeps its
 /// Network log: from the moment the card's inspector came up, cleared by a
 /// new page unless Keep log is on, cleared by hand, paused by Record.
 final class NetLog: ObservableObject {
@@ -476,7 +476,7 @@ final class NetLog: ObservableObject {
 
     func resource(_ id: Int) -> NetResource? { resources[id] }
 
-    /// The rows' common zero: the earliest start, as Chromium's waterfall has it.
+    /// The rows' common zero: the earliest start, as a Chromium browser's waterfall has it.
     var origin: Double? {
         rows.lazy.map(\.span.start).filter { $0 > 0 }.min()
     }
@@ -513,7 +513,7 @@ final class NetLog: ObservableObject {
     }
 
     /// Back on the document its inspector was put away on (DevReturn): the
-    /// rows stay with their timings, headers and bodies, as in Chromium. The
+    /// rows stay with their timings, headers and bodies, as in a Chromium browser. The
     /// new inspector hands over again what the page loaded, from its
     /// resource tree, without timings: each of those found here is not a
     /// row of its own but gives its row the new inspector's number, for
@@ -644,7 +644,7 @@ final class NetLog: ObservableObject {
         }
     }
 
-    /// HAR brought in: its requests after what is here, as Chromium adds them.
+    /// HAR brought in: its requests after what is here, as a Chromium browser adds them.
     func bring(_ imported: [NetResource]) {
         for var resource in imported {
             // Below zero: never one the bridge numbered.
@@ -722,7 +722,7 @@ struct NetBody: Equatable {
 
     /// Bytes WebKit handed over in base64, for a type it doesn't take as
     /// text (application/vnd.api, application/octet-stream, none at all),
-    /// that read as text all the same: as words, as Chromium reads a JSON
+    /// that read as text all the same: as words, as a Chromium browser reads a JSON
     /// reply whatever its type says. Pictures and fonts stay bytes.
     func readable(mime: String) -> NetBody {
         let mime = mime.lowercased()
@@ -889,10 +889,10 @@ extension Tab {
     }
 }
 
-// MARK: - sizes and times as Chromium writes them
+// MARK: - sizes and times as a Chromium browser writes them
 
 enum NetFormat {
-    /// 0 B, 812 B, 1.2 kB, 43.7 kB, 1.6 MB: decimal, as Chromium's table.
+    /// 0 B, 812 B, 1.2 kB, 43.7 kB, 1.6 MB: decimal, as a Chromium browser's table.
     static func size(_ bytes: Int) -> String {
         let b = Double(bytes)
         if bytes < 1000 { return "\(bytes) B" }

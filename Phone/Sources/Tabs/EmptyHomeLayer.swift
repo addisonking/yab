@@ -170,9 +170,9 @@ extension Motion {
 
 /// The empty screen's Yab: the flat mark (Icon/Alternates/07-flat.icon),
 /// pinned where it rests. A finger stretches it toward itself and the face
-/// looks along; let go and it snaps back with a wobble, like rubber
-/// (picked 2026-11-09 for the empty screen's flat logo). Reduce Motion: it
-/// stays put.
+/// looks along; let go and it snaps back with a wobble. Picked as "rubber"
+/// on 2026-11-09 (design board
+/// "8 Empty screen · flat logo: rubber band"). Reduce Motion: it stays put.
 struct EmptyMark: View {
     @State private var pull: CGSize = .zero
     @State private var held = false

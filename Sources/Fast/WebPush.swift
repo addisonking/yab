@@ -18,8 +18,8 @@ import WebKit
 //   (RFC 8291) and the box never learns which site a subscription is for.
 // - While Yab runs, a WebSocket to the box brings each message at once; it
 //   is decrypted here (WebPushCrypto) and handed to WebKit, which wakes the
-//   site's service worker with a push event, page or no page, as WebKit's
-//   push daemon would (`_processPushMessage:`). What the worker shows comes to
+//   site's service worker with a push event, page or no page, as the system browser's
+//   daemon would (`_processPushMessage:`). What the worker shows comes to
 //   SiteNotices like any of its notifications, and a click opens its page.
 //
 // Only for a site allowed to notify, never in a private window, and a site
@@ -114,7 +114,7 @@ final class WebPush: NSObject {
     }
 
     /// The same key gets the subscription there is; another key, the page
-    /// must unsubscribe first, as the Push API asks.
+    /// must unsubscribe first, as in a Chromium browser.
     func subscribe(origin: String, scope: String, store: String?, key: String, profile: String? = nil) async throws -> Record {
         if let known = subscription(origin: origin, scope: scope, store: store) {
             guard known.key == key else {

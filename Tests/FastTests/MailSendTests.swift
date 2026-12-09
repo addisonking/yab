@@ -266,28 +266,28 @@ extension MailSyncAppTests {
         try await MailSync(store: store, gmail: gmail).sync()
         var kept = try #require(MailCompose.reply(to: store.messages(thread: "tb"), me: store.me))
         kept.id = "reply:tb"
-        kept.body = "Paid, Lee copied."
-        kept.cc = [MailPerson(name: "Lee", address: "lee@42nd.dev")]
+        kept.body = "Paid, Morgan copied."
+        kept.cc = [MailPerson(name: "Morgan", address: "morgan@2labs.dev")]
         kept.bcc = [MailPerson(name: "", address: "books@example.com")]
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("receipt-\(UUID().uuidString).txt")
         try "Paid 120 EUR".write(to: file, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: file) }
         kept.files = MailAttach.take([file], draft: kept.id, store: store)
         store.save(kept)
-        #expect(MailAgent.kept([engine(store, gmail)], "me@example.com|reply:tb")?.draft.cc.map(\.address) == ["lee@42nd.dev"])
+        #expect(MailAgent.kept([engine(store, gmail)], "me@example.com|reply:tb")?.draft.cc.map(\.address) == ["morgan@2labs.dev"])
 
         let (made, why) = await MailAgent.outgoing([engine(store, gmail)], ["thread": "tb"])
         var out = try #require(made, Comment(rawValue: why))
-        #expect(out.draft.cc.map(\.address) == ["lee@42nd.dev"] && out.draft.bcc.map(\.address) == ["books@example.com"])
+        #expect(out.draft.cc.map(\.address) == ["morgan@2labs.dev"] && out.draft.bcc.map(\.address) == ["books@example.com"])
         #expect(out.draft.files.map(\.name) == [file.lastPathComponent])
-        #expect(out.detail.contains("Cc lee@42nd.dev") && out.detail.contains("Bcc books@example.com") && out.detail.contains("Files " + file.lastPathComponent))
+        #expect(out.detail.contains("Cc morgan@2labs.dev") && out.detail.contains("Bcc books@example.com") && out.detail.contains("Files " + file.lastPathComponent))
         out.at = Date().addingTimeInterval(86_400)
         #expect(out.detail.contains("Sends "))
         out.at = nil
         let sent = await MailAgent.send(out)
         #expect(sent["sent"] as? Bool == true, "\(sent)")
         let raw = try #require(fake.sent.first)
-        #expect(MailComposeTests.head(raw).contains("lee@42nd.dev"))
+        #expect(MailComposeTests.head(raw).contains("morgan@2labs.dev"))
         #expect(raw.contains(file.lastPathComponent))
     }
 }

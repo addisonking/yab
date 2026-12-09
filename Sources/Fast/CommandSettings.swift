@@ -264,7 +264,7 @@ private struct CommandEditor: View {
     }
 }
 
-/// One command in the AI Commands table: its name, what runs
+/// One command as a launcher's AI Commands table has it: its name, what runs
 /// it, its hotkey, and the rest under ···. Both cells are changed where
 /// they are; a click on the name opens the editor. Off is said by the row
 /// going pale, and switched under ···.

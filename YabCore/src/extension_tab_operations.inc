@@ -1,7 +1,7 @@
 // Native identities only. The app owns logical placement, never a second URL.
 static NSArray* ExtensionTabRows(const std::string& profile) {
   NSMutableArray* rows = [NSMutableArray array];
-#if defined(CEF_YAB_EMBEDDED_TAB_OPERATIONS_VERSION)
+#if defined(CEF_YAB_EMBEDDED_TAB_OPERATIONS_VERSION) && CEF_API_ADDED(CEF_EXPERIMENTAL)
   for (auto& [id, tab] : tabs) {
     if (tab.profile != profile || !tab.browser || tab.closing || tab.internal || !tab.adopted) continue;
     auto state = tab.browser->GetHost()->GetExternalPageState();
@@ -19,7 +19,7 @@ static bool ExtensionTabOperationRequest(NSString* method, NSDictionary* p, NSSt
   if (found == tabs.end() || !found->second.browser || found->second.closing) {
     Reply(request, nil, @"The native tab-operation owner closed"); return true;
   }
-#if defined(CEF_YAB_EMBEDDED_TAB_OPERATIONS_VERSION)
+#if defined(CEF_YAB_EMBEDDED_TAB_OPERATIONS_VERSION) && CEF_API_ADDED(CEF_EXPERIMENTAL)
   if ([method isEqual:@"extension.tabs.snapshot"]) {
     Reply(request, ExtensionTabRows(found->second.profile)); return true;
   }

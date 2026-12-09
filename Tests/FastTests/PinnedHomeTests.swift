@@ -121,8 +121,8 @@ struct PinnedHomeTests {
     /// Feedback #645: the second press used to replace the favicon with
     /// Change Letter's field instead of returning to the pinned address.
     @Test(arguments: [true, false])
-    func doubleClickReturnsAPinHomeWithoutEditingItsIcon(active: Bool) {
-        world { browser in
+    func doubleClickReturnsAPinHomeWithoutEditingItsIcon(active: Bool) throws {
+        try world { browser in
             let a = page(browser, "home", title: "Home"), b = page(browser, "b")
             browser.lay([a, b])
             browser.pin(a)
@@ -130,9 +130,9 @@ struct PinnedHomeTests {
             let letter = a.pin
             a.restore(url: url("home/deep"), title: "Deep")
             browser.activeID = active ? a.id : b.id
-            browser.tapTab(a)
+            try plainTabClick(a, in: browser)
             #expect(a.awayFromHome, "A single click selects without resetting")
-            browser.tapTab(a)
+            try plainTabClick(a, in: browser, at: 1.1)
             #expect(!a.awayFromHome)
             #expect((a.pending ?? a.address) == url("home"))
             #expect(browser.activeID == a.id)
@@ -209,7 +209,7 @@ struct PinnedHomeTests {
         }
     }
 
-    @Test func puttingAKeptTabDownLandsOnAnOrdinaryTabAsleep() {
+    @Test func puttingAKeptTabDownDoesNotWakeAnOrdinaryTabAsleep() {
         world { browser in
             let a = page(browser, "a"), b = page(browser, "b"), c = page(browser, "c")
             browser.lay([a, b, c])
@@ -218,7 +218,8 @@ struct PinnedHomeTests {
             c.touch(at: Date(timeIntervalSinceNow: -60))
             browser.activeID = b.id
             browser.close(b)
-            #expect(browser.activeID == c.id)
+            // Retained-page close uses live MRU, as HeldCloseLandingTests verifies.
+            #expect(browser.activeID == nil && c.asleep)
         }
     }
 

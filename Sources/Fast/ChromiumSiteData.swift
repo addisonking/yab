@@ -4,7 +4,7 @@ import YabCoreClient
 
 /// What Clear Data, Sign Out and Clear History do to Chromium's side of a
 /// sign-in. Chromium's Settings page is the one way in to its removal, so a
-/// hidden management tab runs it: every store Chromium clears, cleared as Chromium
+/// hidden management tab runs it: every store Chrome clears, cleared as a Chromium browser
 /// clears it. Nothing here starts Chromium for a sign-in that never used it.
 @MainActor
 enum ChromiumSiteData {

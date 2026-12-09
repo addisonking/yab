@@ -133,7 +133,7 @@ final class Nest: ObservableObject, Identifiable {
 
     /// How deep folders go: a folder in a folder, five down, the last one's
     /// tabs stepped in six marks' widths, which still leaves a title most of
-    /// a narrow column.
+    /// a narrow column (other browsers stop at five too).
     nonisolated static let deepest = 5
 
     /// The folders it is in, from the top down, itself last.
@@ -165,7 +165,7 @@ final class Nest: ObservableObject, Identifiable {
     var ordinaryToday = false
 
     /// An extension's tab group (ExtensionGroups.swift): one of today's
-    /// that stays with a single tab in it.
+    /// that stays with a single tab in it, as a Chromium browser's group does.
     var byExtension = false
 
     /// A meeting's folder (MeetingFolders.swift): its calendar event and

@@ -64,8 +64,8 @@ struct SearchWidgetFace: View {
     }
 }
 
-/// Home Screen, small: Yab's mark above New Tab's field; the whole widget
-/// is the tap.
+/// Home Screen, small: Yab's mark above New Tab's field, as the system browser's and
+/// Chrome's search widgets stand; the whole widget is the tap.
 struct SearchWidgetSmall: View {
     let kind: SearchWidgetKind
 

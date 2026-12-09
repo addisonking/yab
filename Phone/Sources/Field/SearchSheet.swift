@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Search as a low sheet over the page, as wide as the
+/// Search as a low sheet over the page (Lens, Arc Search), as wide as the
 /// keyboard: the field on top, under it the omnibox's rows (recent pages, or
 /// what the words found), the page dimmed behind. Pulled up, the sheet becomes
 /// the spaces, its second height, under the finger; pulled down, it goes.
@@ -43,7 +43,7 @@ extension Metrics {
         /// Rows under the field, as the omnibox shows; the sheet keeps their
         /// height so the field stays put as words change.
         static let rows = 5
-        /// The eyes: the sheet stands still, only its color and what is on it turn.
+        /// The eyes: the sheet stands still, only its color and what is on it turn (Arc Search's).
         static let privateTurn: Double = 0.2
         static let privateTint: Double = 0.86
         static let grabber = CGSize(width: 36, height: 5)
@@ -453,7 +453,7 @@ struct SpacesFootBar: View {
 }
 
 /// The three dots at the capsule's right: the system's menu, which grows out
-/// of the button, with this page's filters and the quick switch.
+/// of the button as the system browser's does, with this page's filters and the quick switch.
 struct SpacesMoreMenu: View {
     let dark: Bool
 
