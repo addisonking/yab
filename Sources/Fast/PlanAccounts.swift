@@ -356,7 +356,8 @@ final class PlanAccounts: ObservableObject {
     /// them there after each turn, not in `exec --json`.
     func readCodex(thread: String?, on id: String?) {
         guard let thread, let id else { return }
-        let source = account(id)?.home.map { URL(fileURLWithPath: $0) } ?? AgentSetup.home.appendingPathComponent(".codex")
+        let env = Shell.cachedTerminal?.env ?? Shell.cached?.env ?? ProcessInfo.processInfo.environment
+        let source = AgentCarry.home(account(id), cli: "codex", env: env)
         let base = Store.testing ? CodexProbe.home(root: Store.file("codex"), source: source) : source
         let sessions = base.appendingPathComponent("sessions")
         let days = [Date(), Date().addingTimeInterval(-86_400)].map { day -> URL in
@@ -818,7 +819,7 @@ final class PlanAccounts: ObservableObject {
         if cli == "cursor" { return CursorRunner.identity(env: env) }
         let given = { (key: String) in !(env[key] ?? "").isEmpty }
         if cli == "codex" { return codexAuth(home: env["CODEX_HOME"]) }
-        let folder = env["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+        let folder = AgentCarry.configDir(cli: "claude", env: env)
         let config = folder?.appendingPathComponent(".claude.json") ?? AgentSetup.claudeConfig
         let account = (try? Data(contentsOf: config))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["oauthAccount"] as? [String: Any]
@@ -826,14 +827,14 @@ final class PlanAccounts: ObservableObject {
         let credentials = (folder ?? AgentSetup.home.appendingPathComponent(".claude")).appendingPathComponent(".credentials.json")
         var signedIn = named || FileManager.default.fileExists(atPath: credentials.path)
             || given("ANTHROPIC_API_KEY") || given("CLAUDE_CODE_OAUTH_TOKEN")
-        if !signedIn, !AgentFixture.requested { signedIn = await keychainPresence(keychainService(configDir: env["CLAUDE_CONFIG_DIR"]), revision: revision, read: keychain) }
+        if !signedIn, !AgentFixture.requested { signedIn = await keychainPresence(keychainService(configDir: folder?.path), revision: revision, read: keychain) }
         return (signedIn, (account?["emailAddress"] as? String)?.nilIfEmpty, nil)
     }
 
     /// Codex's auth.json in this CODEX_HOME (nil: ~/.codex): signed in
     /// when it holds tokens or a key, and the id token's email and plan.
     static func codexAuth(home: String?) -> (signedIn: Bool, email: String?, plan: String?) {
-        let home = home.map { URL(fileURLWithPath: $0) } ?? AgentSetup.home.appendingPathComponent(".codex")
+        let home = home.flatMap { AgentCarry.expandPath($0) } ?? AgentSetup.home.appendingPathComponent(".codex")
         guard let data = try? Data(contentsOf: home.appendingPathComponent("auth.json")),
               let auth = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return (false, nil, nil) }
@@ -936,7 +937,7 @@ final class PlanAccounts: ObservableObject {
             let (code, _) = await Shell.run(binary, ["login", "status"], env: env, permit: permit)
             guard permit.valid else { return (false, nil, nil) }
             let signedIn = code == 0
-            let home = account.home.map { URL(fileURLWithPath: $0) } ?? AgentSetup.home.appendingPathComponent(".codex")
+            let home = AgentCarry.home(account, cli: "codex", env: env)
             let who = await read("codex", env: ["CODEX_HOME": home.path])
             guard permit.valid else { return (false, nil, nil) }
             return (signedIn, who.email, who.plan)
@@ -945,7 +946,8 @@ final class PlanAccounts: ObservableObject {
         guard permit.valid else { return (false, nil, nil) }
         guard let status = try? JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any]
         else { return (code == 0, nil, nil) }
-        let config = account.home.map { URL(fileURLWithPath: $0).appendingPathComponent(".claude.json") } ?? AgentSetup.claudeConfig
+        let folder = account.home.flatMap { AgentCarry.expandPath($0) } ?? AgentCarry.configDir(cli: "claude", env: env)
+        let config = folder?.appendingPathComponent(".claude.json") ?? AgentSetup.claudeConfig
         let remembered = (try? Data(contentsOf: config))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["oauthAccount"] as? [String: Any]
         return (status["loggedIn"] as? Bool ?? false,
@@ -1031,17 +1033,18 @@ final class PlanAccounts: ObservableObject {
     // MARK: - adding and removing
 
     /// The CLI's usual folder, where the extra ones link back to.
-    private static func usualHome(_ cli: String) -> URL {
-        AgentSetup.home.appendingPathComponent(cli == "codex" ? ".codex" : ".claude")
+    static func usualHome(_ cli: String, user: URL = AgentSetup.home, env: [String: String]? = nil) -> URL {
+        let env = env ?? Shell.cachedTerminal?.env ?? Shell.cached?.env ?? ProcessInfo.processInfo.environment
+        return AgentCarry.home(nil, cli: cli, user: user, env: env)
     }
 
     /// A new account's folder: its own sign-in and settings, the usual
     /// folder's conversations and instructions.
-    private static func make(_ cli: String, id: String) -> URL {
+    private static func make(_ cli: String, id: String, env: [String: String]? = nil) -> URL {
         let home = Store.file("plans/" + id)
         let manager = FileManager.default
         try? manager.createDirectory(at: home, withIntermediateDirectories: true)
-        let usual = usualHome(cli)
+        let usual = usualHome(cli, env: env)
         let shared = cli == "codex" ? ["sessions", "config.toml", "AGENTS.md"] : ["projects", "settings.json", "CLAUDE.md", "skills"]
         let folders: Set<String> = ["sessions", "projects"]
         for name in shared {
@@ -1074,7 +1077,7 @@ final class PlanAccounts: ObservableObject {
             guard permit.valid else { return }
             guard let binary = AgentSetupModel.binary(cli, in: found) else { return stop(Self.notAdded, browser) }
             let id = cli + "." + String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(6)).lowercased()
-            let home = Self.make(cli, id: id)
+            let home = Self.make(cli, id: id, env: found.env)
             var account = PlanAccount(id: id, cli: cli, home: home.path)
             let env = env(account, base: found.env)
             let end = await Agents.shared.connect(cli, binary: binary, env: env, in: browser, privately: true, permit: permit) { [weak self = self] page in
@@ -1196,7 +1199,7 @@ final class PlanAccounts: ObservableObject {
         let found = await Shell.find()
         guard let binary = AgentSetupModel.binary("codex", in: found) else { return AgentKey.unsaved("codex") }
         let fresh = account.home == nil
-        if fresh { account.home = Self.make("codex", id: account.id).path }
+        if fresh { account.home = Self.make("codex", id: account.id, env: found.env).path }
         guard await AgentKey.codexLogin(binary: binary, key: key, env: env(account, base: found.env), permit: permit) else {
             if fresh, let home = account.home { try? FileManager.default.removeItem(atPath: home) }
             return AgentKey.unsaved("codex")

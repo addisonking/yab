@@ -110,9 +110,26 @@ enum AgentCarry {
         }
     }
 
-    /// An account's folder: its own, or the CLI's usual one.
-    static func home(_ account: PlanAccount?, cli: String, user: URL = AgentSetup.home) -> URL {
-        if let home = account?.home { return URL(fileURLWithPath: home) }
+    /// Expands a non-empty config path, resolving a leading `~` against `user`.
+    static func expandPath(_ raw: String, user: URL = AgentSetup.home) -> URL? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains("\n"), !trimmed.contains("\r") else { return nil }
+        if trimmed == "~" { return user }
+        if trimmed.hasPrefix("~/") { return user.appendingPathComponent(String(trimmed.dropFirst(2))) }
+        return URL(fileURLWithPath: trimmed)
+    }
+
+    /// The CLI's configured folder from `env` (`CLAUDE_CONFIG_DIR` or `CODEX_HOME`), if set.
+    static func configDir(cli: String, env: [String: String], user: URL = AgentSetup.home) -> URL? {
+        let key = cli == "codex" ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"
+        return env[key].flatMap { expandPath($0, user: user) }
+    }
+
+    /// An account's folder: its own, the CLI's configured folder, or its usual one.
+    static func home(_ account: PlanAccount?, cli: String, user: URL = AgentSetup.home,
+                     env: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        if let home = account?.home.flatMap({ expandPath($0, user: user) }) { return home }
+        if let configured = configDir(cli: cli, env: env, user: user) { return configured }
         return user.appendingPathComponent(cli == "codex" ? ".codex" : ".claude")
     }
 }

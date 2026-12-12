@@ -4,6 +4,7 @@ import Testing
 
 // A conversation carried between two accounts' folders, laid out as Claude
 // Code 2.1.287 and Codex 0.157.0 lay them out.
+@Suite(.serialized)
 struct AgentCarryTests {
     func scratch() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("code-carry-" + UUID().uuidString)
@@ -101,9 +102,81 @@ struct AgentCarryTests {
 
     @Test func anAccountsHomeIsItsOwnFolderOrTheUsualOne() {
         let user = URL(fileURLWithPath: "/Users/me")
-        #expect(AgentCarry.home(nil, cli: "claude", user: user).path == "/Users/me/.claude")
-        #expect(AgentCarry.home(nil, cli: "codex", user: user).path == "/Users/me/.codex")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: [:]).path == "/Users/me/.claude")
+        #expect(AgentCarry.home(nil, cli: "codex", user: user, env: [:]).path == "/Users/me/.codex")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": "/custom/claude"]).path == "/custom/claude")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": "~/my-claude"]).path == "/Users/me/my-claude")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": ""]).path == "/Users/me/.claude")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": "   \n"]).path == "/Users/me/.claude")
+        #expect(AgentCarry.home(nil, cli: "codex", user: user, env: ["CODEX_HOME": "~/my-codex"]).path == "/Users/me/my-codex")
         let extra = PlanAccount(id: "claude.x", cli: "claude", home: "/tmp/plans/claude.x")
-        #expect(AgentCarry.home(extra, cli: "claude", user: user).path == "/tmp/plans/claude.x")
+        #expect(AgentCarry.home(extra, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": "/custom/claude"]).path == "/tmp/plans/claude.x")
+    }
+
+    @MainActor @Test func planAccountsUsualHomeRespectsClaudeConfigDir() {
+        let user = URL(fileURLWithPath: "/Users/me")
+        #expect(PlanAccounts.usualHome("claude", user: user, env: [:]).path == "/Users/me/.claude")
+        #expect(PlanAccounts.usualHome("claude", user: user, env: ["CLAUDE_CONFIG_DIR": "/opt/claude-cfg"]).path == "/opt/claude-cfg")
+        #expect(PlanAccounts.usualHome("claude", user: user, env: ["CLAUDE_CONFIG_DIR": "~/.config/claude"]).path == "/Users/me/.config/claude")
+        #expect(PlanAccounts.usualHome("claude", user: user, env: ["CLAUDE_CONFIG_DIR": ""]).path == "/Users/me/.claude")
+        #expect(PlanAccounts.usualHome("codex", user: user, env: ["CODEX_HOME": "/opt/codex"]).path == "/opt/codex")
+    }
+
+    @MainActor @Test func claudeConfigDirIsRespectedWhenCarryingATranscript() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let custom = root.appendingPathComponent("custom-claude")
+        let extra = root.appendingPathComponent("extra-claude")
+        let work = root.appendingPathComponent("work")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+
+        let prior = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
+        setenv("CLAUDE_CONFIG_DIR", custom.path, 1)
+        defer {
+            if let prior { setenv("CLAUDE_CONFIG_DIR", prior, 1) } else { unsetenv("CLAUDE_CONFIG_DIR") }
+        }
+
+        let user = URL(fileURLWithPath: "/Users/me")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user).path == custom.path)
+
+        let transcript = AgentCarry.claudeFile(home: custom, folder: work.path, session: "s-custom")
+        try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{\"type\":\"user\"}\n".utf8).write(to: transcript)
+
+        let session = Agents.Session(id: "sess-1", cli: "claude", name: "Claude", prompt: "hi", state: .running)
+        session.thread = "s-custom"
+        session.full = true
+        session.folder = work.path
+        session.env = ["CLAUDE_CONFIG_DIR": custom.path]
+        let next = PlanAccount(id: "claude.extra", cli: "claude", home: extra.path)
+
+        let carried = Agents.carry(session, from: "claude", to: next)
+        #expect(carried == .copied)
+        #expect(FileManager.default.fileExists(atPath: AgentCarry.claudeFile(home: extra, folder: work.path, session: "s-custom").path))
+    }
+
+    @MainActor @Test func loginShellDiscoveryPreservesClaudeConfigDir() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let custom = root.appendingPathComponent("my-claude-config")
+        let shell = root.appendingPathComponent("login-shell")
+        try """
+        #!/bin/sh
+        export CLAUDE_CONFIG_DIR="\(custom.path)"
+        eval "$2"
+        """.write(to: shell, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: shell.path)
+
+        let env = ["HOME": root.path, "SHELL": shell.path, "PATH": "/usr/bin:/bin"]
+        let found = await Shell.discover(environment: env, resolvingLogin: true)
+        #expect(found.env["CLAUDE_CONFIG_DIR"] == custom.path)
+
+        // When launched from inside Claude Code, do not inherit the parent session's CLAUDE_CONFIG_DIR.
+        let nested = await Shell.discover(
+            environment: ["HOME": root.path, "SHELL": shell.path, "PATH": "/usr/bin:/bin",
+                          "CLAUDECODE": "1", "CLAUDE_CONFIG_DIR": "/parent/session"],
+            resolvingLogin: false
+        )
+        #expect(nested.env["CLAUDE_CONFIG_DIR"] == nil)
     }
 }
