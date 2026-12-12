@@ -181,7 +181,7 @@ enum PinList {
         guard let host = tab.address?.host()?.lowercased() else { return done([]) }
         let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
         let here = tab.address.map { $0.absoluteString }
-        Diary.shared.search("site:\(site) \(words)") { [weak browser, weak tab] result in
+        browser.diary(for: tab).search("site:\(site) \(words)") { [weak browser, weak tab] result in
             guard let browser, let tab else { return }
             let rows = (result["results"] as? [[String: Any]] ?? []).filter { ($0["url"] as? String) != here }
             let items = rows.prefix(words.isEmpty ? 6 : 12).compactMap { row -> PinItem? in

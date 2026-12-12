@@ -25,7 +25,7 @@ extension Browser {
         let now = Date()
         let from = now.addingTimeInterval(-Double(Browser.threadDays) * 86_400)
         let terms = words.lowercased().split(separator: " ").map(String.init)
-        Diary.shared.threads(from: from, to: now.addingTimeInterval(60)) { [weak self] threads in
+        diary.threads(from: from, to: now.addingTimeInterval(60)) { [weak self] threads in
             guard let self, self.query.stock.asked == asked, self.query.place == .history,
                   self.query.placeFilter == FieldPlace.byThread else { return }
             let items = threads.reversed().compactMap { thread -> PlaceItem? in

@@ -134,8 +134,13 @@ final class RequestModel {
         "remember": "remember a fact about a person or for later",
     ]
 
-    private var answers: [String: Read] = [:]
-    private var asking: Set<String> = []
+    private struct CacheKey: Hashable {
+        let profile: UUID
+        let words: String
+    }
+
+    private var answers: [CacheKey: Read] = [:]
+    private var asking: Set<CacheKey> = []
     private var waiting: Task<Void, Never>?
     private var warmed = false
 
@@ -144,13 +149,16 @@ final class RequestModel {
         return named.isEmpty ? Self.defaultModel : named
     }
 
-    func answer(_ words: String) -> Read? { answers[words] }
+    func answer(_ words: String, profile: UUID = Space.firstID) -> Read? {
+        answers[CacheKey(profile: profile, words: words)]
+    }
 
     /// What was read of some words, for the bench: the kind, how sure, the
     /// person, the site and the other picks, or why nothing was asked.
-    func said(_ words: String) -> [String: Any] {
-        guard let read = answers[words] else {
-            return ["asked": asking.contains(words), "reader": FieldReader.chosen.rawValue, "key": OpenRouterKey.read() != nil]
+    func said(_ words: String, profile: UUID = Space.firstID) -> [String: Any] {
+        let key = CacheKey(profile: profile, words: words)
+        guard let read = answers[key] else {
+            return ["asked": asking.contains(key), "reader": FieldReader.chosen.rawValue, "key": OpenRouterKey.read() != nil]
         }
         return ["kind": read.kind, "confidence": read.confidence, "person": read.person?.said ?? "", "host": read.host ?? "",
                 "picks": read.picks, "model": read.model, "seconds": read.seconds,
@@ -164,7 +172,9 @@ final class RequestModel {
     /// field reads them again when it answers, if they are still what is
     /// typed.
     func ask(_ words: String, browser: Browser) {
-        guard answers[words] == nil, !asking.contains(words), words.count >= 3 else { return }
+        let profile = browser.space.profileID
+        let cacheKey = CacheKey(profile: profile, words: words)
+        guard answers[cacheKey] == nil, !asking.contains(cacheKey), words.count >= 3 else { return }
         let key = OpenRouterKey.read()
         // Jev without a key: this Mac's own model reads instead.
         let reader = FieldReader.chosen == .jev && key == nil ? .system : FieldReader.chosen
@@ -174,16 +184,16 @@ final class RequestModel {
         let model = model
         waiting = Task { @MainActor [weak browser] in
             if reader == .jev { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled, let browser, Self.same(browser.typed, words) else { return }
-            asking.insert(words)
-            defer { asking.remove(words) }
+            guard !Task.isCancelled, let browser, browser.space.profileID == profile, Self.same(browser.typed, words) else { return }
+            asking.insert(cacheKey)
+            defer { asking.remove(cacheKey) }
             // A role the words say ("my lawyer"): its people lead the ones
             // Jev may pick, the words naming nobody.
             let typed = Candidates.content(words)
             let role = await FieldRoles.find(typed + FieldRoles.mended(typed).values)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, browser.space.profileID == profile else { return }
             let people = Self.people(for: words, first: role?.people ?? [])
-            let hosts = Self.sites(for: words)
+            let hosts = Self.sites(for: words, history: browser.history)
             let start = Date()
             let found = await Candidates.gather(words, browser: browser, people: people, hosts: hosts, role: role)
             guard !Task.isCancelled else { return }
@@ -215,11 +225,11 @@ final class RequestModel {
             }
             // A reading stopped by the next letter says nothing.
             guard !Task.isCancelled, let picked else { return }
-            answers[words] = Read(kind: picked.kind, person: people.first { $0.address == picked.person },
-                                  host: hosts.contains(picked.host ?? "") ? picked.host : nil, confidence: picked.confidence,
-                                  model: picked.model ?? model, seconds: Date().timeIntervalSince(start),
-                                  picks: picked.picks, found: found)
-            if Self.same(browser.typed, words) { browser.typed = browser.typed }
+            answers[cacheKey] = Read(kind: picked.kind, person: people.first { $0.address == picked.person },
+                                     host: hosts.contains(picked.host ?? "") ? picked.host : nil, confidence: picked.confidence,
+                                     model: picked.model ?? model, seconds: Date().timeIntervalSince(start),
+                                     picks: picked.picks, found: found)
+            if browser.space.profileID == profile, Self.same(browser.typed, words) { browser.typed = browser.typed }
         }
     }
 
@@ -242,12 +252,12 @@ final class RequestModel {
 
     /// The sites Jev may pick: the ones the words' own letters name, then
     /// the ones you go to most, a dozen in all.
-    private static func sites(for words: String) -> [String] {
+    private static func sites(for words: String, history: History) -> [String] {
         var found: [String] = []
         for word in tokens(words) where word.count >= 4 {
-            if let host = History.current.host(named: word), !found.contains(host) { found.append(host) }
+            if let host = history.host(named: word), !found.contains(host) { found.append(host) }
         }
-        for host in History.current.hosts(12) where found.count < 12 && !found.contains(host) { found.append(host) }
+        for host in history.hosts(12) where found.count < 12 && !found.contains(host) { found.append(host) }
         return found
     }
 

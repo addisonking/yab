@@ -12,6 +12,23 @@ import SQLite3
 
 final class Diary: @unchecked Sendable {
     static let shared = Diary(file: Diary.file)
+    private static let profilesLock = NSLock()
+    private static var profiles: [String: Diary] = [:]
+
+    /// Diary belongs to a logical profile, matching History.profile(_:).
+    /// The original file remains the original shared profile's diary.
+    static func profile(_ id: UUID) -> Diary {
+        guard id != Space.firstID else { return shared }
+        let file = Store.file("diary-" + id.uuidString + ".sqlite")
+        profilesLock.lock()
+        defer { profilesLock.unlock() }
+        if let kept = profiles[file.path] { return kept }
+        let made = Diary(file: file)
+        profiles[file.path] = made
+        return made
+    }
+
+    @MainActor static var current: Diary { BrowserWindows.shared.activeBrowser?.diary ?? shared }
 
     let queue = DispatchQueue(label: "yab.diary", qos: .utility)
     private let searchLock = NSLock()

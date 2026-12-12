@@ -197,12 +197,13 @@ extension Browser {
             query.stock.visits.removeAll { ids.contains($0.id) }
             settle()
             let gone = history.take(pretty)
-            Diary.shared.take(keys: keys) { [weak self] taken in
+            let activeDiary = diary
+            activeDiary.take(keys: keys) { [weak self] taken in
                 guard let self else { return }
                 if self.query.place == .history { self.askHistory() }
                 self.undoable("Deleted \(count) \(PlacePicks.noun(place, count))", mark: "trash") { [weak self] in
                     self?.history.putBack(gone)
-                    Diary.shared.giveBack(taken) { [weak self] in
+                    activeDiary.giveBack(taken) { [weak self] in
                         if self?.query.place == .history { self?.askHistory() }
                     }
                 }

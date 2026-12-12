@@ -147,10 +147,10 @@ enum RequestReader {
     static func read(_ text: String, in browser: Browser) -> [FieldRequest] {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard words.count >= 4 else { return [] }
-        if let read = RequestModel.shared.answer(words) {
+        if let read = RequestModel.shared.answer(words, profile: browser.space.profileID) {
             // Jev may pick no site the words still name ("on clerk", out of
             // the dozen it was shown): the words' own then.
-            let host = read.host ?? RequestModel.tokens(words).lazy.filter { $0.count >= 4 }.compactMap { History.current.host(named: $0) }.first
+            let host = read.host ?? RequestModel.tokens(words).lazy.filter { $0.count >= 4 }.compactMap { browser.history.host(named: $0) }.first
             // A setting the words spell out ("compact sidebar"), even when
             // Jev took them for a search: a word of it typed, in a few words.
             var kind = read.kind
@@ -174,11 +174,11 @@ enum RequestReader {
             return requests
         }
         RequestModel.shared.ask(words, browser: browser)
-        return patterns(words).flatMap { build($0, words, browser) }.map { [$0] } ?? []
+        return patterns(words, history: browser.history).flatMap { build($0, words, browser) }.map { [$0] } ?? []
     }
 
     /// The patterns' reading: English words of a few shapes.
-    static func patterns(_ words: String) -> Reading? {
+    static func patterns(_ words: String, history: History? = nil) -> Reading? {
         let lower = words.lowercased()
         if ["dark mode", "dark theme", "light mode", "light theme"].contains(lower) {
             return Reading(kind: "theme")
@@ -195,7 +195,7 @@ enum RequestReader {
         guard let verb = verbs.first(where: { lower.range(of: $0.value.pattern, options: .regularExpression) != nil }),
               let named = match(#"\b(?:on|in|at|from) ([a-z0-9][a-z0-9.-]+)\s*(?:,|$)"#, lower) ?? match(#"\b(?:on|in|at|from) ([a-z0-9][a-z0-9.-]+)\b"#, lower)
         else { return nil }
-        return Reading(kind: verb.key, host: History.current.host(named: named), named: named)
+        return Reading(kind: verb.key, host: (history ?? History.current).host(named: named), named: named)
     }
 
     static func build(_ reading: Reading, _ words: String, _ browser: Browser) -> FieldRequest? {
@@ -204,11 +204,11 @@ enum RequestReader {
         case "theme": return theme(lower)
         case "pin": return pin(lower, browser)
         case "meeting": return meeting(words, lower, reading, browser)
-        case "issue": return issue(words, lower)
+        case "issue": return issue(words, lower, browser)
         case "mail": return mail(words, lower, reading)
         default:
             guard let verb = verbs[reading.kind] else { return nil }
-            return task(words, verb, reading)
+            return task(words, verb, reading, browser)
         }
     }
 
@@ -269,11 +269,11 @@ enum RequestReader {
         return start.map { request.with(.day(person: guest, label: "You + " + (who.split(separator: " ").first.map(String.init) ?? who), start: $0)) } ?? request
     }
 
-    private static func issue(_ words: String, _ lower: String) -> FieldRequest? {
+    private static func issue(_ words: String, _ lower: String, _ browser: Browser) -> FieldRequest? {
         guard let repo = match(#"^(?:github )?issue (?:in |for )?([a-z0-9._-]+)\s*[:,-]"#, lower),
               let colon = words.firstIndex(where: { ":,-".contains($0) }) else { return nil }
         let title = words[words.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-        guard title.count >= 3, let path = History.current.repo(named: repo) else { return nil }
+        guard title.count >= 3, let path = browser.history.repo(named: repo) else { return nil }
         var url = URLComponents(string: "https://github.com/\(path)/issues/new")!
         url.queryItems = [URLQueryItem(name: "title", value: title)]
         return FieldRequest(title: "New issue in \(path)", site: "GitHub", symbol: "exclamationmark.circle", tint: .labelColor,
@@ -323,13 +323,13 @@ enum RequestReader {
                          plan: ["Open your booking", "Check in", "Hand over anything only you can type", "Keep the boarding pass in Mail"]),
     ]
 
-    private static func task(_ words: String, _ verb: Verb, _ reading: Reading) -> FieldRequest? {
+    private static func task(_ words: String, _ verb: Verb, _ reading: Reading, _ browser: Browser) -> FieldRequest? {
         guard let host = reading.host else { return nil }
         // Called what you called it: "workday" is Workday, whatever its host.
         let site = reading.named.map { $0.contains(".") ? Address.siteName(host) : $0.prefix(1).uppercased() + $0.dropFirst() }
             ?? Address.siteName(host)
         var fields: [FieldRequest.Field] = [.init(label: "Asked", value: words, source: "your words")]
-        fields.append(.init(label: "Where", value: site, source: "you went there \(History.current.count(host: host)) times"))
+        fields.append(.init(label: "Where", value: site, source: "you went there \(browser.history.count(host: host)) times"))
         for check in verb.checks { fields.append(.init(label: check, value: "will check on \(site)", state: .check)) }
         let note = "Do it on \(host). Ask me only to sign in, to pay, or if the words can be read two ways; stop before anything that pays."
         let yours = verb.plan.lastIndex { $0.contains("yours") || $0.lowercased().hasPrefix("stop") }

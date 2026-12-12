@@ -70,10 +70,11 @@ struct Candidates {
         // Pages from the history's text: every meaningful word, then each
         // person's name the words found in the mail.
         if !content.isEmpty {
-            found.pages = await Diary.shared.pages(content.joined(separator: " "), limit: 8)
+            let diary = browser.diary
+            found.pages = await diary.pages(content.joined(separator: " "), limit: 8)
             if found.pages.isEmpty, content.count > 1 {
                 for word in content where found.pages.count < 8 {
-                    for hit in await Diary.shared.pages(word, limit: 4) where !found.pages.contains(hit) { found.pages.append(hit) }
+                    for hit in await diary.pages(word, limit: 4) where !found.pages.contains(hit) { found.pages.append(hit) }
                 }
             }
         }
@@ -224,12 +225,12 @@ enum FieldActions {
         case "free": return free(reading, browser)
         // Sites: an issue the words say is Linear's is Linear's, whatever
         // kind the reader called it.
-        case "linear": return linear(words)
-        case "issue" where words.lowercased().contains("linear"): return linear(words)
+        case "linear": return linear(words, browser)
+        case "issue" where words.lowercased().contains("linear"): return linear(words, browser)
         case "new_doc": return newDoc(words)
         case "post": return post(words)
         // Agent and answers
-        case "pay", "compare", "spend": return agentTask(reading.kind, reading, words)
+        case "pay", "compare", "spend": return agentTask(reading.kind, reading, words, browser)
         case "who": return who(reading)
         case "remember": return remember(reading, words)
         default: return nil
@@ -588,9 +589,9 @@ enum FieldActions {
 
     // MARK: sites
 
-    private static func linear(_ words: String) -> [FieldRequest] {
+    private static func linear(_ words: String, _ browser: Browser) -> [FieldRequest] {
         let title = RequestReader.saidAfter(words) ?? words
-        let workspace = History.current.visits(since: .distantPast)
+        let workspace = browser.history.visits(since: .distantPast)
             .compactMap { URL(string: $0.url) }.first { $0.host() == "linear.app" }?.pathComponents.dropFirst().first
         var url = URLComponents(string: "https://linear.app/" + (workspace.map { $0 + "/" } ?? "") + "new")!
         url.queryItems = [URLQueryItem(name: "title", value: title)]
@@ -621,10 +622,10 @@ enum FieldActions {
 
     // MARK: the agent, answers, memory
 
-    private static func agentTask(_ kind: String, _ reading: Reading, _ words: String) -> [FieldRequest] {
+    private static func agentTask(_ kind: String, _ reading: Reading, _ words: String, _ browser: Browser) -> [FieldRequest] {
         let site = reading.host.map(Address.siteName)
         var fields = [Field(label: "Asked", value: words, source: "your words")]
-        if let site, let host = reading.host { fields.append(Field(label: "Where", value: site, source: "you went there \(History.current.count(host: host)) times")) }
+        if let site, let host = reading.host { fields.append(Field(label: "Where", value: site, source: "you went there \(browser.history.count(host: host)) times")) }
         let (title, button, plan): (String, String, [String])
         switch kind {
         case "pay":

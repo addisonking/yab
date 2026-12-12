@@ -328,7 +328,7 @@ extension Browser {
             query.stock.threadPages = nil
             query.stock.threadChosen = nil
             askHistory()
-            Diary.shared.outline { [weak self] outline in
+            diary.outline { [weak self] outline in
                 guard let self, self.query.place == .history else { return }
                 self.query.stock.sites = (outline["sites"] as? [[String: Any]] ?? []).compactMap { site in
                     guard let host = site["host"] as? String else { return nil }
@@ -686,7 +686,7 @@ extension Browser {
             query.stock.ended = true
             let before = last.timeIntervalSince1970
             let known = Set(query.stock.visits.map(\.id))
-            Diary.shared.list(before: before, from: historyFrom(), host: query.stock.site, limit: 80) { [weak self] rows in
+            diary.list(before: before, from: historyFrom(), host: query.stock.site, limit: 80) { [weak self] rows in
                 guard let self, self.query.place == .history else { return }
                 let items = self.visitItems(rows, words: "").filter { !known.contains($0.id) }
                 self.query.stock.visits += items
@@ -708,11 +708,11 @@ extension Browser {
             if self.query.spot >= self.query.stock.visits.count { self.query.spot = max(0, self.query.stock.visits.count - 1) }
         }
         if words.isEmpty {
-            Diary.shared.list(before: nil, from: from, host: query.stock.site, limit: 80, done: take)
+            diary.list(before: nil, from: from, host: query.stock.site, limit: 80, done: take)
         } else {
             let work = DispatchWorkItem { [weak self] in
                 guard let self, self.query.stock.asked == asked, self.query.place == .history else { return }
-                Diary.shared.search(self.query.stock.site.map { "site:\($0) " + words } ?? words) {
+                self.diary.search(self.query.stock.site.map { "site:\($0) " + words } ?? words) {
                     result in take(result["results"] as? [[String: Any]] ?? [])
                 }
             }
@@ -971,7 +971,7 @@ extension Browser {
         panel.directoryURL = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
         panel.allowedContentTypes = [.commaSeparatedText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        Diary.shared.list(before: nil, limit: 1_000_000) { rows in
+        diary.list(before: nil, limit: 1_000_000) { rows in
             DispatchQueue.global(qos: .utility).async {
                 let format = ISO8601DateFormatter()
                 var lines = ["url,title,visited,visits"]
@@ -1008,7 +1008,7 @@ extension Browser {
             ))
             guard yes else { return }
             if span == 3 { self.clearHistory() } else {
-                Diary.shared.forget(since: starts[span]) {}
+                self.diary.forget(since: starts[span]) {}
                 self.history.forget(since: starts[span])
                 // The sites searched lately go with them, as the page had it.
                 Scopes.forgetAsked()
@@ -1854,7 +1854,7 @@ extension Browser {
         // Deleted, as the system browser and Chrome say it, in the red of what goes for
         // good; ⌘ or ⇧ picks more rows for one Delete (PlacePicks).
         out.append(FieldAction(id: "delete", title: "Delete from History", keys: Keymap.shared.text(.fieldDelete), symbol: "yab.page.trash", group: 3, danger: true) {
-            Diary.shared.forget(keys: [key]) { [weak self] in self?.askHistory() }
+            self.diary.forget(keys: [key]) { [weak self] in self?.askHistory() }
             // The address field's history keeps a page by its key.
             self.history.forget(History.key(for: url))
         })
@@ -1869,7 +1869,7 @@ extension Browser {
                     ))
                     guard yes else { return }
                     // From the address field's suggestions too, page by page.
-                    Diary.shared.forget(host: host) { [weak self] urls in
+                    self.diary.forget(host: host) { [weak self] urls in
                         urls.forEach { self?.history.forget(History.key(for: $0)) }
                     }
                 }

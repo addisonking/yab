@@ -1211,6 +1211,7 @@ extension Browser {
         }
         present(back, staying: tabs.filter(travels))
         rememberSession()
+        if fieldShowing { guessAgain() }
     }
 
     /// A space's row on screen: its tabs and what stays whatever the space,

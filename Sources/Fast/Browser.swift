@@ -115,9 +115,11 @@ final class Browser: NSObject, ObservableObject, Relaying {
         willSet { relay.send(\.spaceID, newValue) }
         // Its sign-in's extensions on its buttons (ExtensionSignIns).
         didSet {
-            if #available(macOS 15.4, *), spaceID != oldValue {
+            guard spaceID != oldValue else { return }
+            if #available(macOS 15.4, *) {
                 DispatchQueue.main.async { ExtensionsHere.shared.refresh() }
             }
+            if !rowTurning, fieldShowing { guessAgain() }
         }
     }
     /// Observed, unlike the plain values beside it: the capsule draws
@@ -1207,6 +1209,18 @@ final class Browser: NSObject, ObservableObject, Relaying {
     func history(for tab: Tab) -> History {
         historyOverride ?? History.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID)
     }
+
+    /// Full visit log and page text for the active profile.
+    @ObservationIgnored private var diaryOverride: Diary?
+    var diary: Diary {
+        get { diaryOverride ?? Diary.profile(space.profileID) }
+        set { diaryOverride = newValue }
+    }
+
+    /// A background page keeps writing in its own profile after a Space switch.
+    func diary(for tab: Tab) -> Diary {
+        diaryOverride ?? Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID)
+    }
     /// The rows kept under Favorites in the empty field (FieldFavorites).
     @ObservationIgnored var favorites = FieldFavorites.shared
     @ObservationIgnored var pageRowSettings = Store.settings
@@ -1701,7 +1715,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
             OtherHistory.brought(source.name)
             DispatchQueue.main.async {
                 Hangs.measure("history.merge") { self.history.take(gathered) }
-                Diary.shared.absorb(self.history.everything())
+                self.diary.absorb(self.history.everything())
                 Task {
                     await self.history.flush()
                     done(places.count)
@@ -1718,7 +1732,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
             let gathered = History.gather(places)
             DispatchQueue.main.async {
                 Hangs.measure("history.merge") { self.history.take(gathered) }
-                Diary.shared.absorb(self.history.everything())
+                self.diary.absorb(self.history.everything())
                 Task {
                     await self.history.flush()
                     done(places.count)
@@ -1905,7 +1919,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
                     return
                 }
                 let added = Hangs.measure("history.add") { self.history.add(gathered) }
-                Diary.shared.absorb(traces)
+                self.diary.absorb(traces)
                 Task {
                     await self.history.flush()
                     if quiet { return done(added) }
@@ -1974,7 +1988,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
 
     func clearHistory(on corner: Toaster? = nil) {
         history.forget()
-        Diary.shared.forgetEverything()
+        diary.forgetEverything()
         // What agents found in the places you go, snippets of mail and
         // drafts among it, goes with the record of going there.
         Hints.shared.forgetFound()
@@ -4433,7 +4447,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
               let index = parked[space]?.tabs.firstIndex(where: { $0 === tab }) else { return }
         remember(tab, at: index)
         if tab.pin == nil {
-            Diary.shared.closed(tab.id)
+            diary(for: tab).closed(tab.id)
             DiaryPage.noted[tab.id] = nil
         }
         AgentPage.forget(tab)
@@ -4504,7 +4518,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
             Teach.shared.shutSoon(in: self)
         }
         if tab.pin == nil {
-            Diary.shared.closed(tab.id)
+            diary(for: tab).closed(tab.id)
             DiaryPage.noted[tab.id] = nil
         }
         // In a folder of today's, the rows below close up on Dia's spring;
@@ -7297,7 +7311,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
             .sink { [weak self, weak tab] title in
                 guard let tab, !tab.shy, !tab.bench, let url = tab.address else { return }
                 self?.history(for: tab).retitle(url, title)
-                Diary.shared.retitle(url, title)
+                self?.diary(for: tab).retitle(url, title)
                 QuickActions.shared.noticed(url, title: title)
             }
         let engineWatch = tab.changes(\.engineKind)
@@ -8258,7 +8272,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
             history.forget(offer.key)
         }
         // Gone from History's list as well, as its own Delete does there.
-        if offer.frequent == nil, let url = offer.url { Diary.shared.forget(keys: [Diary.key(url)]) }
+        if offer.frequent == nil, let url = offer.url { diary.forget(keys: [Diary.key(url)]) }
         picked = nil
         query.pointed = nil
         query.acting = nil
@@ -9459,7 +9473,7 @@ extension Browser {
         if codeList?.tab == tab.id { codeList = nil; codeWatch.stop() }
         if loginWaiting?.tab == tab.id { loginWaiting = nil }
         outside.removeAll { $0.id == tab.id }
-        Diary.shared.closed(tab.id)
+        diary(for: tab).closed(tab.id)
         dropAsks(tab)
         tab.close()
     }

@@ -483,7 +483,7 @@ extension Bench {
             "picked": query.picked ?? -1,
             "pointed": query.pointed ?? -1,
             // What the reader made of the words (Actions in the Field).
-            "reading": RequestModel.shared.said(browser.typed.trimmingCharacters(in: .whitespacesAndNewlines)),
+            "reading": RequestModel.shared.said(browser.typed.trimmingCharacters(in: .whitespacesAndNewlines), profile: browser.space.profileID),
             "offers": query.offers.map { ["key": $0.key, "title": $0.title, "kind": "\($0.kind)", "url": $0.url?.absoluteString ?? "",
                                           "favorite": $0.favorite, "bookmarked": $0.bookmarked, "engine": $0.engine, "section": browser.quietSection($0) ?? ""] as [String: Any] },
             "active": browser.active.map { $0.id.uuidString.prefix(8) } ?? "",

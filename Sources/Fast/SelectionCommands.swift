@@ -1097,7 +1097,7 @@ final class SelectionCommands: ObservableObject {
             offered = day
             parts.append(day.text)
         } else {
-            let found = await Diary.shared.found(words)
+            let found = await Diary.current.found(words)
             if !found.isEmpty {
                 parts.append("Pages from their history that the words find; use them only if the question is about something they read:\n\(found)")
             }

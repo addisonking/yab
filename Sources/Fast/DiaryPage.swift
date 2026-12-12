@@ -139,7 +139,8 @@ extension Browser {
             // it out of them.
             let space = self.tabs.contains { $0 === tab } ? self.spaceID
                 : self.parked.first { $0.value.tabs.contains { $0 === tab } }?.key ?? self.spaceID
-            Diary.shared.visit(url, title: tab.title, tab: tab.id, space: space, quiet: tab.agent != nil || tab.guest != nil)
+            let tabDiary = self.diary(for: tab)
+            tabDiary.visit(url, title: tab.title, tab: tab.id, space: space, quiet: tab.agent != nil || tab.guest != nil)
             // Somewhere made in the app, a new page that never loaded one.
             QuickActions.shared.noticed(url, title: tab.title)
             // Nothing of what is on the page, its words, its picture,
@@ -147,7 +148,7 @@ extension Browser {
             // password.
             guard self.prefs.diaryText, let web = tab.builtPage else { return }
             let seen = tab.id == self.activeID
-            Diary.shared.wantsText(for: url) { [weak web, weak tab] wanted in
+            tabDiary.wantsText(for: url) { [weak web, weak tab] wanted in
                 guard let web, tab?.address == url else { return }
                 // In a world of its own, so the page's scripts can't stand
                 // in the way of reading it, or see it being read.
@@ -155,16 +156,16 @@ extension Browser {
                     guard case .success(let value) = result, let page = value as? [String: Any],
                           page["secret"] as? Bool != true else { return }
                     if wanted, let text = page["text"] as? String, text.count >= 200 {
-                        Diary.shared.read(url, text: text)
+                        tabDiary.read(url, text: text)
                     }
                     // A picture only of a page that was on screen. One opened
                     // behind keeps the picture it offers for sharing instead.
                     if !seen, let named = page["og"] as? String, let image = URL(string: named) {
-                        Diary.shared.look(key: Diary.key(url), url: url, image: image) { _ in }
+                        tabDiary.look(key: Diary.key(url), url: url, image: image) { _ in }
                     }
-                    guard seen, let web, Diary.shared.wantsShot(for: url) else { return }
+                    guard seen, let web, tabDiary.wantsShot(for: url) else { return }
                     web.snapshot(PageShot(width: 640, afterUpdates: false)) { image, _ in
-                        if let image { Diary.shared.keep(image, for: url) }
+                        if let image { tabDiary.keep(image, for: url) }
                     }
                 }
             }
