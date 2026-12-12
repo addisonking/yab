@@ -127,7 +127,7 @@ enum AgentCarry {
 
     /// An account's folder: its own, the CLI's configured folder, or its usual one.
     static func home(_ account: PlanAccount?, cli: String, user: URL = AgentSetup.home,
-                     env: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+                     env: [String: String] = [:]) -> URL {
         if let home = account?.home.flatMap({ expandPath($0, user: user) }) { return home }
         if let configured = configDir(cli: cli, env: env, user: user) { return configured }
         return user.appendingPathComponent(cli == "codex" ? ".codex" : ".claude")

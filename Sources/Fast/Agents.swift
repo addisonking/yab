@@ -4039,7 +4039,7 @@ final class Agents: ObservableObject {
         let plans = PlanAccounts.shared
         if Store.testing, session.agent == .codex { return .shared }
         let folder = workingFolder(cli: session.cli, id: session.id, full: session.full, folder: session.folder, project: Projects.shared.project(session.project)).path
-        let baseEnv = Shell.cachedTerminal?.env ?? Shell.cached?.env ?? ProcessInfo.processInfo.environment
+        let baseEnv = Shell.cachedTerminal?.env ?? Shell.cached?.env ?? [:]
         let fromAccount = plans.account(from)
         let fromEnv = fromAccount?.home == nil ? session.env.merging(baseEnv) { current, _ in current } : baseEnv
         return AgentCarry.ensure(cli: session.cli, session: thread, folder: folder,

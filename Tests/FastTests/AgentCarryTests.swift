@@ -102,8 +102,8 @@ struct AgentCarryTests {
 
     @Test func anAccountsHomeIsItsOwnFolderOrTheUsualOne() {
         let user = URL(fileURLWithPath: "/Users/me")
-        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: [:]).path == "/Users/me/.claude")
-        #expect(AgentCarry.home(nil, cli: "codex", user: user, env: [:]).path == "/Users/me/.codex")
+        #expect(AgentCarry.home(nil, cli: "claude", user: user).path == "/Users/me/.claude")
+        #expect(AgentCarry.home(nil, cli: "codex", user: user).path == "/Users/me/.codex")
         #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": "/custom/claude"]).path == "/custom/claude")
         #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": "~/my-claude"]).path == "/Users/me/my-claude")
         #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": ""]).path == "/Users/me/.claude")
@@ -130,14 +130,12 @@ struct AgentCarryTests {
         let work = root.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
 
-        let prior = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
-        setenv("CLAUDE_CONFIG_DIR", custom.path, 1)
-        defer {
-            if let prior { setenv("CLAUDE_CONFIG_DIR", prior, 1) } else { unsetenv("CLAUDE_CONFIG_DIR") }
-        }
+        let priorCached = Shell.cached
+        Shell.cached = nil
+        defer { Shell.cached = priorCached }
 
         let user = URL(fileURLWithPath: "/Users/me")
-        #expect(AgentCarry.home(nil, cli: "claude", user: user).path == custom.path)
+        #expect(AgentCarry.home(nil, cli: "claude", user: user, env: ["CLAUDE_CONFIG_DIR": custom.path]).path == custom.path)
 
         let transcript = AgentCarry.claudeFile(home: custom, folder: work.path, session: "s-custom")
         try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)

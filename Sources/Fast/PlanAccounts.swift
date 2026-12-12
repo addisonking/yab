@@ -356,7 +356,7 @@ final class PlanAccounts: ObservableObject {
     /// them there after each turn, not in `exec --json`.
     func readCodex(thread: String?, on id: String?) {
         guard let thread, let id else { return }
-        let env = Shell.cachedTerminal?.env ?? Shell.cached?.env ?? ProcessInfo.processInfo.environment
+        let env = Shell.cachedTerminal?.env ?? Shell.cached?.env ?? [:]
         let source = AgentCarry.home(account(id), cli: "codex", env: env)
         let base = Store.testing ? CodexProbe.home(root: Store.file("codex"), source: source) : source
         let sessions = base.appendingPathComponent("sessions")
@@ -1034,7 +1034,7 @@ final class PlanAccounts: ObservableObject {
 
     /// The CLI's usual folder, where the extra ones link back to.
     static func usualHome(_ cli: String, user: URL = AgentSetup.home, env: [String: String]? = nil) -> URL {
-        let env = env ?? Shell.cachedTerminal?.env ?? Shell.cached?.env ?? ProcessInfo.processInfo.environment
+        let env = env ?? Shell.cachedTerminal?.env ?? Shell.cached?.env ?? [:]
         return AgentCarry.home(nil, cli: cli, user: user, env: env)
     }
 
