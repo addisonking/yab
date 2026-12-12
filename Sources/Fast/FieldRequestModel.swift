@@ -190,7 +190,7 @@ final class RequestModel {
             // A role the words say ("my lawyer"): its people lead the ones
             // Jev may pick, the words naming nobody.
             let typed = Candidates.content(words)
-            let role = await FieldRoles.find(typed + FieldRoles.mended(typed).values)
+            let role = await FieldRoles.find(typed + FieldRoles.mended(typed, history: browser.history).values)
             guard !Task.isCancelled, browser.space.profileID == profile else { return }
             let people = Self.people(for: words, first: role?.people ?? [])
             let hosts = Self.sites(for: words, history: browser.history)

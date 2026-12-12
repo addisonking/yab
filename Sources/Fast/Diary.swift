@@ -254,7 +254,7 @@ final class Diary: @unchecked Sendable {
     /// Copy migrated records into this profile diary on its serial queue.
     private func importSplitBatch(_ batch: ProfileSplitBatch) {
         queue.sync {
-            guard self.db != nil else { return }
+            guard self.db != nil, self.meta("profile.split.imported") == nil else { return }
             self.exec("BEGIN")
             var threadMap: [Int64: Int64] = [:]
             for row in batch.threads {
@@ -332,6 +332,7 @@ final class Diary: @unchecked Sendable {
                 let words = row[3] as? String ?? ""
                 self.run("INSERT INTO acts(key, at, kind, words) VALUES(?, ?, ?, ?)", [key, at, kind, words])
             }
+            self.setMeta("profile.split.imported", "1")
             self.exec("COMMIT")
         }
     }
@@ -360,8 +361,11 @@ final class Diary: @unchecked Sendable {
                 let marks = Array(repeating: "?", count: list.count).joined(separator: ",")
                 let visits = self.query("SELECT key, at, space, quiet, thread FROM visits WHERE space IN (\(marks))", list)
                 let threads = self.query(
-                    "SELECT id, day, space, start, end, topic, name, done, summary, named, hue FROM threads WHERE space IN (\(marks))",
-                    list
+                    """
+                    SELECT id, day, space, start, end, topic, name, done, summary, named, hue FROM threads
+                    WHERE space IN (\(marks)) OR id IN (SELECT DISTINCT thread FROM visits WHERE space IN (\(marks)) AND thread IS NOT NULL)
+                    """,
+                    list + list
                 )
                 guard !visits.isEmpty || !threads.isEmpty else { continue }
                 let keys = Array(Set(visits.compactMap { $0[0] as? String })).sorted()
@@ -588,6 +592,7 @@ final class Diary: @unchecked Sendable {
     func keep(_ image: NSImage, for url: URL) {
         let key = Diary.key(url)
         queue.async {
+            guard self.db != nil else { return }
             guard let jpeg = Diary.jpeg(image, width: 640) else { return }
             try? FileManager.default.createDirectory(at: Diary.shots, withIntermediateDirectories: true)
             try? jpeg.write(to: Diary.shot(key), options: .atomic)

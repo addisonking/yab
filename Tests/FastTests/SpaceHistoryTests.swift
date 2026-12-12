@@ -58,9 +58,9 @@ struct SpaceHistoryTests {
             browser.prefs.searchSuggest = suggest
             History.shared.forget(History.key(for: urlA))
             Diary.shared.forget(keys: [Diary.key(urlA)])
-            try? FileManager.default.removeItem(at: Store.file("diary-\(profileB.id.uuidString).sqlite"))
-            try? FileManager.default.removeItem(at: Store.file("diary-\(profileB.id.uuidString).sqlite-wal"))
-            try? FileManager.default.removeItem(at: Store.file("diary-\(profileB.id.uuidString).sqlite-shm"))
+            History.erase(profileB.id)
+            Diary.erase(profileB.id)
+            Session.settle()
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             }
@@ -129,6 +129,11 @@ struct SpaceHistoryTests {
             browser.stuck.timer?.invalidate()
             browser.pressure?.cancel()
             browser.prefs.searchSuggest = suggest
+            History.erase(profileA.id)
+            History.erase(profileB.id)
+            Diary.erase(profileA.id)
+            Diary.erase(profileB.id)
+            Session.settle()
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             }

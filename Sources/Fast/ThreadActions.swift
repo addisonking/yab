@@ -87,9 +87,12 @@ extension Browser {
 
     /// Open in History: History's By Thread, on this thread.
     func showThreadInHistory(_ id: Int64) {
+        if diary !== Diary.shared, let sharedSpace = spaces.first(where: { $0.profileID == Space.firstID }) {
+            switchSpace(to: sharedSpace.id)
+        }
         openPlace(.history)
         query.placeFilter = FieldPlace.byThread
-        query.stock.threadChosen = id
+        if diary === Diary.shared { query.stock.threadChosen = id }
         askHistory()
     }
 }

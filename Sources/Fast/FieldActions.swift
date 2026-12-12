@@ -56,7 +56,7 @@ struct Candidates {
         var found = Candidates(people: people, hosts: hosts, role: role)
         // Words typed wrong are looked up mended too: "lawers" as "lawyers".
         let typed = content(words)
-        let mended = FieldRoles.mended(typed)
+        let mended = FieldRoles.mended(typed, history: browser.history)
         let content = typed + typed.compactMap { mended[$0] }.filter { !typed.contains($0) }
         let tokens = RequestModel.tokens(words).filter { !filler.contains($0) }
         let matches: (String) -> Bool = { text in
@@ -195,7 +195,7 @@ enum FieldActions {
         case "find_mail":
             // Nothing here for the words: Mail's own search for them, which
             // asks Gmail too, rather than no row.
-            guard !found.threads.isEmpty else { return searchMail(words) }
+            guard !found.threads.isEmpty else { return searchMail(words, browser) }
             return ordered(found.threads, first: picks["thread"]) { $0.id }.map { thread($0) }
         case "find_file": return ordered(found.files, first: picks["file"]) { $0.path }.map { file(browser, $0) }
         case "find_clip": return ordered(found.clips, first: picks["clip"]) { $0.id.uuidString }.map { clip($0) }
@@ -304,9 +304,9 @@ enum FieldActions {
             .with(.mail(row, note: nil))
     }
 
-    private static func searchMail(_ words: String) -> [FieldRequest] {
+    private static func searchMail(_ words: String, _ browser: Browser) -> [FieldRequest] {
         let typed = Candidates.content(words)
-        let mended = FieldRoles.mended(typed)
+        let mended = FieldRoles.mended(typed, history: browser.history)
         let asked = typed.map { mended[$0] ?? $0 }.joined(separator: " ")
         guard !asked.isEmpty else { return [] }
         return [FieldRequest(title: "Search Mail for \u{201C}\(asked)\u{201D}", site: "Mail", symbol: "magnifyingglass",

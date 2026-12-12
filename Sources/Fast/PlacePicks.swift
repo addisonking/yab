@@ -196,13 +196,14 @@ extension Browser {
             // Gone from the list at once; the diary follows on its queue.
             query.stock.visits.removeAll { ids.contains($0.id) }
             settle()
-            let gone = history.take(pretty)
+            let activeHistory = history
+            let gone = activeHistory.take(pretty)
             let activeDiary = diary
             activeDiary.take(keys: keys) { [weak self] taken in
                 guard let self else { return }
                 if self.query.place == .history { self.askHistory() }
                 self.undoable("Deleted \(count) \(PlacePicks.noun(place, count))", mark: "trash") { [weak self] in
-                    self?.history.putBack(gone)
+                    activeHistory.putBack(gone)
                     activeDiary.giveBack(taken) { [weak self] in
                         if self?.query.place == .history { self?.askHistory() }
                     }

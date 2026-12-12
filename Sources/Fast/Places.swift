@@ -688,11 +688,13 @@ extension Browser {
 
     /// Clear profile-owned History place state when switching to another profile.
     func resetHistoryForProfileChange() {
+        query.unpick()
         query.stock.threadPages = nil
         query.stock.threadChosen = nil
         query.stock.site = nil
         query.stock.sites = []
         query.stock.visits = []
+        query.stock.jumps = [:]
         if query.place == .history {
             refreshHistoryPlace()
         }
@@ -729,18 +731,19 @@ extension Browser {
         if query.placeFilter == FieldPlace.byThread { return askThreads(asked, words: words) }
         if let thread = query.stock.threadPages, words.isEmpty { return listThread(thread) }
         let from = historyFrom()
+        let requested = diary
         let take: ([[String: Any]]) -> Void = { [weak self] rows in
-            guard let self, self.query.stock.asked == asked, self.query.place == .history else { return }
+            guard let self, self.query.stock.asked == asked, self.query.place == .history, self.diary === requested else { return }
             self.query.stock.visits = self.visitItems(rows, words: words)
             self.query.stock.ended = !words.isEmpty || rows.count < 80
             if self.query.spot >= self.query.stock.visits.count { self.query.spot = max(0, self.query.stock.visits.count - 1) }
         }
         if words.isEmpty {
-            diary.list(before: nil, from: from, host: query.stock.site, limit: 80, done: take)
+            requested.list(before: nil, from: from, host: query.stock.site, limit: 80, done: take)
         } else {
             let work = DispatchWorkItem { [weak self] in
-                guard let self, self.query.stock.asked == asked, self.query.place == .history else { return }
-                self.diary.search(self.query.stock.site.map { "site:\($0) " + words } ?? words) {
+                guard let self, self.query.stock.asked == asked, self.query.place == .history, self.diary === requested else { return }
+                requested.search(self.query.stock.site.map { "site:\($0) " + words } ?? words) {
                     result in take(result["results"] as? [[String: Any]] ?? [])
                 }
             }
@@ -1028,6 +1031,8 @@ extension Browser {
         let names = ["from the last hour", "from today", "from today and yesterday", "all of it"]
         guard starts.indices.contains(span) else { return }
         close()
+        let activeHistory = history
+        let activeDiary = diary
         Task { @MainActor in
             let yes = await Questions.shared.ask(Question(
                 title: span == 3 ? "Forget all your history?" : "Forget your history \(names[span])?",
@@ -1035,9 +1040,14 @@ extension Browser {
                 glyph: "clock", yes: "Forget", danger: true
             ))
             guard yes else { return }
-            if span == 3 { self.clearHistory() } else {
-                self.diary.forget(since: starts[span]) {}
-                self.history.forget(since: starts[span])
+            if span == 3 {
+                activeHistory.forget()
+                activeDiary.forgetEverything()
+                Hints.shared.forgetFound()
+                Bookmarks.forgetBrought()
+            } else {
+                activeDiary.forget(since: starts[span]) {}
+                activeHistory.forget(since: starts[span])
                 // The sites searched lately go with them, as the page had it.
                 Scopes.forgetAsked()
             }
@@ -1889,6 +1899,8 @@ extension Browser {
         if let host = url.host() {
             out.append(FieldAction(id: "forgetsite", title: "Delete All from \(Browser.site(host))…", symbol: "yab.globe.trash", group: 3, danger: true) {
                 self.close()
+                let activeHistory = self.history
+                let activeDiary = self.diary
                 Task { @MainActor in
                     let yes = await Questions.shared.ask(Question(
                         title: "Delete all history from \(Browser.site(host))?",
@@ -1897,8 +1909,8 @@ extension Browser {
                     ))
                     guard yes else { return }
                     // From the address field's suggestions too, page by page.
-                    self.diary.forget(host: host) { [weak self] urls in
-                        urls.forEach { self?.history.forget(History.key(for: $0)) }
+                    activeDiary.forget(host: host) { urls in
+                        urls.forEach { activeHistory.forget(History.key(for: $0)) }
                     }
                 }
             })

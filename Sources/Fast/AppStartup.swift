@@ -93,9 +93,8 @@ enum AppStartup {
                 byProfile[space.profileID, default: []].insert(space.id.uuidString)
             }
             Diary.shared.splitOtherProfiles(spacesByProfile: byProfile)
-            Diary.shared.seed { History.shared.everything() }
-            // Days from before threads, grouped once, on the diary's queue.
-            Diary.shared.backfillThreads()
+            // Days from before threads, grouped once after seeding, on the diary's queue.
+            Diary.shared.seed({ History.shared.everything() }) { Diary.shared.backfillThreads() }
             // What only grew on disk (#685): the history's pictures past
             // their limit, the caches of sites no longer visited.
             Diary.shared.trimShots()

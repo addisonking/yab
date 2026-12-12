@@ -72,7 +72,9 @@ extension PullView {
         let bottom = max(-m / 2, top - size.height)
         host.frame = CGRect(x: left, y: bottom, width: size.width, height: size.height).integral
         grow(host, from: place?.frame)
-        Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID).lastSeen(history.entries.map(\.url)) { seen in model.seen = seen }
+        if !tab.shy {
+            Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID).lastSeen(history.entries.map(\.url)) { seen in model.seen = seen }
+        }
         watchClicks()
         window?.makeFirstResponder(host)
     }

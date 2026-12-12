@@ -233,5 +233,10 @@ struct ProfileDeletionTests {
         #expect(!FileManager.default.fileExists(atPath: diaryFile.path))
         #expect(!FileManager.default.fileExists(atPath: diaryFile.path + "-wal"))
         #expect(!FileManager.default.fileExists(atPath: diaryFile.path + "-shm"))
+
+        // A retained erased History instance must not recreate the deleted file on later writes.
+        history.record(url, title: "After Erase", space: profile.id)
+        await history.flush()
+        #expect(!FileManager.default.fileExists(atPath: historyFile.path))
     }
 }

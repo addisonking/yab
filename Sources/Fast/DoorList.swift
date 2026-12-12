@@ -380,7 +380,13 @@ final class DoorList: ObservableObject {
         guard let history = navigation?.history() else { return }
         lit = nil
         self.history = history
-        Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID).lastSeen(history.entries.map(\.url)) { [weak self] seen in self?.seen.seen = seen }
+        seen.seen = [:]
+        if !tab.shy {
+            Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID).lastSeen(history.entries.map(\.url)) { [weak self, weak tab] seen in
+                guard let self, let tab, self.tab === tab else { return }
+                self.seen.seen = seen
+            }
+        }
         DispatchQueue.main.async { [weak self] in self?.fit() }
     }
 

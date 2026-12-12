@@ -127,7 +127,7 @@ extension Bench {
                         "tabs": tabs, "clips": clips])
                 return
             }
-            Diary.shared.seedBench(traces) { ready in
+            browser.diary.seedBench(traces) { ready in
                 answer(["ready": ready, "history": traces.count,
                         "tabs": tabs, "clips": clips])
             }
@@ -631,7 +631,7 @@ extension Bench {
         for (link, title) in [("https://github.com/serena/yab/pull/418", "Clipboard history in the field #418 · serena/yab"),
                               ("https://dashboard.stripe.com/test/revenue", "MRR · Stripe Dashboard"),
                               ("https://en.wikipedia.org/wiki/Liquid", "Liquid · Wikipedia")] {
-            if let url = URL(string: link) { Diary.shared.visit(url, title: title, tab: tab) }
+            if let url = URL(string: link) { browser.diary.visit(url, title: title, tab: tab) }
         }
     }
 

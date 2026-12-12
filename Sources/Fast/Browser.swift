@@ -111,6 +111,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// What the field searches with: the space on screen's own engine, or
     /// Settings › Search's while it has none (Space.search).
     var searchEngine: EngineChoice { spaces.first { $0.id == spaceID }?.engine ?? .global }
+    @ObservationIgnored private var lastProfileID: UUID = Space.firstID
     var spaceID: UUID = Space.firstID {
         willSet { relay.send(\.spaceID, newValue) }
         // Its sign-in's extensions on its buttons (ExtensionSignIns).
@@ -119,8 +120,9 @@ final class Browser: NSObject, ObservableObject, Relaying {
             if #available(macOS 15.4, *) {
                 DispatchQueue.main.async { ExtensionsHere.shared.refresh() }
             }
-            let oldProfile = spaces.first { $0.id == oldValue }?.profileID ?? Space.firstID
-            if space.profileID != oldProfile {
+            let currentProfile = space.profileID
+            if currentProfile != lastProfileID {
+                lastProfileID = currentProfile
                 resetHistoryForProfileChange()
             }
             if !rowTurning, fieldShowing { guessAgain() }
@@ -1712,16 +1714,18 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// The other browser's history, into this one's. Off the main thread for
     /// the reading and the keying; only the last merge is on it.
     func takePlaces(from source: Chromium.Source, then done: @escaping (Int) -> Void) {
+        let targetHistory = history
+        let targetDiary = diary
         DispatchQueue.global(qos: .userInitiated).async {
             let places = Chromium.places(in: source)
             let gathered = History.gather(places)
             // Brought in: its visits from now on are read too (OtherHistory).
             OtherHistory.brought(source.name)
             DispatchQueue.main.async {
-                Hangs.measure("history.merge") { self.history.take(gathered) }
-                self.diary.absorb(self.history.everything())
+                Hangs.measure("history.merge") { targetHistory.take(gathered) }
+                targetDiary.absorb(targetHistory.everything())
                 Task {
-                    await self.history.flush()
+                    await targetHistory.flush()
                     done(places.count)
                 }
             }
@@ -1731,14 +1735,16 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// Zen's or Firefox's history, the same way. Hands how many places it
     /// had to `done`.
     func takePlaces(from source: Firefox.Source, then done: @escaping (Int) -> Void) {
+        let targetHistory = history
+        let targetDiary = diary
         DispatchQueue.global(qos: .userInitiated).async {
             let places = Firefox.places(in: source)
             let gathered = History.gather(places)
             DispatchQueue.main.async {
-                Hangs.measure("history.merge") { self.history.take(gathered) }
-                self.diary.absorb(self.history.everything())
+                Hangs.measure("history.merge") { targetHistory.take(gathered) }
+                targetDiary.absorb(targetHistory.everything())
                 Task {
-                    await self.history.flush()
+                    await targetHistory.flush()
                     done(places.count)
                 }
             }
@@ -1909,6 +1915,8 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// held no history.
     func takePlaces(file url: URL, quiet: Bool = false, on corner: Toaster? = nil,
                     then done: @escaping (Int?) -> Void = { _ in }) {
+        let targetHistory = history
+        let targetDiary = diary
         DispatchQueue.global(qos: .userInitiated).async {
             let written = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
             let places = HistoryFile.text(of: url).flatMap { HistoryFile.places(in: $0, fallback: written) } ?? []
@@ -1922,10 +1930,10 @@ final class Browser: NSObject, ObservableObject, Relaying {
                     done(nil)
                     return
                 }
-                let added = Hangs.measure("history.add") { self.history.add(gathered) }
-                self.diary.absorb(traces)
+                let added = Hangs.measure("history.add") { targetHistory.add(gathered) }
+                targetDiary.absorb(traces)
                 Task {
-                    await self.history.flush()
+                    await targetHistory.flush()
                     if quiet { return done(added) }
                     switch added {
                     case 0: self.announce("Nothing new in that file", mark: "clock.arrow.circlepath", on: corner)

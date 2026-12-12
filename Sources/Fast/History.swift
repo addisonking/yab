@@ -182,7 +182,12 @@ final class History: ObservableObject {
     static func erase(_ id: UUID) {
         guard id != Space.firstID else { return }
         let file = Store.file("history-" + id.uuidString + ".json")
-        profiles.removeValue(forKey: file.path)
+        if let kept = profiles.removeValue(forKey: file.path) {
+            kept.erased = true
+            kept.pendingSave?.cancel()
+            kept.pendingSave = nil
+        }
+        History.writes.sync {}
         try? FileManager.default.removeItem(at: file)
     }
 
@@ -614,6 +619,7 @@ final class History: ObservableObject {
     /// take its place rather than let it land later over newer rows.
     private var pendingSave: DispatchWorkItem?
     private let storage: URL?
+    private var erased = false
 
     convenience init() { self.init(file: History.file) }
 
@@ -1674,7 +1680,7 @@ final class History: ObservableObject {
     /// Coalesced writes keep every imported visit. Encoding and disk work
     /// run on one background queue, so a later deletion always wins.
     private func save() {
-        guard storage != nil, pendingSave == nil else { return }
+        guard !erased, storage != nil, pendingSave == nil else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             pendingSave = nil
@@ -1685,7 +1691,7 @@ final class History: ObservableObject {
     }
 
     private func persist(then done: @escaping () -> Void = {}) {
-        guard let storage else { done(); return }
+        guard !erased, let storage else { done(); return }
         let snapshot = visits
         History.writes.async {
             defer { done() }
