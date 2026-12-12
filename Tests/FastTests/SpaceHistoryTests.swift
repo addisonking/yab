@@ -110,6 +110,13 @@ struct SpaceHistoryTests {
             browser.diary.list(before: nil) { _ in done.resume() }
         }
         #expect(browser.query.stock.visits.contains { $0.title == titleA })
+
+        // The shared profile's rows go before the test returns, not on a later save.
+        History.shared.forget(History.key(for: urlA))
+        await History.shared.flush()
+        await withCheckedContinuation { done in
+            Diary.shared.forget(keys: [Diary.key(urlA)]) { done.resume() }
+        }
     }
 
     @Test func switchingProfileRefreshesOpenCommandCenterOffers() throws {
@@ -153,7 +160,7 @@ struct SpaceHistoryTests {
         #expect(browser.offers.contains { $0.url == urlA })
     }
 
-    @Test func profileDiarySeedsFromItsOwnHistoryWhenFirstOpened() async throws {
+    @Test(.timeLimit(.minutes(1))) func profileDiarySeedsFromItsOwnHistoryWhenFirstOpened() async throws {
         try #require(Store.testing)
         let profileA = Space(id: Space.firstID, name: "Personal", icon: "🏠", ownSignIns: false)
         let profileB = Space(id: UUID(), name: "Work", icon: "💼", ownSignIns: true)
@@ -182,12 +189,19 @@ struct SpaceHistoryTests {
 
         // Switch to profile B later and open History immediately: seeding
         // finishes asynchronously and refreshes the open History view.
-        browser.spaceID = profileB.id
-        browser.openFresh()
-        browser.enterPlace(.history)
-        for _ in 0..<40 {
-            if browser.query.stock.visits.contains(where: { $0.title == titleB }) { break }
-            try? await Task.sleep(for: .milliseconds(25))
+        var seeded: NSObjectProtocol?
+        await withCheckedContinuation { done in
+            seeded = NotificationCenter.default.addObserver(forName: Diary.seeded, object: Diary.profile(profileB.id), queue: nil) { _ in
+                done.resume()
+            }
+            browser.spaceID = profileB.id
+            browser.openFresh()
+            browser.enterPlace(.history)
+        }
+        seeded.map(NotificationCenter.default.removeObserver)
+        // The open History's own reload was asked first, so its rows land before this one's.
+        await withCheckedContinuation { done in
+            browser.diary.list(before: nil) { _ in done.resume() }
         }
         #expect(browser.query.stock.visits.contains { $0.title == titleB })
 
@@ -237,7 +251,7 @@ struct SpaceHistoryTests {
         #expect(await profileBDiary.pages("private quetzalcoatl", limit: 8).isEmpty)
     }
 
-    @Test func switchingProfileClearsThreadPagesAndSiteFilter() throws {
+    @Test func switchingProfileClearsThreadPagesAndSiteFilter() async throws {
         try #require(Store.testing)
         let profileA = Space(id: UUID(), name: "Alpha", icon: "💼", ownSignIns: true)
         let profileB = Space(id: UUID(), name: "Beta", icon: "✈️", ownSignIns: true)
@@ -248,6 +262,8 @@ struct SpaceHistoryTests {
             browser.dozing?.invalidate()
             browser.stuck.timer?.invalidate()
             browser.pressure?.cancel()
+            History.erase(profileA.id)
+            History.erase(profileB.id)
             Diary.erase(profileA.id)
             Diary.erase(profileB.id)
             if let id = browser.windowID {
@@ -272,5 +288,12 @@ struct SpaceHistoryTests {
         #expect(browser.query.stock.threadPages == nil)
         #expect(browser.query.stock.site == nil)
         #expect(!browser.query.stock.sites.contains { $0.host == "alpha.test" })
+
+        // Both diaries' seeding finishes before the defer erases them.
+        for id in [profileA.id, profileB.id] {
+            await withCheckedContinuation { done in
+                Diary.profile(id).list(before: nil) { _ in done.resume() }
+            }
+        }
     }
 }

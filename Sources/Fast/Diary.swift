@@ -252,10 +252,16 @@ final class Diary: @unchecked Sendable {
     }
 
     /// Copy migrated records into this profile diary on its serial queue.
-    private func importSplitBatch(_ batch: ProfileSplitBatch) {
+    /// False when the diary could not take them, so the shared rows stay.
+    private func importSplitBatch(_ batch: ProfileSplitBatch) -> Bool {
         queue.sync {
-            guard self.db != nil, self.meta("profile.split.imported") == nil else { return }
+            guard self.db != nil else { return false }
+            guard self.meta("profile.split.imported") == nil else { return true }
             self.exec("BEGIN")
+            // Seeded before the split (no space): the real visits take their place.
+            for key in Set(batch.visits.compactMap { $0[0] as? String }) {
+                self.run("DELETE FROM visits WHERE key = ? AND space IS NULL", [key])
+            }
             var threadMap: [Int64: Int64] = [:]
             for row in batch.threads {
                 guard let oldID = row[0] as? Int64 else { continue }
@@ -334,6 +340,7 @@ final class Diary: @unchecked Sendable {
             }
             self.setMeta("profile.split.imported", "1")
             self.exec("COMMIT")
+            return true
         }
     }
 
@@ -355,8 +362,8 @@ final class Diary: @unchecked Sendable {
                 return
             }
             var allSpaces: Set<String> = []
+            var failed = false
             for (profileID, spaceIDs) in spacesByProfile where profileID != Space.firstID && !spaceIDs.isEmpty {
-                allSpaces.formUnion(spaceIDs)
                 let list = spaceIDs.sorted()
                 let marks = Array(repeating: "?", count: list.count).joined(separator: ",")
                 let visits = self.query("SELECT key, at, space, quiet, thread FROM visits WHERE space IN (\(marks))", list)
@@ -367,7 +374,10 @@ final class Diary: @unchecked Sendable {
                     """,
                     list + list
                 )
-                guard !visits.isEmpty || !threads.isEmpty else { continue }
+                guard !visits.isEmpty || !threads.isEmpty else {
+                    allSpaces.formUnion(spaceIDs)
+                    continue
+                }
                 let keys = Array(Set(visits.compactMap { $0[0] as? String })).sorted()
                 var pages: [SQLiteRow] = []
                 var words: [SQLiteRow] = []
@@ -394,9 +404,12 @@ final class Diary: @unchecked Sendable {
                 }
                 let destination = target(profileID)
                 guard destination !== self else { continue }
-                destination.importSplitBatch(ProfileSplitBatch(
+                let imported = destination.importSplitBatch(ProfileSplitBatch(
                     threads: threads, visits: visits, pages: pages, words: words, looks: looks, acts: acts
                 ))
+                // Not taken: the rows stay here, and the split is tried again next launch.
+                guard imported else { failed = true; continue }
+                allSpaces.formUnion(spaceIDs)
             }
             if !allSpaces.isEmpty {
                 let list = allSpaces.sorted()
@@ -423,7 +436,7 @@ final class Diary: @unchecked Sendable {
                 self.exec("DELETE FROM threads WHERE id NOT IN (SELECT DISTINCT thread FROM visits WHERE thread IS NOT NULL)")
                 self.exec("COMMIT")
             }
-            self.setMeta("profile.split", "1")
+            if !failed { self.setMeta("profile.split", "1") }
             if let done { DispatchQueue.main.async(execute: done) }
         }
     }

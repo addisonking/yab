@@ -688,6 +688,7 @@ extension Browser {
 
     /// Clear profile-owned History place state when switching to another profile.
     func resetHistoryForProfileChange() {
+        lastProfileID = space.profileID
         query.unpick()
         query.stock.threadPages = nil
         query.stock.threadChosen = nil
@@ -1040,12 +1041,7 @@ extension Browser {
                 glyph: "clock", yes: "Forget", danger: true
             ))
             guard yes else { return }
-            if span == 3 {
-                activeHistory.forget()
-                activeDiary.forgetEverything()
-                Hints.shared.forgetFound()
-                Bookmarks.forgetBrought()
-            } else {
+            if span == 3 { self.clearHistory(history: activeHistory, diary: activeDiary) } else {
                 activeDiary.forget(since: starts[span]) {}
                 activeHistory.forget(since: starts[span])
                 // The sites searched lately go with them, as the page had it.

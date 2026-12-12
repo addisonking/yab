@@ -111,7 +111,8 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// What the field searches with: the space on screen's own engine, or
     /// Settings › Search's while it has none (Space.search).
     var searchEngine: EngineChoice { spaces.first { $0.id == spaceID }?.engine ?? .global }
-    @ObservationIgnored private var lastProfileID: UUID = Space.firstID
+    /// The profile the History place's state belongs to (resetHistoryForProfileChange).
+    @ObservationIgnored var lastProfileID: UUID = Space.firstID
     var spaceID: UUID = Space.firstID {
         willSet { relay.send(\.spaceID, newValue) }
         // Its sign-in's extensions on its buttons (ExtensionSignIns).
@@ -122,7 +123,6 @@ final class Browser: NSObject, ObservableObject, Relaying {
             }
             let currentProfile = space.profileID
             if currentProfile != lastProfileID {
-                lastProfileID = currentProfile
                 resetHistoryForProfileChange()
             }
             if !rowTurning, fieldShowing { guessAgain() }
@@ -1998,9 +1998,9 @@ final class Browser: NSObject, ObservableObject, Relaying {
         }
     }
 
-    func clearHistory(on corner: Toaster? = nil) {
-        history.forget()
-        diary.forgetEverything()
+    func clearHistory(on corner: Toaster? = nil, history: History? = nil, diary: Diary? = nil) {
+        (history ?? self.history).forget()
+        (diary ?? self.diary).forgetEverything()
         // What agents found in the places you go, snippets of mail and
         // drafts among it, goes with the record of going there.
         Hints.shared.forgetFound()
@@ -3318,6 +3318,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
         if windowID == nil { Spaces.current = spaceID }
         Spaces.sharing = Set(spaces.filter { !$0.ownSignIns }.map(\.id))
         Spaces.healLinked()
+        lastProfileID = space.profileID
         // The space on screen wears its own look. The window's color keys
         // are one set every window writes, holding whichever window wore a
         // look last: kept into this space, they painted it in another

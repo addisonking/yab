@@ -291,7 +291,9 @@ final class Noticing {
         if now < habitsAt || !Calendar.current.isDate(habitsAt, inSameDayAs: now) {
             countHabits(now: now)
         }
-        guard !habits.isEmpty, let browser else { return [] }
+        // Habits are counted from the first profile's diary (AgentHistory),
+        // so a space on a profile of its own is shown none of them.
+        guard !habits.isEmpty, let browser, browser.space.profileID == Space.firstID else { return [] }
         let open = Set(browser.everyTab.compactMap { $0.address?.host().map(Hints.host) })
         let off = offList
         let calendar = Calendar.current

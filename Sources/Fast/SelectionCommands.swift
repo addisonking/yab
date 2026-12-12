@@ -1083,7 +1083,9 @@ final class SelectionCommands: ObservableObject {
     /// which is how "that article I read last week" gets its answer. The
     /// agent is text only (`ask`), so the page's words can ask it nothing.
     private func question(_ words: String, snapshot snap: SelectionSnapshot) async -> String {
-        let activeDiary = tab.map { Diary.profile(Spaces.ownSpace(of: $0.store) ?? Space.firstID) } ?? Diary.current
+        // The window's profile now, not the tab's: the field may sit over a page
+        // left from the space before (underTab).
+        let activeDiary = tab.flatMap { BrowserWindows.shared.owner(of: $0.id)?.browser.diary } ?? Diary.current
         var parts = ["Answer this question the user typed into their browser's address field. The answer first, in a sentence or a few short lines, Markdown if it helps, no preamble, in the language of the question."]
         if !snap.url.isEmpty, let tab {
             // Read when the field came up over it, most likely (PageWords).
