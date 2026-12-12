@@ -5,11 +5,21 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct WelcomePickTests {
-    private func browser(rows: Int, colors: Bool = false) -> WelcomeYours.Found {
+    private func browser(rows: Int, colors: Bool = false, places: Int = 6, placeWord: String = "spaces") -> WelcomeYours.Found {
         WelcomeYours.Found(id: "Arc", name: "Arc", caption: "Used today", icon: nil,
                           rows: (0..<rows).map { .init(mark: .init(symbol: "bookmark", tint: .systemOrange), words: "Row \($0)") },
                           colors: colors ? [(name: "Work", color: .systemBlue)] : [],
-                          places: 6, placeWord: "spaces", sidebar: true, source: nil, sample: nil)
+                          places: places, placeWord: placeWord, sidebar: true, source: nil, sample: nil)
+    }
+
+    @Test func keepItsSpacesOmitsZeroCountBeforePlacesAreRead() {
+        let unknown = "Each of its spaces or profiles comes as a space. Off, it all comes into one list."
+        #expect(WelcomeYours.keepDetail(browser(rows: 0, places: 0, placeWord: "spaces")) == unknown)
+        #expect(WelcomeYours.keepDetail(browser(rows: 0, places: 1, placeWord: "spaces")) == unknown)
+        #expect(WelcomeYours.keepDetail(browser(rows: 0, places: 5, placeWord: "spaces"))
+                == "Its 5 spaces come as 5 spaces. Off, it all comes into one list.")
+        #expect(WelcomeYours.keepDetail(browser(rows: 0, places: 2, placeWord: "profiles"))
+                == "Its 2 profiles come as 2 spaces. Off, it all comes into one list.")
     }
 
     @Test func abandonedDirectoriesDisappearButEveryKindOfDataKeepsItsBrowser() {
