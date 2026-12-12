@@ -1998,17 +1998,22 @@ final class Browser: NSObject, ObservableObject, Relaying {
         }
     }
 
-    func clearHistory(on corner: Toaster? = nil, history: History? = nil, diary: Diary? = nil) {
-        (history ?? self.history).forget()
-        (diary ?? self.diary).forgetEverything()
+    func clearHistory(on corner: Toaster? = nil, profile: UUID? = nil) {
+        // One profile's (History's Forget), or all of this Mac's (Settings).
+        let profiles = profile.map { [$0] } ?? Array(Set(spaces.map(\.profileID)).union([Space.firstID]))
+        for id in profiles {
+            History.profile(id).forget()
+            Diary.profile(id).forgetEverything()
+        }
         // What agents found in the places you go, snippets of mail and
         // drafts among it, goes with the record of going there.
         Hints.shared.forgetFound()
         // It names pages deleted from the bookmarks, which is history too.
         Bookmarks.forgetBrought()
         // Chromium keeps its own record for visited links, and what was typed.
+        let stores = profile.map { [Spaces.store(for: $0)] }
         Task { @MainActor [weak self] in
-            let whole = await ChromiumSiteData.clear([.history, .downloads, .forms])
+            let whole = await ChromiumSiteData.clear([.history, .downloads, .forms], in: stores)
             self?.announce(whole ? "History cleared" : "Some history could not be cleared", mark: "clock.arrow.circlepath",
                            feedback: whole ? .success : nil, on: corner)
         }

@@ -214,6 +214,12 @@ struct ProfileDeletionTests {
     @Test func deletingProfileRemovesItsHistoryAndDiaryFiles() async throws {
         try #require(Store.testing)
         let profile = Space(id: UUID(), name: "Disposable", icon: "🧪", ownSignIns: true)
+        let erasing = Store.settings.object(forKey: "spaces.erasing")
+        defer {
+            Store.settings.set(erasing, forKey: "spaces.erasing")
+            History.erase(profile.id)
+            Diary.erase(profile.id)
+        }
         let url = URL(string: "https://disposable-profile.test/page")!
         let history = History.profile(profile.id)
         history.record(url, title: "Disposable Visit", space: profile.id)

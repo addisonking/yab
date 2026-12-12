@@ -61,6 +61,8 @@ struct SpaceHistoryTests {
             History.erase(profileB.id)
             Diary.erase(profileB.id)
             Session.settle()
+            Session.erase(space: profileA.id)
+            Session.erase(space: profileB.id)
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             }
@@ -141,6 +143,8 @@ struct SpaceHistoryTests {
             Diary.erase(profileA.id)
             Diary.erase(profileB.id)
             Session.settle()
+            Session.erase(space: profileA.id)
+            Session.erase(space: profileB.id)
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             }
@@ -176,6 +180,9 @@ struct SpaceHistoryTests {
             browser.pressure?.cancel()
             History.erase(profileB.id)
             Diary.erase(profileB.id)
+            Session.settle()
+            Session.erase(space: profileA.id)
+            Session.erase(space: profileB.id)
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             }
@@ -225,6 +232,8 @@ struct SpaceHistoryTests {
         shared.visit(urlShared, title: "Shared Inbox", tab: UUID(), space: Space.firstID, quiet: true)
         shared.visit(urlShared, title: "Shared Inbox", tab: UUID(), space: profileB, quiet: true)
         shared.read(urlShared, text: "This paragraph holds private signed-in body content quetzalcoatl that must not cross profiles.")
+        // Seeded from B's own History before the split ran: no space, replaced by the real visit.
+        profileBDiary.absorb([History.Trace(key: History.key(for: urlB), title: "Move Beta", url: urlB, last: Date(), count: 1)])
 
         await withCheckedContinuation { done in
             shared.splitOtherProfiles(spacesByProfile: [profileB: [profileB.uuidString]], target: { _ in profileBDiary }) {
@@ -244,11 +253,44 @@ struct SpaceHistoryTests {
         let movedRows: [[String: Any]] = await withCheckedContinuation { done in
             profileBDiary.list(before: nil) { done.resume(returning: $0) }
         }
-        #expect(movedRows.contains { $0["url"] as? String == urlB.absoluteString })
+        #expect(movedRows.filter { $0["url"] as? String == urlB.absoluteString }.map { $0["count"] as? Int64 } == [1])
         #expect(movedRows.contains { $0["url"] as? String == urlShared.absoluteString })
         let movedBodyHits = await profileBDiary.pages("migrated xylophone", limit: 8)
         #expect(movedBodyHits.contains { $0.url == urlB.absoluteString })
         #expect(await profileBDiary.pages("private quetzalcoatl", limit: 8).isEmpty)
+    }
+
+    @Test func splitKeepsRowsWhenTheProfileDiaryCannotTakeThem() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diary-split-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let shared = Diary.scratch(folder.appendingPathComponent("diary.sqlite"))
+        // A folder, not a database: this diary never opens.
+        let broken = Diary.scratch(folder)
+        let healthy = Diary.scratch(folder.appendingPathComponent("diary-b.sqlite"))
+        let profileB = UUID()
+        let urlB = URL(string: "https://kept-b.test/page")!
+        shared.visit(urlB, title: "Kept Beta", tab: UUID(), space: profileB, quiet: true)
+        let split = { (target: Diary) in
+            await withCheckedContinuation { done in
+                shared.splitOtherProfiles(spacesByProfile: [profileB: [profileB.uuidString]], target: { _ in target }) {
+                    done.resume()
+                }
+            }
+        }
+        let rows = { (diary: Diary) in
+            await withCheckedContinuation { done in
+                diary.list(before: nil) { done.resume(returning: $0) }
+            }
+        }
+
+        await split(broken)
+        #expect(await rows(shared).contains { $0["url"] as? String == urlB.absoluteString })
+
+        // Next launch, the profile's diary opens and the split runs again.
+        await split(healthy)
+        #expect(!(await rows(shared)).contains { $0["url"] as? String == urlB.absoluteString })
+        #expect(await rows(healthy).contains { $0["url"] as? String == urlB.absoluteString })
     }
 
     @Test func switchingProfileClearsThreadPagesAndSiteFilter() async throws {
@@ -266,6 +308,9 @@ struct SpaceHistoryTests {
             History.erase(profileB.id)
             Diary.erase(profileA.id)
             Diary.erase(profileB.id)
+            Session.settle()
+            Session.erase(space: profileA.id)
+            Session.erase(space: profileB.id)
             if let id = browser.windowID {
                 try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
             }

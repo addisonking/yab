@@ -258,14 +258,17 @@ final class Diary: @unchecked Sendable {
             guard self.db != nil else { return false }
             guard self.meta("profile.split.imported") == nil else { return true }
             self.exec("BEGIN")
+            // Every write must land, or none do and the shared rows stay.
+            var ok = true
+            let put = { (sql: String, args: [Any]) in ok = (self.connection?.run(sql, args) ?? false) && ok }
             // Seeded before the split (no space): the real visits take their place.
             for key in Set(batch.visits.compactMap { $0[0] as? String }) {
-                self.run("DELETE FROM visits WHERE key = ? AND space IS NULL", [key])
+                put("DELETE FROM visits WHERE key = ? AND space IS NULL", [key])
             }
             var threadMap: [Int64: Int64] = [:]
             for row in batch.threads {
                 guard let oldID = row[0] as? Int64 else { continue }
-                self.run("""
+                put("""
                 INSERT INTO threads(day, space, start, end, topic, name, done, summary, named, hue)
                 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, [
@@ -284,10 +287,10 @@ final class Diary: @unchecked Sendable {
                 let quiet = row[3] as? Int64 ?? 0
                 let mappedThread = (row[4] as? Int64).flatMap { threadMap[$0] }
                 if let mappedThread {
-                    self.run("INSERT INTO visits(key, at, space, quiet, thread) VALUES(?, ?, ?, ?, ?)",
+                    put("INSERT INTO visits(key, at, space, quiet, thread) VALUES(?, ?, ?, ?, ?)",
                              [key, at, space, quiet, mappedThread])
                 } else {
-                    self.run("INSERT INTO visits(key, at, space, quiet) VALUES(?, ?, ?, ?)",
+                    put("INSERT INTO visits(key, at, space, quiet) VALUES(?, ?, ?, ?)",
                              [key, at, space, quiet])
                 }
             }
@@ -299,7 +302,7 @@ final class Diary: @unchecked Sendable {
                 let count = self.int("SELECT COUNT(*) FROM visits WHERE key = ?", [key]) ?? (row[4] as? Int64 ?? 1)
                 let last = self.double("SELECT MAX(at) FROM visits WHERE key = ?", [key]) ?? (row[5] as? Double ?? 0)
                 if let read = row[6] as? Double {
-                    self.run("""
+                    put("""
                     INSERT INTO pages(key, url, title, host, count, last, read) VALUES(?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(key) DO UPDATE SET url = excluded.url,
                       title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END,
@@ -307,7 +310,7 @@ final class Diary: @unchecked Sendable {
                       read = COALESCE(read, excluded.read)
                     """, [key, url, title, host, count, last, read])
                 } else {
-                    self.run("""
+                    put("""
                     INSERT INTO pages(key, url, title, host, count, last) VALUES(?, ?, ?, ?, ?, ?)
                     ON CONFLICT(key) DO UPDATE SET url = excluded.url,
                       title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END,
@@ -315,31 +318,37 @@ final class Diary: @unchecked Sendable {
                     """, [key, url, title, host, count, last])
                 }
             }
-            var clearedWords = Set<String>()
+            // Words read since the upgrade are newer than the migrated ones: kept.
+            var keptWords: [String: Bool] = [:]
             for row in batch.words {
                 let key = row[0] as? String ?? ""
                 let kind = row[1] as? Int64 ?? 0
                 let title = row[2] as? String ?? ""
                 let body = row[3] as? String ?? ""
-                if clearedWords.insert("\(key)\0\(kind)").inserted {
-                    self.run("DELETE FROM words WHERE key = ? AND kind = ?", [key, kind])
+                let slot = "\(key)\0\(kind)"
+                if keptWords[slot] == nil {
+                    keptWords[slot] = self.int("SELECT 1 FROM words WHERE key = ? AND kind = ?", [key, kind]) != nil
                 }
-                self.run("INSERT INTO words(key, kind, title, body) VALUES(?, ?, ?, ?)", [key, kind, title, body])
+                guard keptWords[slot] == false else { continue }
+                put("INSERT INTO words(key, kind, title, body) VALUES(?, ?, ?, ?)", [key, kind, title, body])
             }
             for row in batch.looks {
                 let key = row[0] as? String ?? ""
                 let image = row[1] as? String ?? ""
-                self.run("INSERT OR IGNORE INTO looks(key, image) VALUES(?, ?)", [key, image])
+                put("INSERT OR IGNORE INTO looks(key, image) VALUES(?, ?)", [key, image])
             }
             for row in batch.acts {
                 let key = row[0] as? String ?? ""
                 let at = row[1] as? Double ?? 0
                 let kind = row[2] as? String ?? ""
                 let words = row[3] as? String ?? ""
-                self.run("INSERT INTO acts(key, at, kind, words) VALUES(?, ?, ?, ?)", [key, at, kind, words])
+                put("INSERT INTO acts(key, at, kind, words) VALUES(?, ?, ?, ?)", [key, at, kind, words])
             }
-            self.setMeta("profile.split.imported", "1")
-            self.exec("COMMIT")
+            put("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)", ["profile.split.imported", "1"])
+            guard ok, self.connection?.exec("COMMIT") == true else {
+                self.exec("ROLLBACK")
+                return false
+            }
             return true
         }
     }
@@ -434,7 +443,11 @@ final class Diary: @unchecked Sendable {
                 }
                 self.run("DELETE FROM threads WHERE space IN (\(marks))", list)
                 self.exec("DELETE FROM threads WHERE id NOT IN (SELECT DISTINCT thread FROM visits WHERE thread IS NOT NULL)")
-                self.exec("COMMIT")
+                // Not written: tried again next launch, the profiles' copies already made.
+                if self.connection?.exec("COMMIT") != true {
+                    self.exec("ROLLBACK")
+                    failed = true
+                }
             }
             if !failed { self.setMeta("profile.split", "1") }
             if let done { DispatchQueue.main.async(execute: done) }

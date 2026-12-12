@@ -689,6 +689,8 @@ extension Browser {
     /// Clear profile-owned History place state when switching to another profile.
     func resetHistoryForProfileChange() {
         lastProfileID = space.profileID
+        // An answer asked of the other profile's history goes with it.
+        endAnswer()
         query.unpick()
         query.stock.threadPages = nil
         query.stock.threadChosen = nil
@@ -1034,6 +1036,7 @@ extension Browser {
         close()
         let activeHistory = history
         let activeDiary = diary
+        let activeProfile = space.profileID
         Task { @MainActor in
             let yes = await Questions.shared.ask(Question(
                 title: span == 3 ? "Forget all your history?" : "Forget your history \(names[span])?",
@@ -1041,7 +1044,7 @@ extension Browser {
                 glyph: "clock", yes: "Forget", danger: true
             ))
             guard yes else { return }
-            if span == 3 { self.clearHistory(history: activeHistory, diary: activeDiary) } else {
+            if span == 3 { self.clearHistory(profile: activeProfile) } else {
                 activeDiary.forget(since: starts[span]) {}
                 activeHistory.forget(since: starts[span])
                 // The sites searched lately go with them, as the page had it.
