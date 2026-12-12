@@ -528,7 +528,7 @@ struct PlacePreview: View {
             bringHead
         case .bookmark(let node):
             if let url = node.url.flatMap(URL.init(string:)) {
-                VisitPicture(key: Diary.key(url), url: url, on: browser.prefs.diaryText)
+                VisitPicture(key: Diary.key(url), url: url, on: browser.prefs.diaryText, diary: browser.diary)
             }
             HStack(spacing: 12) {
                 PlaceTileView(tile: item.tile, meter: browser.hoard.meter)
@@ -575,7 +575,7 @@ struct PlacePreview: View {
         case .thread(let thread):
             ThreadPreviewHead(thread: thread, on: browser.prefs.diaryText)
         case .visit(let url, let title, let key, _, _):
-            VisitPicture(key: key, url: url, on: browser.prefs.diaryText)
+            VisitPicture(key: key, url: url, on: browser.prefs.diaryText, diary: browser.diary)
             HStack(spacing: 12) {
                 PlaceTileView(tile: item.tile, meter: browser.hoard.meter)
                     .scaleEffect(1.6)
@@ -1671,6 +1671,7 @@ struct VisitPicture: View {
     let key: String
     let url: URL
     let on: Bool
+    let diary: Diary
     @State private var picture: NSImage?
 
     var body: some View {
@@ -1688,7 +1689,7 @@ struct VisitPicture: View {
         .task(id: key) {
             picture = VisitPicture.read(key)
             guard picture == nil, on, ["http", "https"].contains(url.scheme ?? "") else { return }
-            let link = await withCheckedContinuation { go in Diary.shared.look(key: key, url: url) { go.resume(returning: $0) } }
+            let link = await withCheckedContinuation { go in diary.look(key: key, url: url) { go.resume(returning: $0) } }
             if !link.isEmpty { picture = VisitPicture.read(key) }
         }
     }

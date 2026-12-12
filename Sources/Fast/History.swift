@@ -178,6 +178,14 @@ final class History: ObservableObject {
         return made
     }
 
+    /// Remove a deleted profile's history file and cached instance.
+    static func erase(_ id: UUID) {
+        guard id != Space.firstID else { return }
+        let file = Store.file("history-" + id.uuidString + ".json")
+        profiles.removeValue(forKey: file.path)
+        try? FileManager.default.removeItem(at: file)
+    }
+
     static var current: History { BrowserWindows.shared.activeBrowser?.history ?? shared }
     static let anyIndexReady = PassthroughSubject<History, Never>()
     private static let writes = DispatchQueue(label: "yab.history", qos: .utility)

@@ -21,11 +21,30 @@ final class Diary: @unchecked Sendable {
         guard id != Space.firstID else { return shared }
         let file = Store.file("diary-" + id.uuidString + ".sqlite")
         profilesLock.lock()
-        defer { profilesLock.unlock() }
-        if let kept = profiles[file.path] { return kept }
+        if let kept = profiles[file.path] {
+            profilesLock.unlock()
+            return kept
+        }
         let made = Diary(file: file)
         profiles[file.path] = made
+        profilesLock.unlock()
+        made.seed({ History.profile(id).everything() }) { made.backfillThreads() }
         return made
+    }
+
+    /// Close and remove a deleted profile's diary files.
+    static func erase(_ id: UUID) {
+        guard id != Space.firstID else { return }
+        let file = Store.file("diary-" + id.uuidString + ".sqlite")
+        profilesLock.lock()
+        let kept = profiles.removeValue(forKey: file.path)
+        profilesLock.unlock()
+        if let kept {
+            kept.queue.sync { kept.connection = nil }
+        }
+        for suffix in ["", "-wal", "-shm"] {
+            try? FileManager.default.removeItem(atPath: file.path + suffix)
+        }
     }
 
     @MainActor static var current: Diary { BrowserWindows.shared.activeBrowser?.diary ?? shared }
@@ -199,17 +218,59 @@ final class Diary: @unchecked Sendable {
     /// each at the last time it was seen. Nothing is lost by upgrading.
     /// `traces` is read on the main thread, and only that first time: the
     /// whole history, sorted, every launch, was work for nothing.
-    func seed(_ traces: @escaping @MainActor () -> [History.Trace]) {
+    func seed(_ traces: @escaping @MainActor () -> [History.Trace], then done: (() -> Void)? = nil) {
         queue.async {
-            guard self.db != nil, self.meta("seeded") == nil else { return }
+            guard self.db != nil else { return }
+            guard self.meta("seeded") == nil else { done?(); return }
             DispatchQueue.main.async {
                 let read = MainActor.assumeIsolated { traces() }
                 self.queue.async {
-                    guard self.meta("seeded") == nil else { return }
-                    self.absorbNow(read)
-                    self.setMeta("seeded", "1")
+                    guard self.db != nil else { return }
+                    if self.meta("seeded") == nil {
+                        self.absorbNow(read)
+                        self.setMeta("seeded", "1")
+                    }
+                    done?()
                 }
             }
+        }
+    }
+
+    /// One-time cleanup of the original shared diary after splitting diaries
+    /// per profile: drop visits recorded in spaces that belong to other profiles.
+    func pruneOtherProfiles(spaces: Set<String>, then done: (() -> Void)? = nil) {
+        queue.async {
+            guard self.db != nil else {
+                if let done { DispatchQueue.main.async(execute: done) }
+                return
+            }
+            guard self.meta("profile.split") == nil else {
+                if let done { DispatchQueue.main.async(execute: done) }
+                return
+            }
+            if !spaces.isEmpty {
+                let list = spaces.sorted()
+                let marks = Array(repeating: "?", count: list.count).joined(separator: ",")
+                let affected = self.strings("SELECT DISTINCT key FROM visits WHERE space IN (\(marks))", list)
+                self.exec("BEGIN")
+                self.run("DELETE FROM visits WHERE space IN (\(marks))", list)
+                for key in affected {
+                    let remaining = self.int("SELECT COUNT(*) FROM visits WHERE key = ?", [key]) ?? 0
+                    if remaining == 0 {
+                        self.run("DELETE FROM pages WHERE key = ?", [key])
+                        self.run("DELETE FROM words WHERE key = ?", [key])
+                        self.run("DELETE FROM looks WHERE key = ?", [key])
+                        self.run("DELETE FROM acts WHERE key = ?", [key])
+                    } else if let last = self.double("SELECT MAX(at) FROM visits WHERE key = ?", [key]) {
+                        self.run("UPDATE pages SET count = ?, last = ? WHERE key = ?", [remaining, last, key])
+                    }
+                }
+                self.run("DELETE FROM threads WHERE space IN (\(marks))", list)
+                self.exec("DELETE FROM threads WHERE id NOT IN (SELECT DISTINCT thread FROM visits WHERE thread IS NOT NULL)")
+                self.exec("COMMIT")
+            }
+            self.setMeta("profile.split", "1")
+            if let done { DispatchQueue.main.async(execute: done) }
         }
     }
 

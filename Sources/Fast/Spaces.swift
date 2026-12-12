@@ -550,6 +550,8 @@ enum Spaces {
     static func erase(_ id: UUID) {
         guard id != Space.firstID, id != Space.mailID, id != Space.pinsID else { return }
         ChromiumPersistentProfiles.retireAssociation(id)
+        History.erase(id)
+        Diary.erase(id)
         WebPush.shared.drop(store: id)
         CertificateExceptions.forget(profile: id)
         Boosts.shared.forget(signIn: id)

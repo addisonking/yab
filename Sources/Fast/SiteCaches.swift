@@ -54,26 +54,29 @@ enum SiteCaches {
         for store in Spaces.madeStores.values where store.isPersistent && !stores.contains(where: { $0 === store }) {
             stores.append(store)
         }
-        Diary.shared.lastVisits { visits in
-            MainActor.assumeIsolated {
-                guard let visits, !visits.isEmpty else { return done([]) }
-                Store.settings.set(Date(), forKey: lastKey)
-                let before = Date().addingTimeInterval(-idle)
-                var gone: [String] = []
-                var left = stores.count
-                for store in stores {
+        let before = Date().addingTimeInterval(-idle)
+        var gone: [String] = []
+        var anyVisits = false
+        var left = stores.count
+        let finish = {
+            left -= 1
+            if left == 0 {
+                if anyVisits { Store.settings.set(Date(), forKey: lastKey) }
+                if !gone.isEmpty { print("site caches: let go of \(gone.count) sites") }
+                done(gone.sorted())
+            }
+        }
+        for store in stores {
+            let diary = Diary.profile(Spaces.ownSpace(of: store) ?? Space.firstID)
+            diary.lastVisits { visits in
+                MainActor.assumeIsolated {
+                    guard let visits, !visits.isEmpty else { return finish() }
+                    anyVisits = true
                     store.fetchDataRecords(ofTypes: types) { records in
                         let names = stale(records.map(\.displayName), visits: visits, open: open,
                                           notifying: notifying, before: before)
                         let theirs = records.filter { names.contains($0.displayName.lowercased()) }
                         gone += theirs.map(\.displayName)
-                        let finish = {
-                            left -= 1
-                            if left == 0 {
-                                if !gone.isEmpty { print("site caches: let go of \(gone.count) sites") }
-                                done(gone.sorted())
-                            }
-                        }
                         if theirs.isEmpty { finish() } else { store.removeData(ofTypes: types, for: theirs) { finish() } }
                     }
                 }
