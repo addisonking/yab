@@ -88,8 +88,11 @@ enum AppStartup {
         // read for it only then.
         Startup.later("diary") { [weak browser] in
             guard browser != nil else { return }
-            let otherSpaces = Set(Spaces.read().filter { $0.profileID != Space.firstID }.map { $0.id.uuidString })
-            Diary.shared.pruneOtherProfiles(spaces: otherSpaces)
+            var byProfile: [UUID: Set<String>] = [:]
+            for space in Spaces.read() where space.profileID != Space.firstID {
+                byProfile[space.profileID, default: []].insert(space.id.uuidString)
+            }
+            Diary.shared.splitOtherProfiles(spacesByProfile: byProfile)
             Diary.shared.seed { History.shared.everything() }
             // Days from before threads, grouped once, on the diary's queue.
             Diary.shared.backfillThreads()

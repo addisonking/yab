@@ -50,16 +50,17 @@ extension Browser {
     /// offers the Undo and its ⌘Z takes it back.
     func forgetThread(_ id: Int64, inSettings: Bool = false, then done: (() -> Void)? = nil) {
         Task { @MainActor in
-            let activeDiary = diary
+            let activeDiary = inSettings ? Diary.shared : diary
+            let activeHistory = inSettings ? History.shared : history
             let thread = await activeDiary.thread(id)
             let (taken, urls) = await activeDiary.take(thread: id)
             let pretty = urls.compactMap(URL.init(string:)).map(History.key(for:))
-            let gone = history.take(pretty)
+            let gone = activeHistory.take(pretty)
             let words = thread.map { "Forgot \(DayThreads.pages($0.pages.count)) from \($0.when)" } ?? "Forgot the thread"
             NotificationCenter.default.post(name: Diary.threadsChanged, object: nil)
             done?()
-            let back = { [weak self] in
-                self?.history.putBack(gone)
+            let back = {
+                activeHistory.putBack(gone)
                 activeDiary.giveBack(taken) {
                     NotificationCenter.default.post(name: Diary.threadsChanged, object: nil)
                 }
@@ -77,9 +78,10 @@ extension Browser {
     func renameThread(_ id: Int64, was name: String, place: Question.Place = .page) {
         let field = Question.Field(name, prompt: "Name")
         let question = Question(title: "Rename this thread", glyph: "pencil", yes: "Rename", place: place, field: field)
+        let activeDiary = place == .settings ? Diary.shared : diary
         Task { @MainActor in
             guard await Questions.shared.ask(question), !field.trimmed.isEmpty, field.trimmed != name else { return }
-            diary.rename(thread: id, to: field.trimmed)
+            activeDiary.rename(thread: id, to: field.trimmed)
         }
     }
 

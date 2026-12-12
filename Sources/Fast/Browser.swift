@@ -119,6 +119,10 @@ final class Browser: NSObject, ObservableObject, Relaying {
             if #available(macOS 15.4, *) {
                 DispatchQueue.main.async { ExtensionsHere.shared.refresh() }
             }
+            let oldProfile = spaces.first { $0.id == oldValue }?.profileID ?? Space.firstID
+            if space.profileID != oldProfile {
+                resetHistoryForProfileChange()
+            }
             if !rowTurning, fieldShowing { guessAgain() }
         }
     }
@@ -3014,6 +3018,10 @@ final class Browser: NSObject, ObservableObject, Relaying {
                 self.pendingHistorySubmit = nil
                 if self.typed == pending.typed { self.submit(pending.way, copyingTabs: pending.copyingTabs) }
             }
+        }.store(in: &bag)
+        NotificationCenter.default.publisher(for: Diary.seeded).sink { [weak self] note in
+            guard let self, let ready = note.object as? Diary, self.diary === ready, self.query.place == .history else { return }
+            self.refreshHistoryPlace()
         }.store(in: &bag)
         // What the app starts once a run comes with the first window, in
         // stages, each where it always was (AppStartup.swift).

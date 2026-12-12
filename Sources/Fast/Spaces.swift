@@ -1213,6 +1213,7 @@ extension Browser {
         }
         present(back, staying: tabs.filter(travels))
         rememberSession()
+        resetHistoryForProfileChange()
         if fieldShowing { guessAgain() }
     }
 

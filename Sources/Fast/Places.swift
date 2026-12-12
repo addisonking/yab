@@ -671,6 +671,31 @@ extension Browser {
         return out
     }
 
+    /// Reload History's outline and visible rows for the active profile.
+    func refreshHistoryPlace() {
+        guard query.place == .history else { return }
+        diary.outline { [weak self] outline in
+            guard let self, self.query.place == .history else { return }
+            self.query.stock.sites = (outline["sites"] as? [[String: Any]] ?? []).compactMap { site in
+                guard let host = site["host"] as? String else { return nil }
+                return (host, Int(site["n"] as? Int64 ?? 0))
+            }
+        }
+        askHistory()
+    }
+
+    /// Clear profile-owned History place state when switching to another profile.
+    func resetHistoryForProfileChange() {
+        query.stock.threadPages = nil
+        query.stock.threadChosen = nil
+        query.stock.site = nil
+        query.stock.sites = []
+        query.stock.visits = []
+        if query.place == .history {
+            refreshHistoryPlace()
+        }
+    }
+
     /// History's rows for the words and the filter now, from the diary, on
     /// its own queue. Until they come the rows before them stay. `more`: the
     /// next rows after the last listed, as the list is scrolled to its end.

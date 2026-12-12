@@ -12,6 +12,7 @@ import SQLite3
 
 final class Diary: @unchecked Sendable {
     static let shared = Diary(file: Diary.file)
+    static let seeded = Notification.Name("yab.diary.seeded")
     private static let profilesLock = NSLock()
     private static var profiles: [String: Diary] = [:]
 
@@ -229,6 +230,11 @@ final class Diary: @unchecked Sendable {
                     if self.meta("seeded") == nil {
                         self.absorbNow(read)
                         self.setMeta("seeded", "1")
+                        if !read.isEmpty {
+                            DispatchQueue.main.async {
+                                NotificationCenter.default.post(name: Diary.seeded, object: self)
+                            }
+                        }
                     }
                     done?()
                 }
@@ -236,9 +242,108 @@ final class Diary: @unchecked Sendable {
         }
     }
 
-    /// One-time cleanup of the original shared diary after splitting diaries
-    /// per profile: drop visits recorded in spaces that belong to other profiles.
-    func pruneOtherProfiles(spaces: Set<String>, then done: (() -> Void)? = nil) {
+    private struct ProfileSplitBatch {
+        let threads: [SQLiteRow]
+        let visits: [SQLiteRow]
+        let pages: [SQLiteRow]
+        let words: [SQLiteRow]
+        let looks: [SQLiteRow]
+        let acts: [SQLiteRow]
+    }
+
+    /// Copy migrated records into this profile diary on its serial queue.
+    private func importSplitBatch(_ batch: ProfileSplitBatch) {
+        queue.sync {
+            guard self.db != nil else { return }
+            self.exec("BEGIN")
+            var threadMap: [Int64: Int64] = [:]
+            for row in batch.threads {
+                guard let oldID = row[0] as? Int64 else { continue }
+                self.run("""
+                INSERT INTO threads(day, space, start, end, topic, name, done, summary, named, hue)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, [
+                    row[1] as? String ?? "", row[2] as? String ?? "",
+                    row[3] as? Double ?? 0, row[4] as? Double ?? 0,
+                    row[5] as? String ?? "", row[6] as? String ?? "",
+                    row[7] as? String ?? "", row[8] as? String ?? "",
+                    row[9] as? Int64 ?? 0, row[10] as? Int64 ?? 0,
+                ])
+                threadMap[oldID] = sqlite3_last_insert_rowid(self.db)
+            }
+            for row in batch.visits {
+                let key = row[0] as? String ?? ""
+                let at = row[1] as? Double ?? 0
+                let space = row[2] as? String ?? ""
+                let quiet = row[3] as? Int64 ?? 0
+                let mappedThread = (row[4] as? Int64).flatMap { threadMap[$0] }
+                if let mappedThread {
+                    self.run("INSERT INTO visits(key, at, space, quiet, thread) VALUES(?, ?, ?, ?, ?)",
+                             [key, at, space, quiet, mappedThread])
+                } else {
+                    self.run("INSERT INTO visits(key, at, space, quiet) VALUES(?, ?, ?, ?)",
+                             [key, at, space, quiet])
+                }
+            }
+            for row in batch.pages {
+                let key = row[0] as? String ?? ""
+                let url = row[1] as? String ?? ""
+                let title = row[2] as? String ?? ""
+                let host = row[3] as? String ?? ""
+                let count = self.int("SELECT COUNT(*) FROM visits WHERE key = ?", [key]) ?? (row[4] as? Int64 ?? 1)
+                let last = self.double("SELECT MAX(at) FROM visits WHERE key = ?", [key]) ?? (row[5] as? Double ?? 0)
+                if let read = row[6] as? Double {
+                    self.run("""
+                    INSERT INTO pages(key, url, title, host, count, last, read) VALUES(?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET url = excluded.url,
+                      title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END,
+                      count = excluded.count, last = MAX(last, excluded.last),
+                      read = COALESCE(read, excluded.read)
+                    """, [key, url, title, host, count, last, read])
+                } else {
+                    self.run("""
+                    INSERT INTO pages(key, url, title, host, count, last) VALUES(?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET url = excluded.url,
+                      title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END,
+                      count = excluded.count, last = MAX(last, excluded.last)
+                    """, [key, url, title, host, count, last])
+                }
+            }
+            var clearedWords = Set<String>()
+            for row in batch.words {
+                let key = row[0] as? String ?? ""
+                let kind = row[1] as? Int64 ?? 0
+                let title = row[2] as? String ?? ""
+                let body = row[3] as? String ?? ""
+                if clearedWords.insert("\(key)\0\(kind)").inserted {
+                    self.run("DELETE FROM words WHERE key = ? AND kind = ?", [key, kind])
+                }
+                self.run("INSERT INTO words(key, kind, title, body) VALUES(?, ?, ?, ?)", [key, kind, title, body])
+            }
+            for row in batch.looks {
+                let key = row[0] as? String ?? ""
+                let image = row[1] as? String ?? ""
+                self.run("INSERT OR IGNORE INTO looks(key, image) VALUES(?, ?)", [key, image])
+            }
+            for row in batch.acts {
+                let key = row[0] as? String ?? ""
+                let at = row[1] as? Double ?? 0
+                let kind = row[2] as? String ?? ""
+                let words = row[3] as? String ?? ""
+                self.run("INSERT INTO acts(key, at, kind, words) VALUES(?, ?, ?, ?)", [key, at, kind, words])
+            }
+            self.exec("COMMIT")
+        }
+    }
+
+    /// One-time migration of the original shared diary after splitting diaries
+    /// per profile: copy each profile's visits, pages, text, looks, threads,
+    /// and acts into its own diary before removing them from the shared file.
+    func splitOtherProfiles(
+        spacesByProfile: [UUID: Set<String>],
+        target: @escaping @Sendable (UUID) -> Diary = Diary.profile,
+        then done: (() -> Void)? = nil
+    ) {
         queue.async {
             guard self.db != nil else {
                 if let done { DispatchQueue.main.async(execute: done) }
@@ -248,8 +353,36 @@ final class Diary: @unchecked Sendable {
                 if let done { DispatchQueue.main.async(execute: done) }
                 return
             }
-            if !spaces.isEmpty {
-                let list = spaces.sorted()
+            var allSpaces: Set<String> = []
+            for (profileID, spaceIDs) in spacesByProfile where profileID != Space.firstID && !spaceIDs.isEmpty {
+                allSpaces.formUnion(spaceIDs)
+                let list = spaceIDs.sorted()
+                let marks = Array(repeating: "?", count: list.count).joined(separator: ",")
+                let visits = self.query("SELECT key, at, space, quiet, thread FROM visits WHERE space IN (\(marks))", list)
+                let threads = self.query(
+                    "SELECT id, day, space, start, end, topic, name, done, summary, named, hue FROM threads WHERE space IN (\(marks))",
+                    list
+                )
+                guard !visits.isEmpty || !threads.isEmpty else { continue }
+                let keys = Array(Set(visits.compactMap { $0[0] as? String })).sorted()
+                var pages: [SQLiteRow] = []
+                var words: [SQLiteRow] = []
+                var looks: [SQLiteRow] = []
+                var acts: [SQLiteRow] = []
+                for key in keys {
+                    pages += self.query("SELECT key, url, title, host, count, last, read FROM pages WHERE key = ?", [key])
+                    words += self.query("SELECT key, kind, title, body FROM words WHERE key = ?", [key])
+                    looks += self.query("SELECT key, image FROM looks WHERE key = ?", [key])
+                    acts += self.query("SELECT key, at, kind, words FROM acts WHERE key = ?", [key])
+                }
+                let destination = target(profileID)
+                guard destination !== self else { continue }
+                destination.importSplitBatch(ProfileSplitBatch(
+                    threads: threads, visits: visits, pages: pages, words: words, looks: looks, acts: acts
+                ))
+            }
+            if !allSpaces.isEmpty {
+                let list = allSpaces.sorted()
                 let marks = Array(repeating: "?", count: list.count).joined(separator: ",")
                 let affected = self.strings("SELECT DISTINCT key FROM visits WHERE space IN (\(marks))", list)
                 self.exec("BEGIN")

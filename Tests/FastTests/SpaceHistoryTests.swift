@@ -175,22 +175,14 @@ struct SpaceHistoryTests {
         History.profile(profileB.id).record(urlB, title: titleB, space: profileB.id)
         Diary.erase(profileB.id)
 
-        // Switch to profile B later: opening its diary seeds from History.profile(B).
+        // Switch to profile B later and open History immediately: seeding
+        // finishes asynchronously and refreshes the open History view.
         browser.spaceID = profileB.id
-        let diaryB = browser.diary
-        // Wait for the seed hop (diary queue -> main -> diary queue) to finish.
-        for _ in 0..<20 {
-            let rows: [[String: Any]] = await withCheckedContinuation { done in
-                diaryB.list(before: nil) { done.resume(returning: $0) }
-            }
-            if rows.contains(where: { $0["url"] as? String == urlB.absoluteString }) { break }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-
         browser.openFresh()
         browser.enterPlace(.history)
-        await withCheckedContinuation { done in
-            diaryB.list(before: nil) { _ in done.resume() }
+        for _ in 0..<40 {
+            if browser.query.stock.visits.contains(where: { $0.title == titleB }) { break }
+            try? await Task.sleep(for: .milliseconds(25))
         }
         #expect(browser.query.stock.visits.contains { $0.title == titleB })
 
@@ -198,28 +190,74 @@ struct SpaceHistoryTests {
         #expect(candidatesB.pages.contains { $0.url == urlB.absoluteString })
     }
 
-    @Test func pruneOtherProfilesRemovesOtherProfileVisitsFromSharedDiary() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diary-prune-\(UUID().uuidString)", isDirectory: true)
+    @Test func splitOtherProfilesMovesVisitsAndDetailsIntoTargetDiary() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diary-split-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let diary = Diary.scratch(folder.appendingPathComponent("diary.sqlite"))
-        let spaceB = UUID()
+        let shared = Diary.scratch(folder.appendingPathComponent("diary.sqlite"))
+        let profileBDiary = Diary.scratch(folder.appendingPathComponent("diary-b.sqlite"))
+        let profileB = UUID()
         let urlA = URL(string: "https://keep-a.test/page")!
-        let urlB = URL(string: "https://drop-b.test/page")!
-        diary.visit(urlA, title: "Keep Alpha", tab: UUID(), space: Space.firstID, quiet: true)
-        diary.visit(urlB, title: "Drop Beta", tab: UUID(), space: spaceB, quiet: true)
+        let urlB = URL(string: "https://move-b.test/page")!
+        shared.visit(urlA, title: "Keep Alpha", tab: UUID(), space: Space.firstID, quiet: true)
+        shared.visit(urlB, title: "Move Beta", tab: UUID(), space: profileB, quiet: true)
+        shared.read(urlB, text: "This paragraph has enough characters to store unique migrated body words xylophone.")
 
         await withCheckedContinuation { done in
-            diary.pruneOtherProfiles(spaces: [spaceB.uuidString]) { done.resume() }
+            shared.splitOtherProfiles(spacesByProfile: [profileB: [profileB.uuidString]], target: { _ in profileBDiary }) {
+                done.resume()
+            }
         }
 
-        let rows: [[String: Any]] = await withCheckedContinuation { done in
-            diary.list(before: nil) { done.resume(returning: $0) }
+        let sharedRows: [[String: Any]] = await withCheckedContinuation { done in
+            shared.list(before: nil) { done.resume(returning: $0) }
         }
-        #expect(rows.contains { $0["url"] as? String == urlA.absoluteString })
-        #expect(!rows.contains { $0["url"] as? String == urlB.absoluteString })
+        #expect(sharedRows.contains { $0["url"] as? String == urlA.absoluteString })
+        #expect(!sharedRows.contains { $0["url"] as? String == urlB.absoluteString })
+        #expect(await shared.pages("Move Beta", limit: 8).isEmpty)
 
-        let hits = await diary.pages("Drop Beta", limit: 8)
-        #expect(hits.isEmpty)
+        let movedRows: [[String: Any]] = await withCheckedContinuation { done in
+            profileBDiary.list(before: nil) { done.resume(returning: $0) }
+        }
+        #expect(movedRows.contains { $0["url"] as? String == urlB.absoluteString })
+        let movedBodyHits = await profileBDiary.pages("migrated xylophone", limit: 8)
+        #expect(movedBodyHits.contains { $0.url == urlB.absoluteString })
+    }
+
+    @Test func switchingProfileClearsThreadPagesAndSiteFilter() throws {
+        try #require(Store.testing)
+        let profileA = Space(id: UUID(), name: "Alpha", icon: "💼", ownSignIns: true)
+        let profileB = Space(id: UUID(), name: "Beta", icon: "✈️", ownSignIns: true)
+        let browser = Browser(windowID: UUID())
+        defer {
+            browser.dismiss()
+            browser.letGo()
+            browser.dozing?.invalidate()
+            browser.stuck.timer?.invalidate()
+            browser.pressure?.cancel()
+            Diary.erase(profileA.id)
+            Diary.erase(profileB.id)
+            if let id = browser.windowID {
+                try? FileManager.default.removeItem(at: Store.file("session-window-\(id.uuidString).json"))
+            }
+        }
+        browser.spaces = [profileA, profileB]
+        browser.spaceID = profileA.id
+        browser.openFresh()
+        browser.enterPlace(.history)
+        let now = Date()
+        browser.query.stock.threadPages = DayThread(
+            id: 1, day: "2026-12-12", space: profileA.id.uuidString, start: now, end: now,
+            topic: "Alpha", name: "Alpha Thread", done: "", summary: "", named: 2, order: 0,
+            pages: [DayThread.Page(key: "alpha.test/page", url: "https://alpha.test/page", title: "Alpha Page", host: "alpha.test", at: now, visits: 1, last: now)],
+            acts: [], open: false
+        )
+        browser.query.stock.site = "alpha.test"
+        browser.query.stock.sites = [("alpha.test", 1)]
+
+        browser.spaceID = profileB.id
+        #expect(browser.query.stock.threadPages == nil)
+        #expect(browser.query.stock.site == nil)
+        #expect(!browser.query.stock.sites.contains { $0.host == "alpha.test" })
     }
 }
