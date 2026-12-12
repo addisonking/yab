@@ -1217,15 +1217,11 @@ final class Browser: NSObject, ObservableObject, Relaying {
     }
 
     /// Full visit log and page text for the active profile.
-    @ObservationIgnored private var diaryOverride: Diary?
-    var diary: Diary {
-        get { diaryOverride ?? Diary.profile(space.profileID) }
-        set { diaryOverride = newValue }
-    }
+    var diary: Diary { Diary.profile(space.profileID) }
 
     /// A background page keeps writing in its own profile after a Space switch.
     func diary(for tab: Tab) -> Diary {
-        diaryOverride ?? Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID)
+        Diary.profile(Spaces.ownSpace(of: tab.store) ?? Space.firstID)
     }
     /// The rows kept under Favorites in the empty field (FieldFavorites).
     @ObservationIgnored var favorites = FieldFavorites.shared

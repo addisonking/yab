@@ -211,7 +211,7 @@ struct ProfileDeletionTests {
         }
     }
 
-    @Test func deletingProfileRemovesItsHistoryAndDiaryFiles() async throws {
+    @Test(.timeLimit(.minutes(1))) func deletingProfileRemovesItsHistoryAndDiaryFiles() async throws {
         try #require(Store.testing)
         let profile = Space(id: UUID(), name: "Disposable", icon: "🧪", ownSignIns: true)
         let erasing = Store.settings.object(forKey: "spaces.erasing")

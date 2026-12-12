@@ -39,7 +39,7 @@ struct SpaceHistoryTests {
         #expect(browser.history(for: tab) === injected)
     }
 
-    @Test func commandCenterHistoryStaysScopedToActiveProfile() async throws {
+    @Test(.timeLimit(.minutes(1))) func commandCenterHistoryStaysScopedToActiveProfile() async throws {
         try #require(Store.testing)
         let profileA = Space(id: Space.firstID, name: "Personal", icon: "🏠", ownSignIns: false)
         let profileB = Space(id: UUID(), name: "Work", icon: "💼", ownSignIns: true)
@@ -216,7 +216,7 @@ struct SpaceHistoryTests {
         #expect(candidatesB.pages.contains { $0.url == urlB.absoluteString })
     }
 
-    @Test func splitOtherProfilesMovesVisitsAndDetailsIntoTargetDiary() async throws {
+    @Test(.timeLimit(.minutes(1))) func splitOtherProfilesMovesVisitsAndDetailsIntoTargetDiary() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diary-split-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -260,7 +260,7 @@ struct SpaceHistoryTests {
         #expect(await profileBDiary.pages("private quetzalcoatl", limit: 8).isEmpty)
     }
 
-    @Test func splitKeepsRowsWhenTheProfileDiaryCannotTakeThem() async throws {
+    @Test(.timeLimit(.minutes(1))) func splitKeepsRowsWhenTheProfileDiaryCannotTakeThem() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("diary-split-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -293,7 +293,7 @@ struct SpaceHistoryTests {
         #expect(await rows(healthy).contains { $0["url"] as? String == urlB.absoluteString })
     }
 
-    @Test func switchingProfileClearsThreadPagesAndSiteFilter() async throws {
+    @Test(.timeLimit(.minutes(1))) func switchingProfileClearsThreadPagesAndSiteFilter() async throws {
         try #require(Store.testing)
         let profileA = Space(id: UUID(), name: "Alpha", icon: "💼", ownSignIns: true)
         let profileB = Space(id: UUID(), name: "Beta", icon: "✈️", ownSignIns: true)
