@@ -2106,7 +2106,7 @@ extension Browser {
                     tab.arrive(at: entry.depth, now: true)
                 }
             } else {
-                tab = Tab(id: Tab.returning(id), configuration: Web.configuration(store: Spaces.store(for: space)), engine: entry.engineKind)
+                tab = Tab(id: Tab.returning(id), configuration: Web.configuration(store: Spaces.store(for: space)), engine: entry.restoredEngine)
                 prepare(tab)
                 tab.restore(url: url, title: entry.title)
                 tab.arrive(at: entry.depth)

@@ -465,7 +465,7 @@ extension Browser {
     /// A shared pin made here, asleep, for one another window or sync has.
     func madePin(_ entry: Session.Entry, key: UUID) -> Tab? {
         guard let url = URL(string: entry.url) else { return nil }
-        let tab = Tab(id: Tab.returning(entry.id), configuration: Web.configuration(store: Spaces.store(for: Space.pinsID)), engine: entry.engineKind)
+        let tab = Tab(id: Tab.returning(entry.id), configuration: Web.configuration(store: Spaces.store(for: Space.pinsID)), engine: entry.restoredEngine)
         prepare(tab)
         tab.restore(url: url, title: entry.title)
         tab.pin = entry.pin ?? Tab.monogram(for: url)
