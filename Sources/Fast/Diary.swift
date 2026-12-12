@@ -370,10 +370,23 @@ final class Diary: @unchecked Sendable {
                 var looks: [SQLiteRow] = []
                 var acts: [SQLiteRow] = []
                 for key in keys {
-                    pages += self.query("SELECT key, url, title, host, count, last, read FROM pages WHERE key = ?", [key])
-                    words += self.query("SELECT key, kind, title, body FROM words WHERE key = ?", [key])
-                    looks += self.query("SELECT key, image FROM looks WHERE key = ?", [key])
-                    acts += self.query("SELECT key, at, kind, words FROM acts WHERE key = ?", [key])
+                    // Only copy page body text, looks, and acts when this profile is
+                    // the sole visitor of the URL; shared URLs may hold another
+                    // profile's signed-in content.
+                    let otherVisits = self.int(
+                        "SELECT COUNT(*) FROM visits WHERE key = ? AND (space IS NULL OR space NOT IN (\(marks)))",
+                        [key] + list
+                    ) ?? 0
+                    let exclusive = otherVisits == 0
+                    let readColumn = exclusive ? "read" : "NULL"
+                    pages += self.query("SELECT key, url, title, host, count, last, \(readColumn) FROM pages WHERE key = ?", [key])
+                    if exclusive {
+                        words += self.query("SELECT key, kind, title, body FROM words WHERE key = ?", [key])
+                        looks += self.query("SELECT key, image FROM looks WHERE key = ?", [key])
+                        acts += self.query("SELECT key, at, kind, words FROM acts WHERE key = ?", [key])
+                    } else {
+                        words += self.query("SELECT key, kind, title, body FROM words WHERE key = ? AND kind = 0", [key])
+                    }
                 }
                 let destination = target(profileID)
                 guard destination !== self else { continue }
@@ -395,7 +408,11 @@ final class Diary: @unchecked Sendable {
                         self.run("DELETE FROM looks WHERE key = ?", [key])
                         self.run("DELETE FROM acts WHERE key = ?", [key])
                     } else if let last = self.double("SELECT MAX(at) FROM visits WHERE key = ?", [key]) {
-                        self.run("UPDATE pages SET count = ?, last = ? WHERE key = ?", [remaining, last, key])
+                        // Drop ambiguous body text and actions for URLs visited across
+                        // multiple profiles so signed-in content never leaks between them.
+                        self.run("DELETE FROM words WHERE key = ? AND kind != 0", [key])
+                        self.run("DELETE FROM acts WHERE key = ?", [key])
+                        self.run("UPDATE pages SET count = ?, last = ?, read = NULL WHERE key = ?", [remaining, last, key])
                     }
                 }
                 self.run("DELETE FROM threads WHERE space IN (\(marks))", list)

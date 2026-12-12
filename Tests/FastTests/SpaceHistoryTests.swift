@@ -199,9 +199,13 @@ struct SpaceHistoryTests {
         let profileB = UUID()
         let urlA = URL(string: "https://keep-a.test/page")!
         let urlB = URL(string: "https://move-b.test/page")!
+        let urlShared = URL(string: "https://shared-signed-in.test/inbox")!
         shared.visit(urlA, title: "Keep Alpha", tab: UUID(), space: Space.firstID, quiet: true)
         shared.visit(urlB, title: "Move Beta", tab: UUID(), space: profileB, quiet: true)
         shared.read(urlB, text: "This paragraph has enough characters to store unique migrated body words xylophone.")
+        shared.visit(urlShared, title: "Shared Inbox", tab: UUID(), space: Space.firstID, quiet: true)
+        shared.visit(urlShared, title: "Shared Inbox", tab: UUID(), space: profileB, quiet: true)
+        shared.read(urlShared, text: "This paragraph holds private signed-in body content quetzalcoatl that must not cross profiles.")
 
         await withCheckedContinuation { done in
             shared.splitOtherProfiles(spacesByProfile: [profileB: [profileB.uuidString]], target: { _ in profileBDiary }) {
@@ -213,15 +217,19 @@ struct SpaceHistoryTests {
             shared.list(before: nil) { done.resume(returning: $0) }
         }
         #expect(sharedRows.contains { $0["url"] as? String == urlA.absoluteString })
+        #expect(sharedRows.contains { $0["url"] as? String == urlShared.absoluteString })
         #expect(!sharedRows.contains { $0["url"] as? String == urlB.absoluteString })
         #expect(await shared.pages("Move Beta", limit: 8).isEmpty)
+        #expect(await shared.pages("private quetzalcoatl", limit: 8).isEmpty)
 
         let movedRows: [[String: Any]] = await withCheckedContinuation { done in
             profileBDiary.list(before: nil) { done.resume(returning: $0) }
         }
         #expect(movedRows.contains { $0["url"] as? String == urlB.absoluteString })
+        #expect(movedRows.contains { $0["url"] as? String == urlShared.absoluteString })
         let movedBodyHits = await profileBDiary.pages("migrated xylophone", limit: 8)
         #expect(movedBodyHits.contains { $0.url == urlB.absoluteString })
+        #expect(await profileBDiary.pages("private quetzalcoatl", limit: 8).isEmpty)
     }
 
     @Test func switchingProfileClearsThreadPagesAndSiteFilter() throws {

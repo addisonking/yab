@@ -328,8 +328,9 @@ extension Browser {
             query.stock.threadPages = nil
             query.stock.threadChosen = nil
             askHistory()
-            diary.outline { [weak self] outline in
-                guard let self, self.query.place == .history else { return }
+            let requested = diary
+            requested.outline { [weak self] outline in
+                guard let self, self.query.place == .history, self.diary === requested else { return }
                 self.query.stock.sites = (outline["sites"] as? [[String: Any]] ?? []).compactMap { site in
                     guard let host = site["host"] as? String else { return nil }
                     return (host, Int(site["n"] as? Int64 ?? 0))
@@ -674,8 +675,9 @@ extension Browser {
     /// Reload History's outline and visible rows for the active profile.
     func refreshHistoryPlace() {
         guard query.place == .history else { return }
-        diary.outline { [weak self] outline in
-            guard let self, self.query.place == .history else { return }
+        let requested = diary
+        requested.outline { [weak self] outline in
+            guard let self, self.query.place == .history, self.diary === requested else { return }
             self.query.stock.sites = (outline["sites"] as? [[String: Any]] ?? []).compactMap { site in
                 guard let host = site["host"] as? String else { return nil }
                 return (host, Int(site["n"] as? Int64 ?? 0))
@@ -711,8 +713,9 @@ extension Browser {
             query.stock.ended = true
             let before = last.timeIntervalSince1970
             let known = Set(query.stock.visits.map(\.id))
-            diary.list(before: before, from: historyFrom(), host: query.stock.site, limit: 80) { [weak self] rows in
-                guard let self, self.query.place == .history else { return }
+            let requested = diary
+            requested.list(before: before, from: historyFrom(), host: query.stock.site, limit: 80) { [weak self] rows in
+                guard let self, self.query.place == .history, self.diary === requested else { return }
                 let items = self.visitItems(rows, words: "").filter { !known.contains($0.id) }
                 self.query.stock.visits += items
                 self.query.stock.ended = rows.count < 80
