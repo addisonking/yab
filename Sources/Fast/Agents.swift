@@ -4950,7 +4950,7 @@ enum Shell {
             asked = ("", false)
         }
         let userHome = URL(fileURLWithPath: own["HOME"] ?? NSHomeDirectory())
-        let (beforeConfig, shellConfigDir) = configDir(in: asked.output, user: userHome)
+        let (beforeConfig, shellAnsweredConfigDir, shellConfigDir) = configDir(in: asked.output, user: userHome)
         let (output, shellToken) = token(in: beforeConfig)
         let lines = output.components(separatedBy: marker).last?.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) ?? []
         let rest = lines.dropFirst().filter { !$0.isEmpty }
@@ -4973,7 +4973,9 @@ enum Shell {
         // this app was opened with (launchctl setenv), unless an agent
         // opened it.
         if let given = shellToken ?? (mayInherit(own) ? own[claudeToken].flatMap(clean) : nil) { env[claudeToken] = given }
-        if let given = shellConfigDir ?? (mayInherit(own) ? own[claudeConfigDir].flatMap({ AgentCarry.expandPath($0, user: userHome)?.path }) : nil) {
+        if let given = shellAnsweredConfigDir
+            ? shellConfigDir
+            : (mayInherit(own) ? own[claudeConfigDir].flatMap({ AgentCarry.expandPath($0, user: userHome)?.path }) : nil) {
             env[claudeConfigDir] = given
         }
         // And the API key you connected Claude with, from Yab's keychain
@@ -5021,14 +5023,14 @@ enum Shell {
     static let claudeConfigDir = "CLAUDE_CONFIG_DIR"
     static let claudeConfigMarker = "__yab_claude_config__"
 
-    /// The login shell's output before its config-dir block, and the
-    /// CLAUDE_CONFIG_DIR value between its two marks, if any.
-    static func configDir(in output: String, user: URL = AgentSetup.home) -> (rest: String, path: String?) {
-        guard let start = output.range(of: claudeConfigMarker) else { return (output, nil) }
+    /// The login shell's output before its config-dir block, whether the block
+    /// completed, and the CLAUDE_CONFIG_DIR value between its two marks, if any.
+    static func configDir(in output: String, user: URL = AgentSetup.home) -> (rest: String, found: Bool, path: String?) {
+        guard let start = output.range(of: claudeConfigMarker) else { return (output, false, nil) }
         let rest = String(output[..<start.lowerBound])
         let after = output[start.upperBound...]
-        guard let end = after.range(of: claudeConfigMarker) else { return (rest, nil) }
-        return (rest, AgentCarry.expandPath(String(after[..<end.lowerBound]), user: user)?.path)
+        guard let end = after.range(of: claudeConfigMarker) else { return (rest, false, nil) }
+        return (rest, true, AgentCarry.expandPath(String(after[..<end.lowerBound]), user: user)?.path)
     }
 
     /// The login shell's output before its last part, and the token that

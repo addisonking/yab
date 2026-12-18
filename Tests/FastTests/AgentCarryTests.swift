@@ -372,5 +372,20 @@ struct AgentCarryTests {
             resolvingLogin: false
         )
         #expect(nested.env["CLAUDE_CONFIG_DIR"] == nil)
+
+        // When the login shell clears CLAUDE_CONFIG_DIR, do not fall back to an inherited value.
+        let clearingShell = root.appendingPathComponent("clearing-shell")
+        try """
+        #!/bin/sh
+        unset CLAUDE_CONFIG_DIR
+        eval "$2"
+        """.write(to: clearingShell, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: clearingShell.path)
+        let cleared = await Shell.discover(
+            environment: ["HOME": root.path, "SHELL": clearingShell.path, "PATH": "/usr/bin:/bin",
+                          "CLAUDE_CONFIG_DIR": custom.path],
+            resolvingLogin: true
+        )
+        #expect(cleared.env["CLAUDE_CONFIG_DIR"] == nil)
     }
 }
