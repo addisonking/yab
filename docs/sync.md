@@ -465,7 +465,22 @@ one gone here since goes as a removal, though Yab quit right after, and
 isn't put back from the account meanwhile; one the account removed comes
 out here, whether the word came live or while the switch was off. An
 extension or plugin this Mac had before it joined, whose record was
-removed long ago, goes up again instead. A list that couldn't be read
+removed long ago, goes up again instead.
+
+Only a person removes an extension (register 3498: on 0.59.0 a person's
+extensions went from both of their Macs). Extensions.remove notes the
+person's removal (Settings, the puzzle's list, Chromium's own control) in
+`sync.addons.removedByHand` while this Mac is in an account, and only those
+go up; sync's own removals and Undo Joining's note nothing. An extension
+gone from the list any other way stays in the account and is put back
+from there. Joining (a new Mac, Turn Off and in again, a move into another
+account), the records that come all at once are not removals of what this
+Mac has: one comes out only when this Mac and the account had agreed on it,
+which, joining, is only what this Mac had in that same account when it left
+it (`sync.addons.left`); so removals made there meanwhile come out, and
+nothing is taken because some account removed it once. One sync put in is
+agreed on at once (SyncMirror.installed), so a removal that comes before
+the next read still takes it out. A list that couldn't be read
 (installed.json or the boost index there and unreadable, a later Yab's)
 takes nothing away, puts nothing in and changes nothing. A removal empties
 the record (Journal `reconcile(…, blank:)`): the server keeps removals for

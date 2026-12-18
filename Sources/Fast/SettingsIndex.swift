@@ -247,7 +247,7 @@ struct SettingsItem: Identifiable, Hashable {
         SettingsItem(id: "address-bar", page: .appearance, title: "Address bar",
                      words: "url bar toolbar top bar location site domain link copy back forward reload show hide hidden chrome safari"),
         SettingsItem(id: "field-size", page: .appearance, title: "Field",
-                     words: "compact small little omnibox command bar address field search box size cmd-l cmd-t spotlight dropdown"),
+                     words: "full compact arc wide small little omnibox command bar address field search box size style cmd-l cmd-t spotlight dropdown"),
         // A choice in Address bar's menu and two in the Fonts sheet: found,
         // they bring the row they live in into view.
         SettingsItem(id: "full-url", page: .appearance, title: "Full URL",

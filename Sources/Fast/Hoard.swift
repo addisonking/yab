@@ -623,6 +623,8 @@ final class Hoard: ObservableObject {
 
     func dismiss(_ fetch: Fetch) {
         if fetch.failed { browser?.discardPart(of: fetch.id) }
+        // Nothing will resume it now: a closed source kept for it can go.
+        if let chromium = downloads[fetch.id] as? ChromiumDownload { ChromiumProcess.shared.letGo(chromium) }
         forget(fetch.id)
         fetches.removeAll { $0.id == fetch.id }
         if !fetches.contains(where: \.failed) { unseen = false }

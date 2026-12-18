@@ -1761,7 +1761,7 @@ extension Browser {
         if id == spaceID || parked[id] != nil {
             let row = id == spaceID ? tabs : parked[id]?.tabs ?? []
             return row.compactMap { tab in
-                guard !tab.bench, !tab.shy, tab.everywhere == nil, let url = tab.pending ?? tab.address, Session.writes(url, pinned: tab.pin != nil) else { return nil }
+                guard !tab.bench, !tab.shy, tab.everywhere == nil, let url = Session.address(of: tab) else { return nil }
                 return (url, tab.title)
             }
         }

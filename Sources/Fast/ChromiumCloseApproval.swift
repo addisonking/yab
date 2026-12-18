@@ -9,6 +9,13 @@ struct ChromiumCloseApproval {
     let token: String
     let browserID: Int
 
+    /// A missing endpoint has no document to approve or commit. Never infer
+    /// absence from a transport error or the old "Unknown or unready" reply.
+    static func confirmsAbsence(_ value: JSONValue, remote: String, owner: String) -> Bool {
+        !remote.isEmpty && !owner.isEmpty && value == .object([
+            "version": .number(1), "phase": .string("absent"), "tab": .string(remote), "owner": .string(owner)])
+    }
+
     init?(_ value: JSONValue, owner: String) {
         guard !owner.isEmpty, value["version"] == .number(1),
               value["decision"] == .bool(true), value["allow"] == .bool(true),

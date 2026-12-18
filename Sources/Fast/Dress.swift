@@ -116,7 +116,9 @@ enum Dress {
             "yabGifts": "1",
             "yabDrawings": LookDrawings.Set(rawValue: browser?.prefs.lookDrawings ?? "")?.rawValue ?? "none",
         ]
-        let data = (try? JSONSerialization.data(withJSONObject: values)) ?? Data("{}".utf8)
+        // Chromium matches two independently generated scripts by source.
+        // Identical settings must give identical bytes across dictionary seeds.
+        let data = (try? JSONSerialization.data(withJSONObject: values, options: [.sortedKeys])) ?? Data("{}".utf8)
         let json = String(decoding: data, as: UTF8.self)
         return "Object.assign(document.documentElement.dataset, \(json));"
     }

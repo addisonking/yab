@@ -22,13 +22,13 @@ enum ChromiumNativeHostLauncher {
     static var refusedNotice: Notification.Name { .init((Bundle.main.bundleIdentifier ?? "dev.serafim.fast") + ".nativeHostRefused") }
     static var answeredNotice: Notification.Name { .init((Bundle.main.bundleIdentifier ?? "dev.serafim.fast") + ".nativeHostAnswered") }
 
-    private struct ProcessStamp: Equatable {
+    struct ProcessStamp: Equatable {
         let pid: Int32, parent, uid: UInt32
         let seconds, microseconds: UInt64
         let executable: String
     }
 
-    private static func stamp(_ pid: Int32) -> ProcessStamp? {
+    static func stamp(_ pid: Int32) -> ProcessStamp? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         let capacity = UInt32(MAXPATHLEN) * 4
@@ -56,7 +56,7 @@ enum ChromiumNativeHostLauncher {
         return Image(executable: url.resolvingSymlinksInPath().path, identifier: identifier, unique: unique)
     }
 
-    private static func matches(_ process: ProcessStamp, executable: URL) -> Bool {
+    static func matches(_ process: ProcessStamp, executable: URL) -> Bool {
         let path = executable.resolvingSymlinksInPath()
         guard process.executable == path.path else { return false }
         var expected: SecStaticCode?, running: SecCode?, actual: SecStaticCode?
@@ -91,6 +91,28 @@ enum ChromiumNativeHostLauncher {
         return true
     }
 
+    /// Seen from the browser (ChromiumHostStarter): `pid` is this bundle's
+    /// door, started by this bundle's CEF browser process, which this process
+    /// started. The observations `acceptedCaller` makes, from above.
+    static func isDoor(_ pid: Int32) -> Bool {
+        let bundle = Bundle.main.bundleURL.resolvingSymlinksInPath()
+        let helper = bundle.appendingPathComponent("Contents/MacOS/YabCore").resolvingSymlinksInPath()
+        guard let browser = Bundle.main.executableURL?.resolvingSymlinksInPath(),
+              let door = stamp(pid), door.executable == browser.path,
+              let core = stamp(Int32(bitPattern: door.parent)), core.executable == helper.path,
+              core.parent == UInt32(bitPattern: getpid()),
+              matches(door, executable: browser), matches(core, executable: helper),
+              stamp(pid) == door, stamp(core.pid) == core else { return false }
+        return true
+    }
+
+    /// The browser process this door's CEF helper belongs to, which starts
+    /// 1Password's host for it (ChromiumHostStarter).
+    static func owner() -> Int32? {
+        guard let core = stamp(getppid()), let owner = stamp(Int32(bitPattern: core.parent)) else { return nil }
+        return owner.pid
+    }
+
     static func program(manifestAt source: URL, origin: String) throws -> URL {
         let data = try Data(contentsOf: source)
         guard data.count <= 1_048_576,
@@ -119,6 +141,18 @@ enum ChromiumNativeHostLauncher {
             let manifest = URL(fileURLWithPath: arguments[0])
             let host = try program(manifestAt: manifest, origin: arguments[1])
             let watched = (try? JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any])?["name"] as? String == onePassword
+            // 1Password's host is started by the browser itself, as a Chromium browser
+            // and Yab's WebKit tabs start it (ChromiumHostStarter); by the
+            // door only when the browser can't be reached.
+            if watched, let owner = owner() {
+                let origin = arguments[1]
+                return try serve(host: host, origin: origin, watched: watched) { input, output, error in
+                    if let pid = ChromiumHostStarter.ask(owner: owner, manifest: manifest, origin: origin, ends: [input, output, error]) {
+                        return .elsewhere(pid)
+                    }
+                    return .here(try startHere(host: host, origin: origin, input: input, output: output, error: error))
+                }
+            }
             return try serve(host: host, origin: arguments[1], watched: watched)
         } catch {
             FileHandle.standardError.write(Data("Yab could not start the approved native host: \(error.localizedDescription)\n".utf8))
@@ -131,6 +165,32 @@ enum ChromiumNativeHostLauncher {
     /// SIGKILLs it (base::EnsureProcessTerminated); that process is this
     /// door, so the host's end has to come first, inside those two seconds.
     static let hostGrace: DispatchTimeInterval = .seconds(1)
+
+    /// A host as the door started it: its own child, or one the browser
+    /// started for it (ChromiumHostStarter), known only by its pid.
+    enum Started {
+        case here(Process)
+        case elsewhere(Int32)
+
+        var pid: Int32 {
+            switch self {
+            case .here(let process): process.processIdentifier
+            case .elsewhere(let pid): pid
+            }
+        }
+    }
+
+    /// The door's own child on these descriptors.
+    static func startHere(host: URL, origin: String, input: FileHandle, output: FileHandle, error: FileHandle) throws -> Process {
+        let process = Process()
+        process.executableURL = host
+        process.arguments = [origin]
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = error
+        try process.runValidated()
+        return process
+    }
 
     /// Runs `host` behind this door and ends it the way Chromium ends a host
     /// it started itself. Chromium lets go of a host by closing its pipes,
@@ -145,50 +205,74 @@ enum ChromiumNativeHostLauncher {
     /// handed to the host: when it ends, for either reason, the door closes
     /// the host's stdin and, if the host is still there after `hostGrace`,
     /// SIGKILLs it, as Chromium would have.
+    /// `start` puts the host on the given stdin, stdout and stderr; by
+    /// default it is the door's own child. 1Password's comes from the
+    /// browser (ChromiumHostStarter) and is ended the same way, by pid.
     static func serve(host: URL, origin: String, watched: Bool,
                       input: Int32 = STDIN_FILENO, output: FileHandle = .standardOutput,
-                      error: FileHandle = .standardError) throws -> Int32 {
+                      error: FileHandle = .standardError,
+                      start: ((FileHandle, FileHandle, FileHandle) throws -> Started)? = nil) throws -> Int32 {
         // A host or Chromium that has gone is a failed write, not a signal.
         signal(SIGPIPE, SIG_IGN)
         let feed = try HostChannel.open()
-        let process = Process()
-        process.executableURL = host
-        process.arguments = [origin]
-        process.standardInput = feed.forReading
-        let pipe = Pipe()
-        process.standardOutput = watched ? pipe : output
-        process.standardError = error
-        let ended = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in ended.signal() }
-        try process.runValidated()
-        // The host holds its own copy of the read end; ours would keep a
-        // write to an exited host from failing.
+        let back = watched ? try HostChannel.open() : nil
+        let hostOutput = back?.forWriting ?? output
+        let begin = start ?? { .here(try startHere(host: host, origin: origin, input: $0, output: $1, error: $2)) }
+        let started = try begin(feed.forReading, hostOutput, error)
+        // Never a signal to every process (kill(-1)) or a process group.
+        guard started.pid > 1 else { throw POSIXError(.ESRCH) }
+        // The host holds its own copies of its ends; ours would keep a write
+        // to an exited host from failing, and its output from ever ending.
         try? feed.forReading.close()
-        let pid = process.processIdentifier
+        try? back?.forWriting.close()
+        let pid = started.pid
+        let ended = DispatchSemaphore(value: 0)
+        var watch: DispatchSourceProcess?
+        switch started {
+        case .here(let process):
+            process.terminationHandler = { _ in ended.signal() }
+            if !process.isRunning { ended.signal() }
+        case .elsewhere(let pid):
+            // Not this door's child: its end is watched, not waited for.
+            let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .global())
+            source.setEventHandler { ended.signal(); source.cancel() }
+            source.resume()
+            watch = source
+            if kill(pid, 0) != 0, errno == ESRCH { ended.signal() }
+        }
         let writer = feed.forWriting
         Thread.detachNewThread {
             copy(from: input, to: writer.fileDescriptor)
             try? writer.close()
-            if ended.wait(timeout: .now() + hostGrace) == .timedOut { kill(pid, SIGKILL) }
+            if ended.wait(timeout: .now() + hostGrace) == .timedOut { kill(pid, SIGKILL) } else { ended.signal() }
         }
-        if watched {
+        if let back {
             // Passed through byte for byte; each verdict is told once.
             // Chromium closing its end ends the copy, not this process.
             let id = URL(string: origin)?.host ?? ""
             var frames = Frames(), told: Set<Bool> = []
-            let reader = pipe.fileHandleForReading
+            let reader = back.forReading
             while true {
                 let chunk = reader.availableData
                 guard !chunk.isEmpty else { break }
-                guard (try? output.write(contentsOf: chunk)) != nil else { process.terminate(); break }
+                guard (try? output.write(contentsOf: chunk)) != nil else { kill(pid, SIGTERM); break }
                 for refused in frames.verdicts(after: chunk) where told.insert(refused).inserted {
                     DistributedNotificationCenter.default().postNotificationName(refused ? refusedNotice : answeredNotice,
                         object: id, userInfo: nil, deliverImmediately: true)
                 }
             }
         }
-        process.waitUntilExit()
-        return process.terminationReason == .exit ? process.terminationStatus : 128 + process.terminationStatus
+        switch started {
+        case .here(let process):
+            process.waitUntilExit()
+            return process.terminationReason == .exit ? process.terminationStatus : 128 + process.terminationStatus
+        case .elsewhere:
+            ended.wait()
+            ended.signal()
+            watch?.cancel()
+            // Its status went to the browser, its parent.
+            return 0
+        }
     }
 
     /// Chromium's bytes to the host until Chromium's end closes or the host's

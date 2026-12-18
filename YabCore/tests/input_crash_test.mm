@@ -14,6 +14,7 @@
 #include INPUT_GESTURE
 #include "../src/input_view.h"
 #include "keyboard_event.h"
+#include "touch_line.h"
 #include "key_commands.h"
 
 static int nativePastes = 0;
@@ -79,6 +80,7 @@ struct Tab {
   bool focused = false, visible = false;
   uint64_t documentGeneration = 0;
   yabcore::PageZoomCache zoomRead;
+  yabcore::TouchLine touch;
   // Pointer lock (pointer_lock.inc, R2472): Input() reads these. The fixture's
   // pages never lock, so they stay at core.mm's defaults.
   bool pointerLocked = false, pointerPointKnown = false;
@@ -140,6 +142,9 @@ static InputApplication* fixtureApplication;
 static void ScriptRequest(Tab&, NSString* name, NSDictionary* arguments, NSString* request) {
   ++commands; method = name; params = arguments; Reply(request);
 }
+// No touch can reach a transport without a live host. The state machine
+// itself is exercised in touch_line_test.cc.
+[[maybe_unused]] static void TouchPump(const std::string&) { std::abort(); }
 #include INPUT_HELPERS
 #include INPUT_FUNCTION
 
@@ -193,6 +198,14 @@ int main(int argc, char**) { @autoreleasepool {
     @"dragEnter", @"dragOver", @"drop", @"dragCancel", @"dragIntercept"];
   for (bool emptyHost : {false, true}) {
     popup.browser = emptyHost ? std::make_shared<Browser>() : nullptr;
+#if INPUT_HAS_TOUCH
+    for (NSString* kind in @[@"touchStart", @"touchMove", @"touchEnd", @"touchCancel"]) {
+      Send(popup, kind, false, @{@"gesture": @1});
+      Check(replies == 1 && [error isEqual:@"Page input browser not ready"] &&
+            !commands && !health && popup.touch.waiting.empty(),
+            "touch without a browser or host replies once and queues nothing");
+    }
+#endif
     for (NSString* kind in browserKinds) {
       Send(popup, kind);
       Check(replies == 1 && [error isEqual:@"Page input browser not ready"] && commands == 0 && health == 0,

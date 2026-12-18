@@ -593,6 +593,36 @@ extension Browser {
 }
 
 extension StuckWatch {
+    /// The other tabs whose pages live in process `pid`, in every window.
+    /// A Chromium renderer is often shared: a Meet opened from Calendar
+    /// stays in Calendar's, both of google.com.
+    static func sharing(_ pid: pid_t, besides page: AnyObject) -> [Tab] {
+        BrowserWindows.shared.browsers.flatMap { $0.everyTab + $0.outside }
+            .filter { $0.builtPage !== page && $0.builtPage?.contentProcess == pid }
+    }
+
+    /// What ending a process would also cut in the tabs that share it, and
+    /// nothing brings back: a call, or sound playing. Nil when none.
+    ///
+    /// Ending a page that stopped answering (Deaf.swift, a tab closed or put
+    /// down while deaf) sent SIGKILL to its whole renderer. A Meet call in
+    /// the same renderer died with it, in the background, its tab showing
+    /// Chrome's sad page (feedback 2867, 3073, 3185: "the tab just closes",
+    /// "crashes after a while, even in the background"). YabCore's own
+    /// close of a deaf tab already spares a shared renderer; this spares it
+    /// here too.
+    static func cuts(_ others: [Tab]) -> String? {
+        for tab in others where !tab.gone {
+            if tab.onCall { return "a call" }
+            if let media = tab.builtPage?.captureStatus,
+               media.camera != .none || media.microphone != .none || media.screen != .none { return "a call" }
+            if tab.noisy { return "sound playing" }
+        }
+        return nil
+    }
+}
+
+extension StuckWatch {
     /// Mach time units to seconds: nanoseconds on Intel, not on Apple silicon.
     static let tick: Double = {
         var base = mach_timebase_info_data_t()

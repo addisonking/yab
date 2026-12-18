@@ -338,6 +338,15 @@ extension Bench {
             // window.print() from the page itself, as a site's Print button.
             Task { @MainActor in _ = try? await page.navigationRequest("script.document", ["expression": .string("setTimeout(()=>print(),30),true"), "userGesture": .bool(true)]) }
             answer(["ok": true]); return true
+        case "nav-lose-endpoint":
+            guard let remote = page.remoteID, request["remote"] as? String == remote else {
+                answer(["error": "Expected the original Chromium endpoint"]); return true
+            }
+            ChromiumProcess.shared.detach(remote)
+            answer(["ok": true]); return true
+        case "nav-buffered-close":
+            answer(["closed": page.remoteID.map { ChromiumProcess.shared.bufferedCloseForTesting($0) } ?? false])
+            return true
         case "nav-close-row":
             // The sidebar row's close, as its cross and menu call it.
             browser.shut(tab)

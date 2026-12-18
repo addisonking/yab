@@ -132,10 +132,14 @@ Three user scripts at document start, the same objects for every site:
     goes, "own". Light: the engine.
   - **The second look,** once the page has loaded (Dark Reader's detector
     waits for that too): where the decision was `check`, or the site's own
-    CSS has `prefers-color-scheme: dark` rules, the same look is taken with
-    the engine's styles off. Dark: the engine comes off, "own", learned. A
-    site whose script puts its dark theme on after the document is parsed
-    is caught here (#336).
+    CSS has `prefers-color-scheme: dark` rules, or, for a site learned
+    light, the page hints at a dark theme (the word dark in an attribute of
+    `<html>` or `<body>`, a dark `color-scheme`, a dark inline ground),
+    the same look is taken with the engine's styles off. Dark: the engine
+    comes off, "own", learned. A site whose script puts its dark theme on
+    after the document is parsed is caught here (#336), and so is one
+    learned light on a visit that showed it light (#1126). The hints are
+    read from attributes, so a light page without one restyles nothing.
   - `own` / `off`: the fallback goes.
   - A page with `<meta name="darkreader-lock">` is never darkened.
   It tells Yab "engine" (once loaded and two frames on, with whether the
@@ -210,7 +214,8 @@ after (`Browser.printSheet`, `PrintEnd`), so paper stays white.
 
 A learned `engine` is looked at again after 14 days, or on the next visit
 once the engine finds `prefers-color-scheme: dark` rules in the site's own
-CSS that weren't there when it was learned (`DarkPages.relearns`).
+CSS that weren't there when it was learned (`DarkPages.relearns`). A visit
+whose second look finds the site dark of its own learns it `own` at once.
 
 ### What Yab keeps
 

@@ -132,6 +132,9 @@ NSString* Transport::LatestKey(NSString* name, NSDictionary* params, bool* merge
     return [NSString stringWithFormat:@"%@|%@", name, params[@"token"]];
   if ([name isEqual:@"popup.layer"] && [params[@"popup"] isKindOfClass:NSString.class])
     return [@"popup.layer|" stringByAppendingString:params[@"popup"]];
+  // "Read this extension's action again": one waiting says it for all.
+  if ([name isEqual:@"ext.actions.changed"] && [params[@"extension"] isKindOfClass:NSString.class])
+    return [NSString stringWithFormat:@"ext.actions.changed|%@|%@|%@|%@", tab, params[@"profile"], params[@"extension"], params[@"nativeTab"] ?: @""];
   if ([name isEqual:@"cookies.touched"] && tab.length && [params[@"url"] isKindOfClass:NSString.class])
     return [NSString stringWithFormat:@"cookies.touched|%@|%d|%@", tab, [params[@"main"] boolValue], params[@"url"]];
   return nil;

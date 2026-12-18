@@ -993,7 +993,14 @@ DMGBUILD=".build/dmgbuild/bin/dmgbuild"
 # longer there: made again, rather than trusted because the file exists.
 if [ ! -x "$DMGBUILD" ] || ! "$DMGBUILD" --help >/dev/null 2>&1; then
   rm -rf .build/dmgbuild
-  { python3 -m venv .build/dmgbuild && .build/dmgbuild/bin/pip install --quiet "dmgbuild==1.6.7"; } >/dev/null 2>&1 || true
+  # dmgbuild 1.6.7 requires Python 3.10+. Xcode can put 3.9 ahead
+  # of the farm interpreter, silently losing the installer layout.
+  for py in "${YAB_QA_PYTHON:-python3}" python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+    "$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null || continue
+    "$py" -m venv .build/dmgbuild || continue
+    .build/dmgbuild/bin/python -m pip install --quiet --disable-pip-version-check "dmgbuild==1.6.7" || true
+    break
+  done
 fi
 if [ -x "$DMGBUILD" ] \
   && swift Installer/background.swift "$ART" >/dev/null \

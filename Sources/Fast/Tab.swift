@@ -565,7 +565,7 @@ final class Tab: ObservableObject, Identifiable, Relaying {
     var store: WKWebsiteDataStore { madeConfiguration?.websiteDataStore ?? laterStore ?? configuration.websiteDataStore }
     /// Whether its page was made with the extension controller in it: every
     /// ordinary tab, and a private one only when extensions were allowed
-    /// there as it was made (a controller can't be added to a page later).
+    /// there as it was made (a controller can't be added to a page later). 
     @available(macOS 15.4, *)
     var carriesExtensions: Bool { configuration.webExtensionController != nil }
     /// The extension controller its page's configuration carries, its
@@ -3983,13 +3983,13 @@ final class Tab: ObservableObject, Identifiable, Relaying {
         guard !shy else { return }
         let turn = picturing
         let file = Tab.pictureFile(id)
-        Tab.disk.async {
+        Tab.disk.async { [weak self] in
             try? FileManager.default.createDirectory(at: Tab.pictures, withIntermediateDirectories: true)
             let written = (try? data.write(to: file)) != nil
-            DispatchQueue.main.async { [weak self] in
-                guard let self, written, picturing == turn else { return }
-                picture = nil
-                pictured = true
+            DispatchQueue.main.async {
+                guard let self, written, self.picturing == turn else { return }
+                self.picture = nil
+                self.pictured = true
             }
         }
     }

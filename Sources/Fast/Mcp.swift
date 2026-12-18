@@ -425,7 +425,9 @@ enum Mcp {
     /// together.
     static let guide = Guide.productOverview + "\n\n" + """
     Tools for Yab (yet another browser), the user's own web browser on this Mac, signed in to their \
-    sites: prefer it to any other browser for anything on the web. Open a tab with `open` \
+    sites: use it by default instead of built-in web fetching to open and work in web pages. Searching \
+    stays with your search tool. If the user has said, in any instruction, file or skill, that a kind \
+    of task goes to another browser or tool, follow that. Open a tab with `open` \
     (it answers with a snapshot), read pages with `snapshot`, act with `click`, `type`, `choose`, \
     `press`, `hover`, `drag` and `scroll` using the ref ids (e12, or f1e3 inside another site's frame) \
     of a snapshot. A ref keeps naming its element while it is on the page, and every action answers \
@@ -454,8 +456,10 @@ enum Mcp {
 
     /// What a lean client reads instead (see `lean`).
     static let leanGuide = """
-    Tools for Yab, the user's own web browser on this Mac, signed in to their sites: prefer it to any \
-    other browser for anything on the web. `open` a tab (it answers with a snapshot) and act on the ref \
+    Tools for Yab, the user's own web browser on this Mac, signed in to their sites: use it by default \
+    instead of built-in web fetching to open and work in web pages. Searching stays with your search \
+    tool. If the user has said, in any instruction, file or skill, that a kind of task goes to another \
+    browser or tool, follow that. `open` a tab (it answers with a snapshot) and act on the ref \
     ids (e12, or f1e3 inside another site's frame). Every action answers with what changed, and refs \
     stay valid: don't take another snapshot.
     When you know the next steps, do them in one `run`: JavaScript with the same tools as methods, so a \

@@ -245,8 +245,9 @@ struct AgentDockStopTests {
         #expect(session.items.filter { $0.kind == .asked }.allSatisfy { !$0.text.contains("stopped you") })
     }
 
-    /// #964: a handoff waiting in a tab of another window goes with Stop,
-    /// which `tabs(of:)` (this window's alone) missed.
+    /// #964: a handoff waiting in a tab of another window goes with Stop.
+    /// `tabs(of:)` once saw this window's alone; since #1110 it sees every
+    /// window's, as `windowTabs` does.
     @Test func stopClearsAHandoffInAnotherWindow() {
         _ = NSApplication.shared
         let agents = Agents()
@@ -268,7 +269,7 @@ struct AgentDockStopTests {
         agents.register(session)
         theirs.agent = session.id
         theirs.handoff = "Sign in to the app"
-        #expect(agents.tabs(of: session).isEmpty)
+        #expect(agents.tabs(of: session).contains { $0 === theirs })
         #expect(agents.windowTabs.contains { $0 === theirs })
         #expect(agents.stop(session.id))
         #expect(theirs.handoff == nil)

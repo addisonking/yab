@@ -293,6 +293,12 @@ struct ChromiumScriptsTests {
         #expect(tab.pageMic == nil && tab.pageCamera == nil)
     }
 
+    @Test func theSiteMarkerIsStableAcrossIndependentRegistrations() {
+        _ = NSApplication.shared
+        let markers = Set((0..<128).map { _ in Dress.script(Links.browser).source })
+        #expect(markers.count == 1)
+    }
+
     @Test func yabsOwnSiteIsToldItIsOpenInYabOnChromiumToo() {
         _ = NSApplication.shared
         let tab = Tab(shy: false)

@@ -162,6 +162,15 @@ enum WelcomeYours: WelcomeChapter {
             && (pretending(stage) || stage.browser?.prefs.usesSpaces != true)
     }
 
+    /// The line under "Keep its spaces": omits the count while places have not
+    /// been counted yet.
+    static func keepDetail(_ found: Found) -> String {
+        if found.places > 1 {
+            return "Its \(found.places) \(found.placeWord) come as \(found.places) spaces. Off, it all comes into one list."
+        }
+        return "Each of its spaces or profiles comes as a space. Off, it all comes into one list."
+    }
+
     /// Where Color's paint comes from: nothing brought, its colors, or its spaces'.
     static func colorSource(_ stage: WelcomeStage) -> WelcomePretend.ColorSource {
         if let set = stage.pretend.colorSource { return set }
@@ -776,7 +785,7 @@ enum WelcomeYours: WelcomeChapter {
         }
         part.resize = .pin
         part.version = [found.id, found.rows.map(\.words).joined(separator: "|"), "\(found.colors.count)", "\(keep)", "\(stage.keepSpaces)", "\(ticked)",
-                        found.blockers.map(\.id).joined(separator: ","), "\(stage.yabBlocks)"].joined(separator: "·")
+                        "\(found.places)", found.placeWord, found.blockers.map(\.id).joined(separator: ","), "\(stage.yabBlocks)"].joined(separator: "·")
         return part
     }
 
@@ -1001,7 +1010,7 @@ private struct WelcomeCountsCard: View {
                     Text("Keep its spaces")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Palette.ink)
-                    Text("Its \(found.places) \(found.placeWord) come as \(found.places) spaces. Off, it all comes into one list.")
+                    Text(WelcomeYours.keepDetail(found))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Palette.muted)
                         .lineSpacing(1)

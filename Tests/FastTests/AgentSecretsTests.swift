@@ -10,11 +10,16 @@ struct AgentSecretsTests {
         for value in ["chrome-extension://vault/page.html", "webkit-extension://vault/page.html",
                       "moz-extension://vault/page.html", "safari-web-extension://vault/page.html",
                       "blob:chrome-extension://vault/id", "filesystem:chrome-extension://vault/temporary/a",
-                      "blob:blob:blob:blob:blob:https://example.test/id"] {
+                      "blob:blob:blob:blob:blob:https://example.test/id",
+                      // Not an opaque origin's blob: still an unknown wrapper.
+                      "blob:nullx/id", "blob:null", "blob:%6Eull/id"] {
             #expect(AgentSecrets.protected(URL(string: value)), "\(value) must be protected")
         }
         for value in ["https://example.test/chrome-extension://text", "http://127.0.0.1/page",
-                      "about:blank", "blob:https://example.test/id"] {
+                      "about:blank", "about:srcdoc", "blob:https://example.test/id",
+                      // A sandboxed srcdoc frame's own documents (2labs V3 Canvas
+                      // boards): an opaque origin, never an extension's.
+                      "blob:null/0b6c1d6e-1b44-4f3c-9d0b-8f8d4c1f2a11#board", "blob:blob:null/id"] {
             #expect(!AgentSecrets.protected(URL(string: value)), "\(value) is an ordinary origin")
         }
         #expect(!AgentSecrets.protected(nil))
@@ -133,6 +138,34 @@ struct AgentSecretsTests {
         #expect(!said.lowercased().contains("password"))
         _ = try await page.call("document.querySelector('iframe').remove(); return true;", in: .agent)
         #expect(await AgentSecrets.check(page))
+    }
+
+    /// 2labs V3 Canvas: a sandboxed srcdoc viewer (opaque origin) loads each
+    /// board as a blob:null/<uuid> frame. That is no extension's frame.
+    @Test func sandboxedSrcdocFramesWithOpaqueBlobsAreReadable() async throws {
+        let page = await AgentKeysTests.page("<h1>Canvas</h1>")
+        _ = try await page.call("""
+        const viewer = document.createElement('iframe');
+        viewer.setAttribute('sandbox', 'allow-scripts');
+        viewer.srcdoc = `<h1>Viewer</h1><script>
+          for (const body of ['<h1>Board one</h1>', '<h1>Board two</h1><input name=title value=Ada>']) {
+            const f = document.createElement('iframe');
+            f.setAttribute('sandbox', 'allow-scripts');
+            f.src = URL.createObjectURL(new Blob([body], {type: 'text/html'})) + '#board';
+            document.body.append(f);
+          }
+        <\\/script>`;
+        await new Promise(resolve => { viewer.onload = resolve; document.body.append(viewer); });
+        for (let i = 0; i < 50; i++) {
+          if (viewer.contentWindow.length === 2) break;
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        await new Promise(resolve => setTimeout(resolve, 200));
+        return true;
+        """, in: .agent)
+        let frames = await withCheckedContinuation { continuation in page.childFrames { continuation.resume(returning: $0) } }
+        #expect(frames.contains { $0.url?.absoluteString.hasPrefix("blob:null/") == true }, "fixture made opaque blob frames")
+        #expect(await AgentSecrets.check(page), "\(AgentSecrets.refusal(for: page))")
     }
 
     @Test func refusalsSayWhatWasFound() {

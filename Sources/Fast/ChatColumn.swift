@@ -2917,8 +2917,10 @@ extension Agents {
     /// (the last of `saying` are the queue's, in order).
     func unqueue(_ id: String, at index: Int) {
         guard let session = session(id), session.queue.indices.contains(index) else { return }
-        let words = session.saying.count - session.queue.count + index
-        if session.saying.indices.contains(words) { session.saying.remove(at: words) }
+        let offset = session.queue.count - index
+        if session.saying.count >= offset { session.saying.remove(at: session.saying.count - offset) }
+        if session.carrying.count >= offset { session.carrying.remove(at: session.carrying.count - offset) }
+        if session.attaching.count >= offset { session.attaching.remove(at: session.attaching.count - offset) }
         session.queue.remove(at: index)
         objectWillChange.send()
     }
@@ -2954,13 +2956,8 @@ extension Agents {
             session(root(of: id))?.nativeOriginTab = first.id
         }
         if let session = session(id), session.state.live {
-            // The queue's words are the last of `saying`: a message sent now
-            // is heard back before them, so it goes ahead of them. Cursor
-            // queues a steer too, after the rest.
-            let waiting = later || session.cursor != nil ? 0 : session.queue.count
-            session.saying.insert(words, at: max(0, session.saying.count - waiting))
-            session.carrying.insert(carried, at: max(0, session.carrying.count - waiting))
-            session.attaching.insert(sent, at: max(0, session.attaching.count - waiting))
+            // Cursor queues a steer too, after the rest.
+            session.stageFollowUp(words, labels: carried, attachments: sent, queued: later || session.cursor != nil)
             if later { queue(id, message) } else { _ = steer(id, message) }
             return
         }
@@ -2968,16 +2965,10 @@ extension Agents {
         guard let session else { return }
         if session.task {
             // Your words alone in the quote; what went with them, after it.
-            refine(session, words.isEmpty ? ChatAttachment.noWords : words, given: given, about: tabs)
-            // Its chat shows your words, not the tab said around them.
-            if !session.saying.isEmpty { session.saying[session.saying.count - 1] = words }
-            session.carrying.append(carried)
-            session.attaching.append(sent)
+            refine(session, words, given: given, about: tabs, labels: carried, attachments: sent)
             return
         }
-        session.saying.append(words)
-        session.carrying.append(carried)
-        session.attaching.append(sent)
+        session.stageFollowUp(words, labels: carried, attachments: sent)
         _ = run(prompt: message, cli: session.cli, model: session.model, effort: session.effort,
                 access: session.textOnly ? "text" : session.full ? "full" : "browser",
                 quiet: session.quiet, name: session.quiet ? session.name : nil, resume: session.id)

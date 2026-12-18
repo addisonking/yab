@@ -127,6 +127,22 @@ struct RowPlate: Equatable {
     }
 }
 
+/// Arc uses the compact list. Older builds read the same compact switch,
+/// and an existing Full or Compact choice stays as it was until changed.
+enum FieldStyle: String, CaseIterable {
+    case full, compact, arc
+
+    static func read(from store: UserDefaults) -> Self {
+        guard store.bool(forKey: "field.compact") else { return .full }
+        return store.object(forKey: "field.arc") as? Bool == true ? .arc : .compact
+    }
+
+    func save(to store: UserDefaults) {
+        store.set(self != .full, forKey: "field.compact")
+        store.set(self == .arc, forKey: "field.arc")
+    }
+}
+
 /// What a tab wears beside its title, and what a pinned one is reduced to: a
 /// letter, or the site's own icon.
 enum Glyph: String, CaseIterable, Identifiable {
@@ -446,19 +462,23 @@ final class Preferences: ObservableObject, Relaying {
             for browser in BrowserWindows.shared.browsers { browser.folderBook.refresh() }
         }
     }
-    /// ⌘L and ⌘T as a small card: the field and as many rows as there
-    /// are, no foot under the list, where the full box is one height
-    /// whatever it holds. One choice for every window.
-    var compactField: Bool {
-        willSet { relay.send(\.compactField, newValue) }
+    /// One choice for ⌘L and ⌘T in every window, observed and undone together.
+    var fieldStyle: FieldStyle {
+        willSet { if fieldStyle != newValue { relay.send(\.fieldStyle, newValue) } }
         didSet {
-            guard compactField != oldValue else { return }
-            store.set(compactField, forKey: "field.compact")
-            for browser in BrowserWindows.shared.browsers where browser.prefs.compactField != compactField {
-                browser.prefs.compactField = compactField
+            guard fieldStyle != oldValue else { return }
+            fieldStyle.save(to: store)
+            for browser in BrowserWindows.shared.browsers where browser.prefs.fieldStyle != fieldStyle {
+                browser.prefs.fieldStyle = fieldStyle
             }
         }
     }
+    /// Both cards use the short list. Two-choice controls still select Full or Compact.
+    var compactField: Bool {
+        get { fieldStyle != .full }
+        set { fieldStyle = newValue ? .compact : .full }
+    }
+    var arcField: Bool { fieldStyle == .arc }
     var glyph: Glyph {
         willSet { relay.send(\.glyph, newValue) }
         didSet { store.set(glyph.rawValue, forKey: "tabs.glyph") }
@@ -1144,7 +1164,7 @@ final class Preferences: ObservableObject, Relaying {
         stripShut = store.bool(forKey: "strip.shut")
         spaceDots = store.bool(forKey: "spaces.dots")
         spaceNames = store.object(forKey: "spaces.names") as? Bool ?? true
-        compactField = store.bool(forKey: "field.compact")
+        fieldStyle = FieldStyle.read(from: store)
         sideFlank = store.string(forKey: "sidebar.flank").flatMap(Flank.init) ?? .left
         addressBar = store.bool(forKey: "addressbar")
         peekAddress = store.bool(forKey: "peek.address")

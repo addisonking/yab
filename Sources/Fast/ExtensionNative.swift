@@ -298,6 +298,18 @@ enum ExtensionNative {
         Live.unwatchIfEmpty()
     }
 
+    /// Yab is quitting: every host it started ends with it, as Chrome ends
+    /// the hosts it started on its way out (NativeMessageProcessHost's
+    /// EnsureProcessTerminated). Their pipes closing is not enough: a host
+    /// that doesn't exit when its stdin ends (1Password-BrowserSupport,
+    /// waiting on its app) was left running under launchd at every quit,
+    /// a woken Yab's quit after half an hour alone too (feedback #3201).
+    @MainActor
+    static func endAll() {
+        for entry in Live.requests.values { entry.pipe.end() }
+        for entry in Live.pipes.values { entry.pipe.end() }
+    }
+
     /// Hosts that are connected, held until they end.
     @MainActor private enum Live {
         static var pipes: [ObjectIdentifier: (pipe: HostPipe, port: WKWebExtension.MessagePort, owner: ObjectIdentifier?)] = [:]
@@ -458,6 +470,13 @@ final class HostPipe: @unchecked Sendable {
 
     /// Yab asked it to stop, rather than it ending on its own.
     var stoppedByUs: Bool { lock.withLock { stoppedByYab } }
+
+    /// Ended now, Yab on its way out: no grace, nothing after this runs.
+    func end() {
+        lock.withLock { stoppedByYab = true }
+        finish()
+        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+    }
 
     func stop() {
         lock.withLock { stoppedByYab = true }

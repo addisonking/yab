@@ -111,7 +111,10 @@ enum TaskWords {
         if ["dark mode", "light mode"].contains(text) { return true }
         if undoRequest(text) { return true }
         let first = words[0].trimmingCharacters(in: .punctuationCharacters)
-        let verbs: Set<String> = ["turn", "set", "enable", "disable", "change", "add", "connect", "reconnect", "disconnect", "create", "rename", "move", "pin", "unpin", "hide", "show", "make", "keep"]
+        let field = text.contains("command bar") || text.contains("omnibox") || text.contains("field style") || text.contains("field size")
+            || (words.contains("field") && words.contains(where: { ["full", "compact", "arc"].contains($0) }))
+        var verbs: Set<String> = ["turn", "set", "enable", "disable", "change", "add", "connect", "reconnect", "disconnect", "create", "rename", "move", "pin", "unpin", "hide", "show", "make", "keep"]
+        if field { verbs.formUnion(["switch", "use"]) }
         let asking = ["can", "could"].contains(first)
         guard verbs.contains(first) || (asking && words.dropFirst().contains(where: { verbs.contains($0) })) else { return false }
         // Every setting native_apply can change (NativeSetting.all), by the
@@ -127,7 +130,7 @@ enum TaskWords {
                         // Energy Saver (EnergySaver), as a Chromium browser and macOS name it.
                         "energy saver", "battery saver", "power saving", "battery",
                         "recent here", "pin hover", "favorite hover", "pin previews", "favorite previews"]
-        return subjects.contains { text.contains($0) }
+        return field || subjects.contains { text.contains($0) }
     }
 
     static func undoRequest(_ text: String) -> Bool {
@@ -409,14 +412,16 @@ extension Agents {
     /// `given`: what went with the words (ChatAttachment.said), said after
     /// them, not inside the quote of their own words. `about`: the tabs
     /// among it, which make the message theirs, not the earlier work's.
-    func refine(_ session: Session, _ words: String, given: String = "", about tabs: [Tab] = []) {
-        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return }
+    func refine(_ session: Session, _ text: String, given: String = "", about tabs: [Tab] = [],
+                labels: [String] = [], attachments: [ChatAttachment] = []) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty || !attachments.isEmpty else { return }
+        let words = trimmed.isEmpty ? ChatAttachment.noWords : trimmed
         if !session.result.isEmpty { session.earlier = session.result }
         session.progress = "Updating"
         session.read = false
         session.asked.append(words)
-        session.saying.append(words)
+        session.stageFollowUp(text, labels: labels, attachments: attachments)
         // Without tabs, files, quotes and mail go in as they always did.
         let quoted = tabs.isEmpty ? given + words : words
         let prompt = !tabs.isEmpty ? Agents.aboutTabsPrompt(words, given: given, bypass: browser?.prefs.agentsAsking == .bypass) : """

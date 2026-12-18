@@ -63,6 +63,7 @@ final class CodexServer {
     /// What the thread is opened with, once the server has said hello.
     private var opening: (thread: String?, fork: String?, instructions: String, cwd: String)?
     private(set) var thread: String?
+    private var requireHistory = false
     /// Someone is there to answer its questions.
     var asks = false
     /// The turn going on, once the server has named it.
@@ -88,7 +89,8 @@ final class CodexServer {
     /// Says hello, then starts a thread, carries `thread` on, or forks
     /// `fork`. `instructions` go in as the developer's, every time: a
     /// thread carried on in a new process is told them again.
-    func open(thread: String?, fork: String?, instructions: String, cwd: String) {
+    func open(thread: String?, fork: String?, instructions: String, cwd: String, requireHistory: Bool = false) {
+        self.requireHistory = requireHistory
         opening = (thread, fork, instructions, cwd)
         request("initialize", ["clientInfo": ["name": "yab", "title": "yab", "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"], "capabilities": NSNull()], .initialize)
     }
@@ -289,7 +291,7 @@ final class CodexServer {
         switch what {
         case .thread:
             // The thread to carry on is gone: a new one, without what was said.
-            if let opening, opening.thread != nil || opening.fork != nil {
+            if !requireHistory, !ChatProblem.localStartupFailure(error), let opening, opening.thread != nil || opening.fork != nil {
                 self.opening = (nil, nil, opening.instructions, opening.cwd)
                 openThread(fallback: true)
                 return []

@@ -18,6 +18,11 @@ struct ChatProblem {
     let agent: String
     let isEnvelope: Bool
 
+    static func localStartupFailure(_ error: String) -> Bool {
+        let text = error.lowercased()
+        return text.contains("failed to initialize sqlite state runtime") || text.contains("timed out waiting for state db backfill")
+    }
+
     init(_ raw: String, agent: String) {
         self.agent = agent
         let extracted = Self.extract(raw)
@@ -26,7 +31,9 @@ struct ChatProblem {
         message = extracted.message
         isEnvelope = extracted.isEnvelope
         let text = (extracted.message + " " + (extracted.code ?? "")).lowercased()
-        if status == 401 {
+        if Self.localStartupFailure(raw) {
+            kind = .stopped
+        } else if status == 401 {
             kind = .signIn
         } else if text.contains("model_not_found") || text.contains("unsupported_model") ||
             (text.contains("model") && ["not supported", "unsupported", "not available", "does not exist", "may not exist", "do not have access",
@@ -94,7 +101,7 @@ struct ChatProblem {
     /// or stack in it ("Error: the session file is locked" says "The
     /// session file is locked."). The whole message stays in Details.
     var said: String? {
-        guard !isEnvelope else { return nil }
+        guard !isEnvelope, !Self.localStartupFailure(message) else { return nil }
         var line = message.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
         for lead in ["Error:", "error:", "ERROR:", "Fatal:", "fatal:", "FATAL:"] where line.hasPrefix(lead) {
             line = String(line.dropFirst(lead.count)).trimmingCharacters(in: .whitespaces)

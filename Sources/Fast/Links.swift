@@ -230,6 +230,8 @@ final class Links: NSObject, NSApplicationDelegate {
             // The icons pages wore in the last seconds, for their tabs
             // coming back (Favicons.pageIcon).
             Favicons.shared.savePagesNow()
+            if #available(macOS 15.4, *) { ExtensionNative.endAll() }
+            ChromiumHostStarter.endAll()
             CrashSessions.finish()
         }
     }

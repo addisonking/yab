@@ -90,6 +90,26 @@ struct ChatTranscript: View {
     /// under them, the turns standing still. 4 over the turns, 24 the gap before the end.
     private var room: CGFloat { max(0, visible - 4 - 24 - spare) }
 
+    /// Older chats could save a launch failure without a single item.
+    /// Give the error card a row, with no invented question or retry.
+    static func turns(for chat: Chat, live: Bool) -> [[ChatItem]] {
+        let turns = chat.turns
+        return !live && chat.state == "failed" && turns.isEmpty ? [[]] : turns
+    }
+
+    /// Attachment labels survive a relaunch. The original grants and
+    /// attachments do not, so a one-click retry would send only the words.
+    static func retryable(_ asked: ChatItem?, sent: [ChatAttachment]) -> ChatItem? {
+        guard let asked, asked.detail.isEmpty || !sent.isEmpty else { return nil }
+        return asked
+    }
+
+    private static func pendingTurn(_ words: String?, carrying: [String]) -> [ChatItem] {
+        guard let words else { return [] }
+        return [ChatItem(id: "pending", kind: .asked, detail: carrying.joined(separator: "\n"),
+                         text: words, state: .done, began: Date())]
+    }
+
     var body: some View {
         // Queued words wait over the field: only a send follows them down.
         let sent = Agents.shared.session(chat.id)?.sends ?? 0
@@ -101,7 +121,7 @@ struct ChatTranscript: View {
                     // jumping to the top while you typed under them. A chat is
                     // turns by the dozen, not the thousand.
                     VStack(alignment: .leading, spacing: 24) {
-                        let turns = chat.turns
+                        let turns = Self.turns(for: chat, live: live)
                         let session = Agents.shared.session(chat.id)
                         let cut = browser.chatEditing.flatMap { edit in
                             edit.chat == chat.id ? turns.firstIndex { $0.contains { $0.id == edit.item } } : nil
@@ -121,9 +141,8 @@ struct ChatTranscript: View {
                         // The pending message occupies the very same row and view
                         // as its provider echo. A separate ChatPending discarded
                         // the sent bubble and typing indicator at acknowledgement.
-                        let displayed = pending ? turns + [[ChatItem(id: "pending", kind: .asked,
-                            detail: (session?.carrying.first ?? []).joined(separator: "\n"),
-                            text: waiting.first ?? session?.asked.first ?? chat.title, state: .done, began: Date())]] : turns
+                        let displayed = pending ? turns + [Self.pendingTurn(waiting.first ?? session?.asked.first,
+                                                                          carrying: session?.carrying.first ?? [])] : turns
                         // Each keeps its place's id when those before it come in.
                         ForEach(Array(displayed.enumerated()).dropFirst(whole ? 0 : max(0, displayed.count - Self.first)), id: \.offset) { index, turn in
                             let last = index == displayed.count - 1
@@ -532,7 +551,7 @@ private struct ChatTurn: View, Equatable {
                            editIn: notebook || asked.isInternalContinuation ? nil : chat.id)
                     .background(alignment: .top) { Color.clear.frame(height: 1).id(ChatTranscript.mark(asked.id)) }
             }
-            if working || !messages.isEmpty || !steps.isEmpty || !fallen.isEmpty || ending == "stopped"
+            if working || !messages.isEmpty || !steps.isEmpty || !fallen.isEmpty || ending == "stopped" || ending == "failed"
                 || turn.contains(where: { $0.kind == .widget || $0.isNote || $0.isThought }) {
                 if let handover {
                     Text(handover.text)
@@ -682,9 +701,10 @@ private struct ChatTurn: View, Equatable {
                 if failed, !told {
                     // Again with what went with it: Try Again had sent the words alone.
                     let sent = asked.flatMap { Agents.shared.session(chat.id)?.sent[$0.id] } ?? []
+                    let repeatable = ChatTranscript.retryable(asked, sent: sent)
                     ChatFailure(browser: browser, chat: chat, raw: fallback, agent: AgentModels.agentName(chat.cli), sent: sent,
-                                retry: asked.map { asked in { Agents.shared.followUp(chat.id, asked.text, with: sent) } },
-                                without: asked.map { asked in { item in Agents.shared.followUp(chat.id, asked.text, with: sent.filter { $0 != item }) } })
+                                retry: repeatable.map { asked in { Agents.shared.followUp(chat.id, asked.text, with: sent) } },
+                                without: repeatable.map { asked in { item in Agents.shared.followUp(chat.id, asked.text, with: sent.filter { $0 != item }) } })
                         .padding(.leading, MessageBubble.words)
                 }
             }

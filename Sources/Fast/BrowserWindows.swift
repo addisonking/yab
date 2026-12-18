@@ -150,6 +150,8 @@ final class BrowserWindows: ObservableObject {
     private var quitting = false
     private var watches: [UUID: [NSObjectProtocol]] = [:]
     private var menuWatches: [UUID: Set<AnyCancellable>] = [:]
+    /// A closed window's watch for the end of its closing (endEventTurns).
+    private var closingWatches: [UUID: NSObjectProtocol] = [:]
     private var fullscreen: [UUID: WindowFullscreen] = [:]
 
     private init() {
@@ -166,6 +168,9 @@ final class BrowserWindows: ObservableObject {
 
     var browsers: [Browser] { order.compactMap { entries[$0]?.browser } }
     var normalBrowsers: [Browser] { browsers.filter { $0.windowPurpose == .normal } }
+    /// A browser window of Yab's out where the person can see it: none
+    /// while Yab is hidden for agents, or after its last window closed.
+    var anyOnScreen: Bool { !Headless.hidden && entries.values.contains { $0.window.isVisible } }
     var activeBrowser: Browser? { activeEntry?.browser }
     var activeWindow: NSWindow? { activeEntry?.window }
     /// The window last used, one put away in the Dock too: the one Show Yab
@@ -468,6 +473,7 @@ final class BrowserWindows: ObservableObject {
             for token in watches.removeValue(forKey: id) ?? [] { NotificationCenter.default.removeObserver(token) }
             menuWatches[id] = nil
             fullscreen[id] = nil
+            endEventTurns(after: entry.window, id: id)
         } else {
             // Kept, and watched still: shown again, its window is the same
             // one, and the second close went unseen once these were let go.
@@ -479,6 +485,40 @@ final class BrowserWindows: ObservableObject {
         focusedID = order.last(where: { entries[$0]?.window.isVisible == true })
         menuRevision += 1
         save()
+    }
+
+    /// NSApplication's run loop empties its autorelease pool once per event,
+    /// after handling it. AppKit autoreleases a window as it closes it, and
+    /// again as its close animation ends, a moment later, when it reads its
+    /// list of windows; through its views the window holds its browser and
+    /// every page in it. All of it waited in the pool for the next event,
+    /// which a Yab in the background, or a window closed by a script or an
+    /// agent, does not get: the closed window stayed in memory until the
+    /// person next came back to Yab. An event of Yab's own after each of the
+    /// two ends the turn and empties the pool: after the close's own turn,
+    /// and once the window is out of sight, the animation over. AppKit hands
+    /// an application-defined event with no window to nothing.
+    private func endEventTurns(after window: NSWindow, id: UUID) {
+        Self.endEventTurn()
+        if let token = closingWatches.removeValue(forKey: id) { NotificationCenter.default.removeObserver(token) }
+        closingWatches[id] = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+        ) { [weak self, weak window] _ in
+            MainActor.assumeIsolated {
+                guard window?.occlusionState.contains(.visible) != true else { return }
+                if let token = self?.closingWatches.removeValue(forKey: id) { NotificationCenter.default.removeObserver(token) }
+                Self.endEventTurn()
+            }
+        }
+    }
+
+    private static func endEventTurn() {
+        DispatchQueue.main.async {
+            guard let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [],
+                                                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0,
+                                                 context: nil, subtype: 0, data1: 0, data2: 0) else { return }
+            NSApp.postEvent(event, atStart: false)
+        }
     }
 
     /// A unit test's window let go entirely, the first one too, which a

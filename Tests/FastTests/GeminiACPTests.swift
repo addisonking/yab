@@ -211,7 +211,10 @@ struct GeminiACPTests {
             #expect(await until { FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("identity-prompt").path) })
             #expect(account.identity == nil)
             #expect(account.notice == nil)
-            #expect(fixture.methods == ["initialize", "logout", "authenticate"])
+            // Sign-in is these three; since #1160 a second session may follow
+            // to read the model list, and it never authenticates again.
+            #expect(Array(fixture.methods.prefix(3)) == ["initialize", "logout", "authenticate"])
+            #expect(fixture.methods.dropFirst(3).allSatisfy { ["initialize", "session/new"].contains($0) })
             #expect(fixture.calls.filter { ($0["argv"] as? [String])?.contains("/usage") == true }.count == 1)
         }
     }

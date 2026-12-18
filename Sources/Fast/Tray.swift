@@ -18,7 +18,7 @@ import SwiftUI
 
 @MainActor
 final class Tray: NSPanel {
-    static let corner: CGFloat = 20
+    nonisolated static let corner: CGFloat = 20
     static let inset: CGFloat = 8
     static var inner: CGFloat { corner - inset }
     static let width: CGFloat = 280

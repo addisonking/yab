@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 // Keep the provider conversation available when an agent changes accounts.
@@ -6,7 +7,7 @@ enum AgentCarry {
     enum Result: Equatable {
         /// Both accounts read the same store.
         case shared
-        /// The next account had it already, as new as the source.
+        /// The next account already has the transcript to use.
         case present
         /// Copied into the next account's store.
         case copied
@@ -24,17 +25,108 @@ enum AgentCarry {
         home.appendingPathComponent("projects").appendingPathComponent(slug(folder)).appendingPathComponent(session + ".jsonl")
     }
 
-    /// Codex's rollout for a thread, wherever its day folder is.
-    static func codexFile(home: URL, thread: String) -> URL? {
-        let manager = FileManager.default
-        for top in ["sessions", "archived_sessions"] {
-            let root = home.appendingPathComponent(top)
-            guard let walk = manager.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { continue }
-            for case let file as URL in walk where file.lastPathComponent.hasSuffix("-" + thread + ".jsonl") && file.lastPathComponent.hasPrefix("rollout-") {
-                return file
+    /// Foundation presents these system paths without /private even
+    /// after resolving them. Use the physical root before O_NOFOLLOW_ANY
+    /// so every user-controlled component is still checked by the kernel.
+    private static func physical(_ url: URL) -> String {
+        let path = url.path
+        if path.hasPrefix("/var/folders/") || path.hasPrefix("/tmp/") { return "/private" + path }
+        return path
+    }
+
+    /// Account homes can link their sessions folder to the shared store. A
+    /// legacy import takes the actual store homes and follows no links.
+    static func codexFile(home: URL, thread: String, linked: Bool = true, archivedOnly: Bool = false) -> URL? {
+        let suffix = "-" + thread.lowercased() + ".jsonl"
+        let folders = archivedOnly ? ["archived_sessions"] : ["sessions", "archived_sessions"]
+        for top in folders {
+            let folder = home.appendingPathComponent(top)
+            let root = linked ? folder.resolvingSymlinksInPath() : folder
+            let directory = open(physical(root), O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+            guard directory >= 0 else { continue }
+            defer { close(directory) }
+            guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [], options: [.skipsHiddenFiles]) else { continue }
+            for case let file as URL in walk {
+                let name = file.lastPathComponent
+                let base = name.hasSuffix(".zst") ? name.dropLast(4) : name[...]
+                guard base.lowercased().hasSuffix(suffix) else { continue }
+                let stamp = String(base.dropLast(suffix.count))
+                guard stamp.range(of: #"^rollout-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}$"#,
+                                  options: .regularExpression) != nil else { continue }
+                var info = stat()
+                if lstat(file.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 { return file }
             }
         }
         return nil
+    }
+
+    /// Archived rollouts can be flat. Their timestamp still names the day
+    /// Codex expects under sessions, including for compressed transcripts.
+    private static func codexDay(_ file: URL) -> [String] {
+        file.lastPathComponent.dropFirst("rollout-".count).prefix(10).split(separator: "-").map(String.init)
+    }
+
+    /// Old managed logins shared only sessions. A renewal can leave the
+    /// completed task in a home no longer named by any PlanAccount.
+    private static func managedArchive(thread: String, plans: URL, usual: URL) -> URL? {
+        let manager = FileManager.default
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC
+        let root = open(physical(plans), flags)
+        guard root >= 0 else { return nil }
+        defer { close(root) }
+        let sessions = physical(usual.appendingPathComponent("sessions"))
+        guard let names = try? manager.contentsOfDirectory(atPath: plans.path) else { return nil }
+        for name in names.sorted() where name.hasPrefix("codex.") {
+            // Renewal, Add Account and API key homes minted by PlanAccounts.
+            let id = String(name.dropFirst("codex.".count))
+            guard UUID(uuidString: id) != nil || id.range(of: #"^(key\.)?[0-9a-f]{6}$"#, options: .regularExpression) != nil else { continue }
+            let directory = openat(root, name, flags)
+            guard directory >= 0 else { continue }
+            defer { close(directory) }
+            let home = plans.appendingPathComponent(name, isDirectory: true)
+            guard let target = try? manager.destinationOfSymbolicLink(atPath: home.appendingPathComponent("sessions").path),
+                  target.hasPrefix("/"), physical(URL(fileURLWithPath: target, isDirectory: true)) == sessions else { continue }
+            if let file = codexFile(home: home, thread: thread, linked: false, archivedOnly: true) { return file }
+        }
+        return nil
+    }
+
+    /// Resume a pre-isolation Yab thread once. A destination copy always wins,
+    /// even if the external CLI later wrote more to its own version.
+    static func importLegacyCodex(thread: String, from: URL, to: URL, plans: URL? = nil) -> Result {
+        guard UUID(uuidString: thread) != nil else { return .missing }
+        if codexFile(home: to, thread: thread, linked: false) != nil { return .present }
+        guard let source = codexFile(home: from, thread: thread, linked: false)
+                ?? plans.flatMap({ managedArchive(thread: thread, plans: $0, usual: from) }) else { return .missing }
+        let input = open(physical(source), O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW_ANY)
+        guard input >= 0 else { return .missing }
+        defer { close(input) }
+        var info = stat()
+        guard fstat(input, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { return .missing }
+
+        // Open each component relative to its checked parent. A symlink in
+        // the day path must never redirect a write outside Yab's store.
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC
+        var directory = open(physical(to.deletingLastPathComponent()), flags)
+        guard directory >= 0 else { return .missing }
+        defer { close(directory) }
+        for part in [to.lastPathComponent, "sessions"] + codexDay(source) {
+            guard mkdirat(directory, part, 0o700) == 0 || errno == EEXIST else { return .missing }
+            let next = openat(directory, part, flags)
+            guard next >= 0 else { return .missing }
+            close(directory)
+            directory = next
+        }
+        let temporary = ".yab-carry-" + UUID().uuidString
+        let output = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard output >= 0 else { return .missing }
+        defer { unlinkat(directory, temporary, 0) }
+        let copied = fcopyfile(input, output, nil, copyfile_flags_t(COPYFILE_DATA)) == 0
+        guard close(output) == 0, copied else { return .missing }
+        if renameatx_np(directory, temporary, directory, source.lastPathComponent, UInt32(RENAME_EXCL)) == 0 {
+            return .copied
+        }
+        return errno == EEXIST && codexFile(home: to, thread: thread, linked: false) != nil ? .present : .missing
     }
 
     /// Whether two account folders keep conversations in the same place.
@@ -43,6 +135,18 @@ enum AgentCarry {
         let one = a.appendingPathComponent(name).resolvingSymlinksInPath().standardizedFileURL.path
         let two = b.appendingPathComponent(name).resolvingSymlinksInPath().standardizedFileURL.path
         return one == two
+    }
+
+    /// Account switches can bring a legacy thread into Yab. Never write
+    /// Yab's private copy back to a desktop login.
+    static func carryCodex(thread: String, from: URL, to: URL, store: URL, usual: URL, plans: URL) -> Result {
+        let intoYab = sameStore("codex", to, store)
+        if sameStore("codex", from, store) { return intoYab ? .shared : .missing }
+        if intoYab {
+            guard sameStore("codex", from, usual) else { return .missing }
+            return importLegacyCodex(thread: thread, from: usual, to: store, plans: plans)
+        }
+        return ensure(cli: "codex", session: thread, folder: "", from: from, to: to)
     }
 
     /// Makes `session` resumable from the account folder `to`, having been
@@ -55,12 +159,10 @@ enum AgentCarry {
             guard let source = codexFile(home: from, thread: session) else { return .missing }
             if sameStore(cli, from, to) { return .shared }
             if let there = codexFile(home: to, thread: session) {
-                if newer(there, than: source) { return .present }
+                if there.pathExtension != source.pathExtension || newer(there, than: source) { return .present }
                 return copy(source, to: there) ? .copied : .missing
             }
-            // Its day folder, kept as Codex named it.
-            let parts = source.pathComponents.suffix(4)
-            let target = parts.dropLast().reduce(to.appendingPathComponent("sessions")) { $0.appendingPathComponent($1) }
+            let target = codexDay(source).reduce(to.appendingPathComponent("sessions")) { $0.appendingPathComponent($1) }
                 .appendingPathComponent(source.lastPathComponent)
             return copy(source, to: target) ? .copied : .missing
         }

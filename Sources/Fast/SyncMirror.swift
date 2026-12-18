@@ -16,7 +16,13 @@ protocol MirrorExtensions: AnyObject {
     var installed: [Installed] { get }
     /// False when the list is there and couldn't be read.
     var loaded: Bool { get }
-    func remove(_ id: String)
+    /// Those the person removed here since the last read
+    /// (SyncAddons.removedByHand): the only removals that go up.
+    var removedByHand: Set<String> { get }
+    /// Read, and their removals in the journal: no longer waiting.
+    func forgetRemovedByHand(_ ids: Set<String>)
+    /// Taken out because the account removed it, not by the person.
+    func removeSynced(_ id: String)
     func syncState(_ id: String, enabled: Bool, pinned: Bool)
 }
 
@@ -70,20 +76,26 @@ final class SyncMirror {
 
     // MARK: Extensions
 
-    /// One read of the extensions; `changed`: records that just came in.
-    /// Returns the account's this Mac should put in.
+    /// One read of the extensions, from a flush or from records that came
+    /// in. Returns the account's this Mac should put in: a removal goes up
+    /// only for what the person removed here (register 3498).
     @discardableResult
-    func extensions(_ journal: Journal, changed: Set<String> = []) throws -> [Record] {
+    func extensions(_ journal: Journal) throws -> [Record] {
         let records = byID(journal.all(SyncAddons.ext))
         counts[SyncAddons.ext] = records.values.filter(SyncAddons.usable).count
         count = counts.values.reduce(0, +)
         guard extensions.loaded else { return [] }
-        let pass = SyncAddons.passExtensions(extensions.installed, loaded: true, ledger: ledger.extensions, records: records, changed: changed)
-        for id in pass.remove { extensions.remove(id) }
+        let byHand = extensions.removedByHand
+        let pass = SyncAddons.passExtensions(extensions.installed, loaded: true, ledger: ledger.extensions, records: records, byHand: byHand)
+        for id in pass.remove { extensions.removeSynced(id) }
         for (id, state) in pass.states { extensions.syncState(id, enabled: state.enabled, pinned: state.pinned) }
         try journal.reconcile(SyncAddons.ext, pass.now, within: { pass.removable.contains($0.id) }, blank: true)
         ledger.extensions = pass.ledger
         save()
+        if !byHand.isEmpty { extensions.forgetRemovedByHand(byHand) }
+        if !pass.lost.isEmpty {
+            NSLog("sync: extensions gone here without a removal, kept in the account and put back: %@", pass.lost.joined(separator: ", "))
+        }
         return pass.missing.compactMap { records[$0] }
     }
 
@@ -228,7 +240,7 @@ final class SyncMirror {
         guard SyncAddons.on, let record = journal.record(key), SyncAddons.usable(record) else { return false }
         switch key.collection {
         case SyncAddons.ext:
-            return extensions.loaded && !(ledger.extensions[key.id] != nil && !extensions.installed.contains { $0.id == key.id })
+            return extensions.loaded && !extensions.removedByHand.contains(key.id)
         case SyncAddons.plugin:
             return plugins.loaded && !(ledger.plugins[key.id] != nil && !sharedPlugins.contains { $0.id == key.id })
         default:
@@ -236,15 +248,24 @@ final class SyncMirror {
         }
     }
 
-    /// Put in by sync: noted for Undo Joining.
+    /// Put in by sync: noted for Undo Joining, and as agreed on, so a
+    /// removal from elsewhere that comes before the next read takes it out.
     func installed(_ key: Record.Key) {
-        guard !ledger.installed.contains(key.description) else { return }
-        ledger.installed.append(key.description)
-        save()
+        var changed = false
+        if key.collection == SyncAddons.ext, ledger.extensions[key.id] == nil {
+            ledger.extensions[key.id] = SyncAddons.Agreed()
+            changed = true
+        }
+        if !ledger.installed.contains(key.description) {
+            ledger.installed.append(key.description)
+            changed = true
+        }
+        if changed { save() }
     }
 
     /// Sync off here: nothing agreed on any more.
     func forget() {
+        extensions.forgetRemovedByHand(extensions.removedByHand)
         ledger = SyncAddons.Ledger()
         reads = [:]
         texts = [:]
@@ -256,7 +277,11 @@ final class SyncMirror {
 // MARK: - Yab's own lists
 
 @available(macOS 15.4, *)
-extension Extensions: MirrorExtensions {}
+extension Extensions: MirrorExtensions {
+    var removedByHand: Set<String> { SyncAddons.removedByHand }
+    func forgetRemovedByHand(_ ids: Set<String>) { SyncAddons.removedByHand.subtract(ids) }
+    func removeSynced(_ id: String) { remove(id, byHand: false) }
+}
 
 extension Boosts: MirrorPlugins {
     func files(_ id: String) -> [String: String]? { try? library.files(id) }

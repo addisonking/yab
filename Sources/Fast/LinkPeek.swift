@@ -352,8 +352,9 @@ extension Browser {
     }
 
     /// Kept: the page, as a picture, grows from the panel to the stage, and
-    /// arrives there as a tab beside the one it was opened from.
-    func keepPeek() {
+    /// arrives there as a tab beside the one it was opened from. `then`:
+    /// once a peek outside the row is in it (`cross`).
+    func keepPeek(then: (() -> Void)? = nil) {
         guard let page = peeking else { return }
         // One of the row's own: in front, from the panel, where it is already.
         if isLive(page) {
@@ -387,10 +388,15 @@ extension Browser {
         peekSource?.peek = nil
         peeking = nil
         peekFrom = nil
-        guard let view = peekView else { return takeIn(page) }
+        guard let view = peekView else {
+            takeIn(page)
+            then?()
+            return
+        }
         view.keep(page) { [weak self] in
             page.page.autoresizingMask = []
             self?.takeIn(page)
+            then?()
         }
     }
 }

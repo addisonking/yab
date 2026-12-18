@@ -236,4 +236,45 @@ struct SyncAdoptTests {
             #expect(browser.pairs == [Pair(first: a.id, second: b.id, share: 0.4)])
         }
     }
+
+    @Test func syncedKeptTabFollowsChromiumDefaultEngine() throws {
+        guard PageEngineSelection.supportsChromium else { return }
+        let previous = Store.settings.object(forKey: PageEngineSelection.key)
+        Store.settings.set(PageEngineKind.chromium.rawValue, forKey: PageEngineSelection.key)
+        defer {
+            if let previous { Store.settings.set(previous, forKey: PageEngineSelection.key) }
+            else { Store.settings.removeObject(forKey: PageEngineSelection.key) }
+        }
+        try world { browser in
+            let keptID = UUID(), mailID = UUID()
+            let kept = Session.Entry(url: "https://adopt.test/kept", title: "Kept", kept: true, id: keptID.uuidString)
+            let mail = Session.Entry(url: MailPage.url.absoluteString, title: "Mail", pin: "M", id: mailID.uuidString)
+            browser.adopt(.init(tabs: [kept, mail], active: 0), in: browser.spaceID)
+
+            let adoptedKept = try #require(browser.tabs.first { $0.id == keptID })
+            #expect(adoptedKept.engineKind == .chromium)
+            #expect(adoptedKept.chromiumDRMEnabled)
+
+            let adoptedMail = try #require(browser.tabs.first { $0.id == mailID })
+            #expect(adoptedMail.engineKind == .webKit)
+        }
+    }
+
+    @Test func syncedSharedPinFollowsChromiumDefaultEngine() throws {
+        guard PageEngineSelection.supportsChromium else { return }
+        let previous = Store.settings.object(forKey: PageEngineSelection.key)
+        Store.settings.set(PageEngineKind.chromium.rawValue, forKey: PageEngineSelection.key)
+        defer {
+            if let previous { Store.settings.set(previous, forKey: PageEngineSelection.key) }
+            else { Store.settings.removeObject(forKey: PageEngineSelection.key) }
+        }
+        try world { browser in
+            let key = UUID()
+            let entry = Session.Entry(url: "https://adopt.test/pin", title: "Pin", pin: "P", id: key.uuidString)
+            let pin = try #require(browser.madePin(entry, key: key))
+            defer { pin.close() }
+            #expect(pin.engineKind == .chromium)
+            #expect(pin.chromiumDRMEnabled)
+        }
+    }
 }

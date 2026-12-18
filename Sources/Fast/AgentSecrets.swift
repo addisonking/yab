@@ -26,8 +26,13 @@ enum AgentSecrets {
         if ["blob", "filesystem"].contains(scheme) {
             // Nested origins are bounded. Unknown or deeply nested wrappers
             // are refused rather than accepted as an ordinary document.
+            // A document of an opaque origin (a sandboxed or srcdoc frame)
+            // makes blob:null/<uuid>: no extension's origin is in it. An
+            // extension's sandboxed page that made one is itself a frame of
+            // the inventory, refused by its own address.
             var raw = url.absoluteString
             for _ in 0..<4 {
+                if raw.lowercased().hasPrefix("null/") { return false }
                 guard let current = URL(string: raw), let prefix = current.scheme?.lowercased() else { return true }
                 if ["blob", "filesystem"].contains(prefix) { raw = String(raw.dropFirst(prefix.count + 1)); continue }
                 return protected(current)

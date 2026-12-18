@@ -154,7 +154,7 @@ public enum Store {
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         guard restrict(root, mode: 0o700, directory: true) else { return }
-        for name in ["session.json", "history.json", "bookmarks.json", "diary.sqlite",
+        for name in ["session.json", "history.json", "history.json.journal", "bookmarks.json", "diary.sqlite",
                      "diary.sqlite-wal", "diary.sqlite-shm", "certificate-exceptions.json",
                      "snippets.json", "snippet-pastes.json", "kept.json", "spaces.json"] {
             restrict(root.appendingPathComponent(name), mode: 0o600, directory: false)

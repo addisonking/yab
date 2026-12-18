@@ -28,7 +28,14 @@ struct SyncAddonsTests {
     final class ExtensionList: MirrorExtensions {
         var installed: [Installed] = []
         var loaded = true
-        func remove(_ id: String) { installed.removeAll { $0.id == id } }
+        var removedByHand: Set<String> = []
+        /// The person's removal, as Settings makes it (Extensions.remove).
+        func remove(_ id: String) {
+            if installed.contains(where: { $0.id == id }) { removedByHand.insert(id) }
+            installed.removeAll { $0.id == id }
+        }
+        func removeSynced(_ id: String) { installed.removeAll { $0.id == id } }
+        func forgetRemovedByHand(_ ids: Set<String>) { removedByHand.subtract(ids) }
         func syncState(_ id: String, enabled: Bool, pinned: Bool) {
             guard let index = installed.firstIndex(where: { $0.id == id }) else { return }
             installed[index].pinned = pinned
@@ -117,7 +124,7 @@ struct SyncAddonsTests {
             try other.journal.sent(pending.map { ($0.record, 1) })
             let changed = try journal.receive(pending.map { ($0.record, 1) })
             let by = Dictionary(grouping: changed, by: \.collection)
-            if let ext = by[SyncAddons.ext] { missing = try mirror.extensions(journal, changed: Set(ext.map(\.id))) }
+            if by[SyncAddons.ext] != nil { missing = try mirror.extensions(journal) }
             if by[SyncAddons.plugin] != nil || by[SyncAddons.part] != nil {
                 missingPlugins = try mirror.plugins(journal, device: device, live: live, changed: Set((by[SyncAddons.plugin] ?? []).map(\.id)),
                                                     parts: Set((by[SyncAddons.part] ?? []).map(\.id)))
@@ -189,11 +196,14 @@ struct SyncAddonsTests {
         let a = try Mac("a"), b = try Mac("b")
         a.extensions.installed = [item(enabled: false), item(Self.other), item(Self.third)]
         try a.flush()
-        a.extensions.installed.removeAll { $0.id == Self.third }
+        a.extensions.remove(Self.third)
         try a.flush()
-        try b.hear(a)
-        // B joins with the first on and pinned, the removed one, and one of its own.
+        // B joins with the first on and pinned, the removed one, and one of
+        // its own, all there before it hears the account: its catch-up
+        // brings the third's removal as a record just come (register 3498).
         b.extensions.installed = [item(pinned: true), item(Self.third), item("hdokiejnpimakedhajhdlcegeplioahd")]
+        try b.hear(a)
+        #expect(b.extensions.get(Self.third) != nil)
         try b.flush()
         #expect(b.extensions.get(Self.id)?.enabled == false && b.extensions.get(Self.id)?.pinned == false)
         #expect(b.ext(Self.id)?["enabled"] == .bool(false))
@@ -224,7 +234,7 @@ struct SyncAddonsTests {
         #expect(SyncAddons.usable(ext) && SyncAddons.usable(plugin))
         // Nor does a removal from elsewhere take anything out of a list
         // that couldn't be read, nor wait to put anything in.
-        b.extensions.installed.removeAll { $0.id == Self.id }
+        b.extensions.remove(Self.id)
         try b.flush()
         try a.hear(b)
         #expect(a.missing.isEmpty && a.journal.pending().isEmpty)
@@ -239,7 +249,7 @@ struct SyncAddonsTests {
         try b.flush()
         // Removed on B, which quits before its next read: the read after
         // the relaunch still knows it had it.
-        b.extensions.installed = []
+        b.extensions.remove(Self.id)
         b.relaunch()
         try b.flush()
         let gone = try #require(b.ext(Self.id))
@@ -258,7 +268,7 @@ struct SyncAddonsTests {
         b.putIn()
         try b.flush()
         // A removes it while B, not having heard, pins it.
-        a.extensions.installed = []
+        a.extensions.remove(Self.id)
         try a.flush()
         b.extensions.installed = [item(pinned: true)]
         try b.flush()
@@ -269,7 +279,8 @@ struct SyncAddonsTests {
         _ = try a.journal.receive(toA.map { ($0.record, 2) })
         let onA = try #require(a.ext(Self.id)), onB = try #require(b.ext(Self.id))
         #expect(!SyncAddons.usable(onA) && !SyncAddons.usable(onB))
-        try b.mirror.extensions(b.journal, changed: Set(changedB.map(\.id)))
+        _ = changedB
+        try b.mirror.extensions(b.journal)
         #expect(b.extensions.installed.isEmpty)
         try a.hear(b)
         #expect(a.missing.isEmpty)
@@ -294,11 +305,13 @@ struct SyncAddonsTests {
         // B's switch goes off: its reads stop, what it agreed on stays.
         // A turns one off and pins it, removes another, adds a fourth, and
         // ticks the plugin on. B removes the third and turns the second off.
+        a.extensions.remove(Self.other)
         a.extensions.installed = [item(enabled: false, pinned: true), item(Self.third), item(fourth)]
         a.plugins.states["calm-feed"] = #"{"ticks":9}"#
         try a.flush()
         _ = try b.journal.receive(a.journal.pending().map { ($0.record, 1) })
         try a.journal.sent(a.journal.pending().map { ($0.record, 1) })
+        b.extensions.remove(Self.third)
         b.extensions.installed = [item(), item(Self.other, enabled: false)]
         // On again: one read.
         try b.flush()
@@ -381,7 +394,7 @@ struct SyncAddonsTests {
         let key = Record.Key(collection: SyncAddons.ext, id: Self.id)
         #expect(b.mirror.wanted(key, in: b.journal))
         // Removed on A while B was unpacking it: not put in.
-        a.extensions.installed = []
+        a.extensions.remove(Self.id)
         try a.flush()
         try b.hear(a)
         #expect(!b.mirror.wanted(key, in: b.journal))
@@ -390,6 +403,83 @@ struct SyncAddonsTests {
         try b.flush()
         b.plugins.remove("calm-feed")
         #expect(!b.mirror.wanted(.init(collection: SyncAddons.plugin, id: "calm-feed"), in: b.journal))
+    }
+
+    /// Register 3498: on 0.59.0 a person's extensions went from both Macs
+    /// though nobody removed them.
+    @Test func anExtensionGoneWithoutTheRemovalByHandIsNoRemovalAndComesBack() throws {
+        let a = try Mac("a"), b = try Mac("b")
+        a.extensions.installed = [item(), item(Self.other)]
+        try a.flush()
+        try b.hear(a)
+        b.putIn()
+        try b.flush()
+        try a.hear(b)
+        // Gone from A's list, and nobody removed it there: whatever took it
+        // (a list rewritten, an engine's move), it is no removal.
+        a.extensions.installed.removeAll { $0.id == Self.other }
+        try a.flush()
+        #expect(SyncAddons.usable(try #require(a.ext(Self.other))))
+        #expect(a.missing.map(\.id) == [Self.other])
+        try b.hear(a)
+        #expect(b.extensions.get(Self.other) != nil)
+        // Put back on A from the account, as it is there.
+        a.putIn()
+        try a.flush()
+        #expect(a.extensions.get(Self.other)?.enabled == true && a.journal.pending().isEmpty)
+        // Nor does one that stops counting as the Store's (read as a
+        // folder's) take the account's away.
+        a.extensions.installed = [item(), item(Self.other, store: false)]
+        try a.flush()
+        #expect(SyncAddons.usable(try #require(a.ext(Self.other))))
+    }
+
+    @Test func joiningAnotherAccountTakesNothingAwayAndJoiningTheSameAgainTakesItsRemovals() throws {
+        let a = try Mac("a"), b = try Mac("b")
+        a.extensions.installed = [item(), item(Self.other), item(Self.third)]
+        try a.flush()
+        try b.hear(a)
+        b.putIn()
+        try b.flush()
+        try a.hear(b)
+        // B leaves; meanwhile A removes the second by hand.
+        let agreed = b.ledger.extensions
+        b.ledger = SyncAddons.Ledger()
+        b.relaunch()
+        a.extensions.remove(Self.other)
+        try a.flush()
+        // Joining any other account (or this one with nothing noted): B
+        // keeps the second, which goes up again.
+        let c = try Mac("c")
+        c.extensions.installed = b.extensions.installed
+        _ = try c.journal.receive(a.journal.all(SyncAddons.ext).map { ($0, 1) })
+        c.missing = try c.mirror.extensions(c.journal)
+        #expect(c.extensions.get(Self.other) != nil)
+        try c.flush()
+        #expect(SyncAddons.usable(try #require(c.ext(Self.other))))
+        // B joining the account it left, with what it agreed on then
+        // (SyncAddons.rejoining): the removal made meanwhile comes out here.
+        b.ledger.extensions = Dictionary(agreed.keys.map { ($0, SyncAddons.Agreed()) }, uniquingKeysWith: { x, _ in x })
+        b.relaunch()
+        try b.hear(a)
+        #expect(b.extensions.get(Self.other) == nil && b.extensions.get(Self.id) != nil && b.extensions.get(Self.third) != nil)
+    }
+
+    @Test func putInBySyncAndRemovedElsewhereBeforeTheNextReadComesOut() throws {
+        let a = try Mac("a"), b = try Mac("b")
+        a.extensions.installed = [item()]
+        try a.flush()
+        try b.hear(a)
+        // Put in on B (SyncInstalls notes it), and A's removal comes before
+        // B's next read.
+        b.putIn()
+        b.mirror.installed(.init(collection: SyncAddons.ext, id: Self.id))
+        a.extensions.remove(Self.id)
+        try a.flush()
+        try b.hear(a)
+        #expect(b.extensions.get(Self.id) == nil)
+        try b.flush()
+        #expect(!SyncAddons.usable(try #require(b.ext(Self.id))))
     }
 
     // MARK: Plugins

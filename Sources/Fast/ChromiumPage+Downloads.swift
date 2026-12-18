@@ -219,3 +219,33 @@ extension ChromiumPage {
         }
     }
 }
+
+/// Tabs closed while a file they started was still theirs to report. CEF
+/// tells a download's progress only to the browser that started it: its
+/// delegate's OnBrowserDestroyed stops the updates and lets the transfer
+/// run on unseen, so a closed source left the row in progress forever and
+/// the file in DownloadParts (row 3330, row 2977). Its native browser
+/// stays, blank, until its files end for good. An interrupted one Try
+/// Again can resume keeps it until the row is tried again or let go.
+struct DownloadSources {
+    var held: Set<String> = []
+    /// Interrupted, resumable downloads by id, with their tab.
+    private(set) var resting: [String: String] = [:]
+
+    /// The tab is closing; true when its native browser must stay.
+    mutating func closing(_ tab: String, live: [String]) -> Bool {
+        guard live.contains(tab) || resting.values.contains(tab) else { return false }
+        held.insert(tab)
+        return true
+    }
+    mutating func rest(_ download: String, tab: String) { resting[download] = tab }
+    mutating func resumed(_ download: String) { resting[download] = nil }
+    mutating func letGo(_ download: String) { resting[download] = nil }
+
+    /// True when a held tab has nothing left and its browser goes now.
+    mutating func release(_ tab: String, live: [String]) -> Bool {
+        guard held.contains(tab), !live.contains(tab), !resting.values.contains(tab) else { return false }
+        held.remove(tab)
+        return true
+    }
+}

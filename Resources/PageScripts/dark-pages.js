@@ -200,8 +200,10 @@
       // (#1889: a third of Dark pages' cost on Speedometer). After a first
       // look it is taken again only when something the ground hangs on has
       // changed since: the site's sheets or their rules, the root's or the
-      // body's attributes, the color-scheme it asks for.
-      const again = decision === 'check' && (looked === null || shape() !== looked);
+      // body's attributes, the color-scheme it asks for. A site learned
+      // light had its look on an earlier visit: it is looked at again only
+      // when the page hints at a dark theme of its own (#1126).
+      const again = decision === 'check' ? looked === null || shape() !== looked : darkHint();
       if ((again || sign) && siteIsDark()) { off(); found = 'own'; report('own', { late: true }); return; }
       report('engine', { sign });
     });
@@ -263,6 +265,29 @@
   const ground = element => {
     const c = element && rgba(getComputedStyle(element).backgroundColor);
     return c && c[3] >= 0.5 ? light(c) : null;
+  };
+
+  // Whether the page hints at a dark theme of its own, read from the
+  // attributes of <html> and <body> and the color-scheme <meta>, so nothing
+  // is restyled: the word dark (a class, data-theme, YouTube's dark), a dark
+  // color-scheme, or a dark ground in their inline style (x.com), or one
+  // that can't be read without a restyle, such as var(--bg). The look
+  // decides.
+  const darkHint = () => {
+    const meta = document.querySelector('meta[name="color-scheme" i]');
+    if (meta && /\bdark\b/i.test(meta.content)) return true;
+    for (const element of [document.documentElement, document.body]) {
+      if (!element) continue;
+      for (const attribute of element.attributes) {
+        if (attribute.name === 'style' || attribute.name.startsWith('data-darkreader')) continue;
+        if (/\bdark\b/i.test(attribute.name + ' ' + attribute.value)) return true;
+      }
+      if (/\bdark\b/i.test(element.style.colorScheme)) return true;
+      const inline = element.style.backgroundColor;
+      const c = rgba(inline);
+      if (c ? c[3] >= 0.5 && light(c) < 0.5 : inline && inline !== 'transparent') return true;
+    }
+    return false;
   };
 
   // Whether the site is dark of its own, read with the fallback off, all in

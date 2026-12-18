@@ -32,9 +32,20 @@ fi
 CEF_ROOT="${YAB_CEF_DIR:-$(bash scripts/cef/fetch.sh)}"
 CMAKE="$(command -v cmake || true)"
 if [ -z "$CMAKE" ]; then
-  CMAKE="$WORK/tools/cmake/data/bin/cmake"
+  # One cmake for every build folder: release folders are new for each core
+  # cache key, and fetching 57 MB from PyPI per release failed 0.61.0 on a
+  # read timeout.
+  TOOLS="${YABCORE_TOOLS_DIR:-$HOME/.local/state/yab-spike-cef/tools}"
+  CMAKE="$TOOLS/cmake/data/bin/cmake"
   if [ ! -x "$CMAKE" ]; then
-    python3 -m pip install --disable-pip-version-check --target "$WORK/tools" cmake >&2
+    # A copy an older build folder fetched still counts.
+    for OLD in "$WORK/tools/cmake/data/bin/cmake" "$HOME"/.local/state/yab-spike-cef/*/tools/cmake/data/bin/cmake; do
+      if [ -x "$OLD" ]; then CMAKE="$OLD"; break; fi
+    done
+  fi
+  if [ ! -x "$CMAKE" ]; then
+    mkdir -p "$TOOLS"
+    lockf -k "$TOOLS/.lock" python3 -m pip install --disable-pip-version-check --target "$TOOLS" cmake >&2
   fi
 fi
 # CMake records absolute source paths. Farm snapshots can occupy different

@@ -19,7 +19,21 @@ import QuartzCore
 /// a SwiftUI animation here would be a main-thread commit every frame.
 final class FieldWords: NSView {
     /// The field's own face, size and placeholder gray.
-    static let font = NSFont.systemFont(ofSize: 20)
+    static let plain = NSFont.systemFont(ofSize: 20)
+    /// Arc's Command Bar's words (Preferences.arcField), measured 2026-12-07.
+    static let arcFont = NSFont.systemFont(ofSize: 18, weight: .medium) // design: Arc's command bar, 179 across
+    /// Keep the drawing face local to this editor. A second window may be
+    /// answering a question while the first is still animating its letters.
+    var font: NSFont = FieldWords.plain {
+        didSet {
+            guard font != oldValue else { return }
+            settle()
+            still {
+                clear()
+                place(words, faint: faint, shift: 0)
+            }
+        }
+    }
     static let faint: Float = 0.3
 
     /// How long the letters take to move, and the curve things arrive on.
@@ -243,11 +257,11 @@ final class FieldWords: NSView {
             let from = (old[i].layer.presentation()?.position.x ?? old[i].layer.position.x) + Self.pad
             let to = origin.x + xs[j]
             guard abs(from - to) > 0.5 else { continue }
-            let width = Self.box(character).width - 2 * Self.pad
+            let width = box(character).width - 2 * Self.pad
             swept.append(min(from, to)...(max(from, to) + width))
         }
         func crossed(_ x: CGFloat, _ character: Character) -> Bool {
-            let span = x...(x + Self.box(character).width - 2 * Self.pad)
+            let span = x...(x + box(character).width - 2 * Self.pad)
             return swept.contains { $0.overlaps(span) }
         }
 
@@ -264,7 +278,7 @@ final class FieldWords: NSView {
                     // into the new one as it goes.
                     let before = glyph.layer.contents
                     glyph.layer.contents = image(character)
-                    glyph.layer.bounds.size = Self.box(character)
+                    glyph.layer.bounds.size = box(character)
                     let fade = CABasicAnimation(keyPath: "contents")
                     fade.fromValue = before
                     // Quick: the two cases drawn over each other read as
@@ -372,8 +386,8 @@ final class FieldWords: NSView {
         layer.contentsGravity = .bottomLeft
         layer.contentsScale = scale
         layer.contents = image(character)
-        let size = Self.box(character)
-        let descent = -Self.font.descender
+        let size = box(character)
+        let descent = -font.descender
         layer.frame = CGRect(x: x - Self.pad, y: -origin.y - descent - Self.pad,
                              width: size.width, height: size.height)
         run.addSublayer(layer)
@@ -383,7 +397,7 @@ final class FieldWords: NSView {
     /// Where each letter starts along the line, kerning and all, as the
     /// field would set the words.
     private func offsets(_ text: String) -> [CGFloat] {
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: Self.font]))
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font]))
         return text.indices.map { index in
             CTLineGetOffsetForStringIndex(line, NSRange(index..<index, in: text).location, nil)
         }
@@ -422,10 +436,10 @@ final class FieldWords: NSView {
     private var scale: CGFloat { window?.backingScaleFactor ?? 2 }
     private var pictures: [String: CGImage] = [:]
 
-    private static func box(_ character: Character) -> CGSize {
+    private func box(_ character: Character) -> CGSize {
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: String(character), attributes: [.font: font]))
         let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        return CGSize(width: ceil(width) + 2 * pad, height: ceil(font.ascender - font.descender) + 2 * pad)
+        return CGSize(width: ceil(width) + 2 * Self.pad, height: ceil(font.ascender - font.descender) + 2 * Self.pad)
     }
 
     /// One letter in the field's ink, at the screen's scale, kept.
@@ -433,9 +447,9 @@ final class FieldWords: NSView {
         let scale = scale
         var ink: CGColor = Palette.NS.ink.cgColor
         effectiveAppearance.performAsCurrentDrawingAppearance { ink = Palette.NS.ink.cgColor }
-        let key = "\(character)|\(scale)|\(ink.components ?? [])"
+        let key = "\(character)|\(scale)|\(ink.components ?? [])|\(font.pointSize)"
         if let made = pictures[key] { return made }
-        let size = Self.box(character)
+        let size = box(character)
         guard let context = CGContext(
             data: nil, width: Int(size.width * scale), height: Int(size.height * scale),
             bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -445,9 +459,9 @@ final class FieldWords: NSView {
         context.setShouldSmoothFonts(false)
         let line = CTLineCreateWithAttributedString(NSAttributedString(
             string: String(character),
-            attributes: [.font: Self.font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink]
+            attributes: [.font: font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink]
         ))
-        context.textPosition = CGPoint(x: Self.pad, y: Self.pad - Self.font.descender)
+        context.textPosition = CGPoint(x: Self.pad, y: Self.pad - font.descender)
         CTLineDraw(line, context)
         let made = context.makeImage()
         pictures[key] = made

@@ -206,6 +206,44 @@ let title = try await core.evaluate(tab: tab, world: "agent",
 `input.send` coordinates are page points from the top-left. Mouse kinds:
 `mouseDown`, `mouseUp`, `mouseMove`, `mouseDrag`, `rightDown`, `rightUp`, `rightDrag`;
 fields `x`, `y`, optional `clickCount`, `modifiers` (NSEvent flag bits).
+Touch kinds, a finger on a touch display: `touchStart`, `touchMove` with `x`, `y`;
+`touchEnd`, `touchCancel` with no point. Each names its `gesture` (a number per
+gesture, at least 1). They go to CDP's `Input.dispatchTouchEvent`, so Chromium's
+own gesture detector scrolls and flings, and the page's touch handlers and
+`touch-action` decide. A touch kind is answered as soon as it joins the tab's touch line,
+before Chromium has seen it. What Chromium then refuses goes to the helper's
+log. Later mouse and wheel input wait behind a touch step waiting for a
+request slot, just as they wait behind a mouse move. Keys, resize and
+navigation wait on ChromiumPage's completion chain. That chain waits for
+the helper's enqueue reply to a touch, which precedes Chromium's answer.
+These waits under transport saturation are the same as for mouse moves.
+The line sends a tab's touch kinds in order, one at a time, each once Chromium
+has answered the one before it; moves waiting behind one merge into the
+latest. No order is kept with other input kinds: a `wheel` goes to the page's
+view at once, and a mouse kind never waits for a touch's zoom read. A kind acts
+only on its own gesture. A gesture stays on the document its `touchStart` went
+out on: once that document goes (a navigation commits, or the client asks
+for one), its next kind goes out as a `touchCancel` and the rest of it is not
+sent. A `touchStart` names no document, so one that
+waits in line while a page-initiated navigation commits goes to the new
+document, as a mouse press queued then does. The rest of a gesture whose start
+Chromium refused is not sent. Before a `touchStart`, a finger Chromium may
+still hold gets a `touchCancel`, and the start waits for its answer: it is not
+sent unless that answer shows the finger released. A finger is not left held
+once it is gone: a start that fails, or a `touchEnd` whose answer does not show
+the release, is followed at once by a `touchCancel`, and the lift of a gesture
+whose start failed or was not sent goes out as a `touchCancel` while Chromium
+may still hold a finger.
+Cancelling a gesture before dispatch drops its queued start and other steps.
+Hiding a tab drops every queued touch step and cancels any contact Chromium
+may still hold. When the view changes windows, is hidden, is retired, or
+starts a native close commit, ChromiumPage sends `input.resetTouch` with
+its last gesture number on the same socket, outside the page queue and
+request slot limit. It sends at most one reset per gesture. The helper
+rejects late steps at or below that number, including if native close
+retains the tab. A touch step dispatched before the helper reads a reset
+or hide can still reach the page, as a mouse event sent just before a hide
+can. A message-based reset cannot close that window without synchronous IPC.
 Keys: `keyDown`/`keyUp`, macOS `keyCode`, `characters`, `unmodified`, optional
 `repeat` and modifiers. A `keyDown` may carry `commands`, the editing commands
 Yab's input context read from the key as AppKit names them
@@ -459,8 +497,15 @@ profile, and stops that test profile's workers to check native wake behavior.
 
 `CEF_CTT_NONE` draws no Chrome toolbar, so Yab draws each extension's button
 itself. Chrome still keeps the action's badge, title and enabled state per
-tab; `ext.actions.state` reads them from the extension's own worker over the
-same profile-checked worker sessions as the bridge above.
+tab. On an SDK with CEF 0091 (every release SDK since 0.46.29)
+`ext.actions.state` reads them in the browser process
+(`CefBrowserHost::GetExtensionActionState`), with no DevTools session on the
+extension's worker: Chromium never stops a service worker while DevTools is
+attached, and the session the read used to keep held every pinned
+extension's worker, and its V8 heap, until quit (register 2221, 63 of 324
+out-of-memory crash reports in 0.47 to 0.60). Without 0091 it reads them from
+the extension's own worker over the same profile-checked worker sessions as
+the bridge above.
 
 | Method | Parameters | Behavior |
 | --- | --- | --- |
@@ -469,17 +514,30 @@ same profile-checked worker sessions as the bridge above.
 The page's Chrome window comes from `Browser.getWindowForTarget` on the
 page's own DevTools session; a Yab page's window holds exactly one tab, and
 any other count is reported as an error rather than guessed. Badge text is
-Chrome's display text. When an extension shows its declarativeNetRequest
-count without feedback access, Chrome answers a placeholder: that is reported
-as `countHidden` with an empty badge, never as a number. Dynamic icons have
-no getter: `setIcon` calls are recorded after the worker is first read, and
-the recorded icon for a tab is dropped when that tab navigates. Private
-profiles are refused.
+Chrome's display text; read natively it is the toolbar's own, the
+declarativeNetRequest count included. From the worker, when an extension
+shows that count without feedback access, Chrome answers a placeholder: that
+is reported as `countHidden` with an empty badge, never as a number.
+Natively, an icon the extension set comes as a Chromium browser holds it, but 0091 gives
+only its 1x picture (`As1xPNGBytes`); an icon with none (a single 128 px
+path) is read from the worker's record of its `setIcon` calls, and the
+answer says `native` either way. Every worker session opened for such an
+icon read or for an `ext.actions.openPopup` press is let go 30 s after its
+last use, so Chrome stops the idle worker as it does without Yab. Without
+0091, `setIcon` calls are recorded after the worker is first read, and the
+recorded icon for a tab is dropped when that tab navigates. Private profiles
+are refused.
 
-`ext.actions.changed` events (on the control tab, with `extension`,
-`profile`, `reason` `action` or `worker`, optional `nativeTab`) tell the app
-to read again: after the extension changed its action, or when its worker
+`ext.actions.changed` events (with `extension`, `profile`, `reason` `action`
+or `worker`, optional `nativeTab`) tell the app to read again. Natively they
+come from Chrome's `ExtensionActionDispatcher` observer
+(`CefBrowserProcessHandler::OnExtensionActionChanged`) after any change of
+the action, on the changed page's tab or, for a change on every tab, with no
+tab; one waiting event of a key stands for several. From the worker they come
+on the control tab after the extension changed its action, or when its worker
 started again and lost the hook.
+`evals/chromium-extensions/action_workers.sh` measures worker lifetime,
+memory and badges for five extensions, before and after.
 
 ## Safe Storage ownership
 

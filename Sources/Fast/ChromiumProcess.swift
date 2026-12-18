@@ -23,6 +23,7 @@ final class ChromiumProcess {
     private var early: [YabCoreEvent] = []
     private var adopting: Set<String> = []
     private var downloads: [String: ChromiumDownload] = [:]
+    private var sources = DownloadSources()
     private var endingRenderers: [String: Task<Void, Never>] = [:]
     private var losses: [Date] = []
     private struct WeakPage { weak var value: ChromiumPage? }
@@ -117,6 +118,8 @@ final class ChromiumProcess {
     /// watched from here, before it runs, so no exit goes unseen.
     private nonisolated static func configure(_ child: Process, socket: String) throws -> ChildExit {
         ChromiumNativeHosts.refreshAppleBeforeLaunch(dataRoot: Store.file("Chromium"))
+        // 1Password's host on Chromium tabs is this app's child (ChromiumHostStarter).
+        ChromiumHostStarter.startForBrowser()
         // Before the helper writes Local State: which Chromium ran this profile last.
         _ = ChromiumCookieRecovery.ran158
         // Keep Chrome’s native recovery of visible failed documents enabled.
@@ -296,9 +299,22 @@ final class ChromiumProcess {
         buffered.forEach(page.receive)
         page.accessibilityAttached()
     }
+    /// The probe waits for OnBeforeClose without delivering it to the detached page.
+    func bufferedCloseForTesting(_ id: String) -> Bool {
+        Store.testing && early.contains { $0.tab == id && $0.name == "tab.closed" }
+    }
     func detach(_ id: String) {
         pages.removeValue(forKey: id)
         guard let client else { return }
+        if sources.closing(id, live: downloads.values.map(\.tabID)) {
+            // Blank, so a closed page plays and runs nothing; the transfer
+            // belongs to the download system, not the document.
+            Task { _ = try? await client.request("tab.navigate", params: ["tab": .string(id), "url": .string("about:blank")]) }
+            return
+        }
+        close(id, client)
+    }
+    private func close(_ id: String, _ client: YabCoreClient) {
         let ending = endingRenderers.removeValue(forKey: id)
         Task {
             await ending?.value
@@ -315,9 +331,22 @@ final class ChromiumProcess {
             self.endingRenderers[id] = nil
         }
     }
-    func keepDownload(_ download: ChromiumDownload) { downloads[download.remoteID] = download }
+    func keepDownload(_ download: ChromiumDownload) {
+        downloads[download.remoteID] = download
+        sources.resumed(download.remoteID)
+    }
     func forgetDownload(_ download: ChromiumDownload) {
         if downloads[download.remoteID] === download { downloads[download.remoteID] = nil }
+        release(download.tabID)
+    }
+    private func release(_ tab: String) {
+        guard sources.release(tab, live: downloads.values.map(\.tabID)), let client else { return }
+        close(tab, client)
+    }
+    /// The row of an interrupted file let go: nothing will resume it now.
+    func letGo(_ download: ChromiumDownload) {
+        sources.letGo(download.remoteID)
+        release(download.tabID)
     }
 
     private func receive(_ event: YabCoreEvent, from source: YabCoreClient, generation sourceGeneration: UUID) {
@@ -334,10 +363,19 @@ final class ChromiumProcess {
             download.receive(event.params)
             if event.params["complete"] == .bool(true) || event.params["canceled"] == .bool(true) || event.params["interrupted"] == .bool(true) {
                 downloads[id] = nil
+                if event.params["interrupted"] == .bool(true), event.params["resumable"] == .bool(true) {
+                    sources.rest(download.remoteID, tab: download.tabID)
+                }
+                release(download.tabID)
             }
             return
         }
         guard let id = event.tab else { return }
+        // A closed tab kept for its file: nothing of its page is anyone's.
+        if sources.held.contains(id) {
+            if event.name == "tab.closed" { sources.held.remove(id) }
+            return
+        }
         if event.name == "cookies.touched" {
             if let page = pages[id]?.value, let url = event.params["url"]?.string.flatMap(URL.init(string:)) {
                 page.cookiesTouched(url, mainFrame: event.params["main"] == .bool(true))
@@ -369,6 +407,7 @@ final class ChromiumProcess {
         nativeHooks = [:]
         process = nil
         processExit = nil
+        sources = DownloadSources()
         let lostDownloads = Array(downloads.values); downloads.removeAll()
         lostDownloads.forEach { $0.fail(YabCoreError.disconnected) }
         let live = pages.values.compactMap(\.value)

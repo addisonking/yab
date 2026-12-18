@@ -95,6 +95,23 @@ struct Omnibox: View {
     /// it light gray under white words.
     static let compactGlassTintDark: CGFloat = 0.45
 
+    /// The Arc card (Preferences.arcField), measured from Arc's Command
+    /// Bar: use the full field width, a 63 point field and rows of 46
+    /// on a 50 pitch set 9 in, corner 12, the chosen row's 7.
+    static let arcWidth: CGFloat = Metrics.fieldWidth
+    static let arcFieldHeight: CGFloat = 63
+    static let arcRowHeight: CGFloat = 50
+    static let arcRowGap: CGFloat = 4
+    static let arcInset: CGFloat = 9
+    static let arcCorner: CGFloat = 12
+    static let arcRowCorner: CGFloat = 7
+    /// Arc's Command Bar rows: "Switch to Tab" 83 points across, 13 medium,
+    /// measured 2026-12-11.
+    static let arcRowFont: CGFloat = 13 // design: Arc's command bar rows
+    static let arcRowFace = Font.system(size: arcRowFont, weight: .medium)
+    /// The bar's own ground: Arc's is opaque, a dark gray or white.
+    static func arcGround(dark: Bool) -> Color { dark ? Color(white: 0.2) : .white }
+
     // One grid for the field and every row under it, so the mark down the
     // left of each and the words after it stand in two straight columns.
     /// From the surface's edge to the column of marks, on either side.
@@ -203,9 +220,9 @@ struct Omnibox: View {
     var body: some View {
         GeometryReader { space in
             VStack(spacing: 8) {
-                surface(room: compactList ? Self.compactRoom(in: space.size.height, pageTop: pageTop, pageBottom: pageBottom) : Self.placeRoom(in: space.size.height))
+                surface(room: compactList ? min(compactRoom, Self.compactRoom(in: space.size.height, pageTop: pageTop, pageBottom: pageBottom, arc: arc)) : Self.placeRoom(in: space.size.height))
             }
-                .frame(width: compactList ? min(Self.compactWidth, Self.width(in: space.size.width)) : Self.width(in: space.size.width))
+                .frame(width: compactList ? min(arc ? Self.arcWidth : Self.compactWidth, Self.width(in: space.size.width)) : Self.width(in: space.size.width))
                 .animation(nil, value: compactList)
                 // A click on the box leaves it up; anywhere else in the
                 // window puts it away (Browser.fieldAway).
@@ -216,7 +233,7 @@ struct Omnibox: View {
                 // middle of the field and its list together, which rose by
                 // half of every row that came.
                 .padding(.top, compactList
-                    ? Self.compactTop(in: space.size.height, pageTop: pageTop, pageBottom: pageBottom)
+                    ? Self.compactTop(in: space.size.height, pageTop: pageTop, pageBottom: pageBottom, arc: arc)
                     : Self.top(in: space.size.height))
                 .frame(maxWidth: .infinity, alignment: .top)
         }
@@ -266,11 +283,11 @@ struct Omnibox: View {
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: compactList ? Self.compactCorner : Self.corner, style: .continuous)
+        RoundedRectangle(cornerRadius: compactList ? (arc ? Self.arcCorner : Self.compactCorner) : Self.corner, style: .continuous)
     }
 
     /// The field's height here: the compact card's over its plain list.
-    private var fieldTall: CGFloat { compactList ? Self.compactFieldHeight : Self.fieldHeight }
+    private var fieldTall: CGFloat { compactList ? (arc ? Self.arcFieldHeight : Self.compactFieldHeight) : Self.fieldHeight }
 
     /// Whether anything stands under the field: a place, a site's or an
     /// extension's search (its foot), emoji or rows.
@@ -281,6 +298,10 @@ struct Omnibox: View {
 
     /// The small card asked for in Settings › Appearance › Field.
     private var compact: Bool { browser.prefs.compactField }
+
+    /// Private windows retain the dark card. Places and answers keep
+    /// their existing surfaces in every style.
+    private var arc: Bool { compactList && !shy && browser.prefs.arcField }
 
     /// The compact card over its plain list: as tall as its rows, with no
     /// foot. Only entering a place or an answer opens the full box;
@@ -302,8 +323,29 @@ struct Omnibox: View {
     /// A fixed expanded list for Compact, including any footer. Both Cmd-T
     /// and Cmd-L reserve five rows even when the query has fewer results.
     static let compactBodyHeight = CGFloat(compactRows) * compactRowHeight + 2 * compactInset
+    static let arcBodyHeight = CGFloat(compactRows) * arcRowHeight + 2 * arcInset
+
+    /// Hide only redundant page addresses. A search provider, site scope
+    /// or action description can also carry a destination URL.
+    static func arcHidesAddress(_ offer: Suggestion, lead: String, among offers: [Suggestion]) -> Bool {
+        guard offer.isPlace || offer.kind == .open || offer.kind == .address,
+              let destination = offer.url else { return false }
+        return !offers.contains { other in
+            guard let url = other.url, url != destination else { return false }
+            return other.key == lead || other.title == lead
+        }
+    }
+
+    static func bodyHeight(arc: Bool) -> CGFloat { arc ? arcBodyHeight : compactBodyHeight }
+
+    /// Site search keeps its footer even before the first match arrives.
+    static func arcRoom(count: Int, footed: Bool) -> CGFloat {
+        let rows = count > 0 ? CGFloat(min(count, compactRows)) * arcRowHeight + 2 * arcInset : 0
+        return min(arcBodyHeight, rows + (footed ? FieldFoot.room : 0))
+    }
 
     private var compactRoom: CGFloat {
+        if arc { return Self.arcRoom(count: query.offers.count, footed: compactFooted) }
         if compactList { return Self.compactBodyHeight }
         // Full also observes this value to suppress row animations. Keep
         // its original calculation, including the untouched-address case.
@@ -313,13 +355,18 @@ struct Omnibox: View {
         return rows + (compactFooted ? FieldFoot.room : 0)
     }
 
-    static func compactRoom(in height: CGFloat, pageTop: CGFloat = 0, pageBottom: CGFloat = 0) -> CGFloat {
-        max(0, min(compactBodyHeight, height - pageTop - pageBottom - compactFieldHeight - 2 * margin))
+    static func compactRoom(in height: CGFloat, pageTop: CGFloat = 0, pageBottom: CGFloat = 0, arc: Bool = false) -> CGFloat {
+        let field = arc ? arcFieldHeight : compactFieldHeight
+        return max(0, min(bodyHeight(arc: arc), height - pageTop - pageBottom - field - 2 * margin))
     }
 
-    static func compactTop(in height: CGFloat, pageTop: CGFloat = 0, pageBottom: CGFloat = 0) -> CGFloat {
-        let room = compactRoom(in: height, pageTop: pageTop, pageBottom: pageBottom)
-        return pageTop + max(0, (height - pageTop - pageBottom - compactFieldHeight - room) / 2)
+    /// The card's top: centered; Arc's, its top at 35% of the page's height,
+    /// as Arc places its Command Bar, never so low its rows run off.
+    static func compactTop(in height: CGFloat, pageTop: CGFloat = 0, pageBottom: CGFloat = 0, arc: Bool = false) -> CGFloat {
+        let room = compactRoom(in: height, pageTop: pageTop, pageBottom: pageBottom, arc: arc)
+        let free = height - pageTop - pageBottom - (arc ? arcFieldHeight : compactFieldHeight) - room
+        if arc { return pageTop + max(0, min(free - margin, (height - pageTop - pageBottom) * 0.35)) }
+        return pageTop + max(0, free / 2)
     }
 
     private func surface(room: CGFloat) -> some View {
@@ -391,22 +438,23 @@ struct Omnibox: View {
                         .fixedSize()
                         .transition(.identity)
                         .transaction { $0.animation = nil }
-                } else if !compactList || shy {
+                } else if !compactList || shy || arc {
                 Group {
                     if let tab = browser.fieldPage, browser.untouched != nil {
                         Mark(icon: tab.icon, letter: tab.monogram, size: Self.tile - 2)
                     } else if stealth {
                         StealthGlass(since: hushedAt, size: Self.glass)
                     } else {
-                        Symbol("magnifyingglass", size: Self.glass)
-                            .foregroundStyle(Palette.muted)
+                        // Arc's is smaller and heavier: 11.5 across, measured 2026-12-07.
+                        Symbol("magnifyingglass", size: arc ? 12 : Self.glass, weight: arc ? .semibold : .regular) // design: Arc's glass, measured 2026-12-07
+                            .foregroundStyle(arc ? Palette.ink : Palette.muted)
                     }
                 }
                 .frame(width: Self.slot)
                 .transition(.identity)
                 .transaction { $0.animation = nil }
                 }
-                AddressField(browser: browser, query: query, dark: shy, hushed: stealth, look: look)
+                AddressField(browser: browser, query: query, dark: shy, hushed: stealth, look: look, arc: arc)
                     .frame(height: 26)
                     .overlay(alignment: .leading) {
                         // The private field's words, drawn over the field
@@ -478,7 +526,7 @@ struct Omnibox: View {
                     }
                     .transition(.identity)
                     .transaction { $0.animation = nil }
-                } else if compactList, !shy, !query.actionsPage, query.typed.isEmpty || browser.untouched != nil {
+                } else if compactList, !arc, !shy, !query.actionsPage, query.typed.isEmpty || browser.untouched != nil {
                     // The compact card's empty field: Tab has its Actions.
                     HStack(spacing: 8) {
                         Text("Actions")
@@ -501,6 +549,16 @@ struct Omnibox: View {
             // a chat's is: the same field moved, not another, so the words
             // and the keyboard stay in it (FieldAnswer has the head).
             .frame(height: query.answering ? FieldFoot.room : fieldTall)
+            .overlay(alignment: .bottom) {
+                // Arc's line between the field and its rows.
+                if arc, hasContent {
+                    Rectangle()
+                        .fill(Palette.ink.opacity(0.1))
+                        .frame(height: hairline)
+                        .padding(.horizontal, Self.arcInset)
+                        .allowsHitTesting(false)
+                }
+            }
             // A row passing under it is neither pointed at nor clicked.
             .contentShape(Rectangle())
             // On glass of the pill's own shape, the pill's height, a pill of
@@ -518,7 +576,10 @@ struct Omnibox: View {
             .background {
                 // What scrolls under the field, blurred as it passes, the
                 // blur gone by the field's foot where the rows stand clear.
-                if hasContent, !query.answering {
+                if arc {
+                    // The list scrolls behind the input, including its divider.
+                    Self.arcGround(dark: dim).allowsHitTesting(false)
+                } else if hasContent, !query.answering {
                     FieldBand()
                         .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
                         .allowsHitTesting(false)
@@ -642,7 +703,9 @@ struct Omnibox: View {
             // The card stands off the page, full and compact, as a launcher's
             // window: a soft wide shadow round it, never under its glass.
             FieldShadow(shape: shape, dark: dim)
-            if #available(macOS 26.0, *), glassy {
+            if arc {
+                shape.fill(Self.arcGround(dark: dim))
+            } else if #available(macOS 26.0, *), glassy {
                 // Liquid Glass where the Mac draws it, over a material: the
                 // glass alone let a busy page read through the rows, and its
                 // tint barely changes that, from 0.3 to 0.88 alike. The
@@ -696,7 +759,7 @@ struct Omnibox: View {
         )
         .overlay {
             // And a light top edge, the glass catching it.
-            if compactList {
+            if compactList, !arc {
                 shape.inset(by: 0.5)
                     .stroke(LinearGradient(colors: [.white.opacity(dim ? 0.18 : 0.7), .white.opacity(0)],
                                            startPoint: .top, endPoint: .center), lineWidth: 1)
@@ -804,7 +867,7 @@ struct Omnibox: View {
     }
 
     private var listBottomInset: CGFloat {
-        compactList && !compactFooted ? Self.compactInset : 0
+        compactList && !compactFooted ? (arc ? Self.arcInset : Self.compactInset) : 0
     }
 
     /// What stands beside the list, and the list's width then: Mail's New
@@ -875,7 +938,7 @@ struct Omnibox: View {
                 // what Return does", the foot's pill how. Favorites' heading doesn't
                 // say a row is an open tab: the row does.
                 Row(browser: browser, offer: offer, chosen: query.current == index, headed: section != nil && !offer.favorite,
-                    version: query.stock.version, compact: compactList)
+                    version: query.stock.version, compact: compactList, arc: arc)
                     // Reading Mode has no heading: under a list, its air.
                     .padding(.top, quiet && index > 0 && offer.kind == .command(.reader) ? 12 : 0)
                     .id(index)
@@ -892,7 +955,7 @@ struct Omnibox: View {
                     }
             }
         }
-        .padding(compactList ? Self.compactInset : Self.inset)
+        .padding(compactList ? (arc ? Self.arcInset : Self.compactInset) : Self.inset)
         // This inset is already reserved outside the compact scroll view.
         .padding(.bottom, -listBottomInset)
     }
@@ -949,6 +1012,9 @@ struct Omnibox: View {
         /// In the compact card: a sum is a row as any other, and the chosen
         /// row says what Return does at its end, as there is no foot to.
         var compact = false
+        /// In the Arc card: Arc's words, no address after the title, and
+        /// every open tab's end "Switch to Tab" with an arrow on a plate.
+        var arc = false
         @Environment(\.colorScheme) private var scheme
 
         private var calculatedAnswer: Calc.Answer? {
@@ -1005,7 +1071,8 @@ struct Omnibox: View {
                 mark
                     .frame(width: Omnibox.slot)
                 Text(lead)
-                    .font(.system(size: 13.5, weight: offer.kind == .sum && !compact ? .semibold : .regular))
+                    .font(arc ? Omnibox.arcRowFace
+                        : .system(size: 13.5, weight: offer.kind == .sum && !compact ? .semibold : .regular))
                     .foregroundStyle(lit ? Color.white : Palette.ink)
                     .lineLimit(1)
 
@@ -1017,7 +1084,8 @@ struct Omnibox: View {
                     // The extension or script is said at the row's end.
                 } else if compact, case .request = offer.kind {
                     // Its source belongs at the row's trailing edge.
-                } else if !offer.title.isEmpty {
+                } else if !offer.title.isEmpty,
+                          !arc || !Omnibox.arcHidesAddress(offer, lead: lead, among: browser.query.offers) {
                     Text(detail)
                         .font(.system(size: 13.5))
                         .foregroundStyle(lit ? Color.white.opacity(0.8) : Palette.muted)
@@ -1049,6 +1117,8 @@ struct Omnibox: View {
                                     SpaceMark(icon: space.icon, size: 11.5).fixedSize()
                                     kind(space.name)
                                 }
+                            } else if arc, !elsewhere, browser.asked != .split, browser.fieldGuest == nil {
+                                arcEnd("Switch to Tab")
                             } else if let words = elsewhere ? "Other Window" : Row.folder(of: offer.tab).map({ "In \($0)" }) ?? (headed ? nil : "Open Tab") {
                                 kind(words)
                             }
@@ -1148,7 +1218,11 @@ struct Omnibox: View {
                         }
                     }
                     .opacity(compact && chosen && !commanded ? 0 : 1)
-                    if compact, chosen, !commanded, let does = browser.fieldActions.first?.title {
+                    if arc, chosen, !commanded, let does = browser.fieldActions.first?.title {
+                        arcEnd(does)
+                            // Keep the action clear of the history removal button.
+                            .padding(.trailing, forgets ? Omnibox.arcRowHeight - Omnibox.gutter : 0)
+                    } else if compact, chosen, !commanded, let does = browser.fieldActions.first?.title {
                         HStack(spacing: 8) {
                             if offer.kind == .page("mail-now"), let item = FieldMail.item {
                                 MailCodeChip(item: item, size: 13.5).padding(.trailing, 4)
@@ -1159,8 +1233,8 @@ struct Omnibox: View {
                     }
                 }
             }
-            .padding(.horizontal, Omnibox.gutter - (compact ? Omnibox.compactInset : Omnibox.inset))
-            .frame(height: compact ? Omnibox.compactRowHeight : Omnibox.rowHeight)
+            .padding(.horizontal, arc ? 10 : Omnibox.gutter - (compact ? Omnibox.compactInset : Omnibox.inset))
+            .frame(height: arc ? Omnibox.arcRowHeight - Omnibox.arcRowGap : compact ? Omnibox.compactRowHeight : Omnibox.rowHeight)
             // A place you have been can go from the history from its row,
             // as a launcher's lists have it: a minus on a plate at its end
             // while it is chosen, over the row, so choosing it moves
@@ -1176,12 +1250,15 @@ struct Omnibox: View {
             .opacity(quiet ? 0.4 : 1)
             .background {
                 if chosen {
-                    RoundedRectangle(cornerRadius: compact ? Omnibox.compactCorner - Omnibox.compactInset : Radius.surface, style: .continuous)
+                    RoundedRectangle(cornerRadius: arc ? Omnibox.arcRowCorner : compact ? Omnibox.compactCorner - Omnibox.compactInset : Radius.surface, style: .continuous)
                         .fill(compact ? spaceFill : Omnibox.chosenFill)
-                        // Lifted off the glass, as the example's chosen row is.
-                        .cast(Shadow.fieldRow, on: compact)
+                        // Lifted off the glass, as the example's chosen row is;
+                        // Arc's lies flat on its opaque bar.
+                        .cast(Shadow.fieldRow, on: compact && !arc)
                 }
             }
+            // Arc's rows stand apart by its gap, half above and half below.
+            .padding(.vertical, arc ? Omnibox.arcRowGap / 2 : 0)
             .lineLimit(1)
             // The compact card's chosen row is a deep color: white words on it.
             .environment(\.colorScheme, compact && chosen ? .dark : scheme)
@@ -1231,6 +1308,23 @@ struct Omnibox: View {
                 .font(.system(size: 13.5))
                 .foregroundStyle(lit ? Color.white.opacity(0.8) : Palette.muted)
                 .lineLimit(1)
+        }
+
+        /// Arc's end of a row: what Return does, and an arrow on a plate,
+        /// white with the arrow in the row's color on the chosen row, faint
+        /// on the others.
+        private func arcEnd(_ words: String) -> some View {
+            HStack(spacing: 10) {
+                Text(words)
+                    .font(Omnibox.arcRowFace)
+                    .foregroundStyle(lit ? Color.white : Palette.ink.opacity(0.3))
+                    .lineLimit(1)
+                Symbol("arrow.right", size: 13, weight: .semibold)
+                    .foregroundStyle(lit ? spaceFill : Palette.ink.opacity(0.6))
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous) // design: Arc's arrow plate, measured
+                        .fill(lit ? Color.white : Palette.ink.opacity(0.08)))
+            }
         }
 
         /// Keys at a row's end, at the row's words' size, as a shortcut
@@ -1350,12 +1444,29 @@ struct Omnibox: View {
             case .open, .visited, .known, .address, .site:
                 // Only what is already on this Mac: a list that fetched as
                 // you typed would be fetching for every letter.
-                Mark(icon: favicon, letter: letter, size: Omnibox.tile - 4)
+                siteMark
             case .quickAction:
                 // A handful of known makers: their product's icon is asked
                 // for once, as a bookmark's is.
-                Mark(icon: favicon, letter: letter, size: Omnibox.tile - 4)
+                siteMark
                     .onAppear { if favicon == nil { QuickActions.fetchIcon(of: offer) } }
+            }
+        }
+
+        /// Only the selected site image needs contrast against the space color.
+        @ViewBuilder private var siteMark: some View {
+            let icon = favicon
+            let image = Mark(icon: icon, letter: letter, size: Omnibox.tile - 4)
+            if lit, icon != nil {
+                image
+                    .foregroundStyle(Color.black)
+                    .background {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous) // design: selected favicon
+                            .fill(Color.white)
+                            .frame(width: Omnibox.slot + 4, height: Omnibox.slot + 4)
+                    }
+            } else {
+                image
             }
         }
 
@@ -1584,14 +1695,18 @@ struct AddressField: NSViewRepresentable {
     }
 
     static let hint = "Enter a web address"
+    /// Arc's own words, in the Arc card (Preferences.arcField).
+    static let arcHint = "Search or Enter URL..."
 
     /// Split View's field: it asks for the half beside the page.
     static let besideHint = "Open beside this page"
 
+    var arc = false
+
     /// The words an empty field says: what it is for, or the site it searches.
-    private static func hint(for scope: Scope?, place: FieldPlace? = nil, splitting: Bool = false) -> String {
+    private static func hint(for scope: Scope?, place: FieldPlace? = nil, splitting: Bool = false, arc: Bool = false) -> String {
         if let place { return place.placeholder }
-        return scope.map { "Search \($0.name)" } ?? (splitting ? besideHint : hint)
+        return scope.map { "Search \($0.name)" } ?? (splitting ? besideHint : arc ? arcHint : hint)
     }
 
     /// Whether the field takes input follows whether it shows. SwiftUI runs
@@ -1623,19 +1738,22 @@ struct AddressField: NSViewRepresentable {
         if field.appearance?.name != appearance?.name { field.appearance = appearance }
         // A private field's words are drawn over it, by the omnibox.
         let hint = query.answering ? "Ask a follow-up…" : query.actionsPage ? "Search actions…"
-            : Self.hint(for: query.scope, place: query.place, splitting: browser.asked == .split)
+            : Self.hint(for: query.scope, place: query.place, splitting: browser.asked == .split, arc: arc)
         if field.accessibilityPlaceholderValue() != hint { field.setAccessibilityPlaceholderValue(hint) }
         // Under an answer the field is a pill beside the foot's, its words
         // at the pill's size; its empty words are the omnibox's then, since
         // FieldWords draws in the field's own large face.
-        let size: CGFloat = query.answering ? 13.5 : 20
-        if field.font?.pointSize != size { field.font = .systemFont(ofSize: size) }
+        // The Arc card's words are Arc's: 18 medium, measured 2026-12-07.
+        let face = arc ? FieldWords.arcFont : FieldWords.plain
+        let font = query.answering ? NSFont.systemFont(ofSize: 13.5) : face
+        if field.font != font { field.font = font }
         let words = coordinator.words
+        words?.font = face
         if let cell = field.cell {
             // Where the field sets its own text: its drawing rect, the text's
             // own inset, and the baseline a line of this face has.
             let rect = cell.drawingRect(forBounds: field.bounds)
-            let origin = CGPoint(x: rect.minX + Self.inset, y: rect.minY + Self.baseline)
+            let origin = CGPoint(x: rect.minX + Self.inset, y: rect.minY + (arc ? Self.baselines.arc : Self.baselines.plain))
             if words?.origin != origin { words?.origin = origin }
         }
 
@@ -1710,7 +1828,8 @@ struct AddressField: NSViewRepresentable {
     /// The text's own inset in the field's drawing rect, and its baseline
     /// under the rect's top, as the field sets a line in its face.
     private static let inset: CGFloat = 2
-    private static let baseline: CGFloat = NSLayoutManager().defaultBaselineOffset(for: FieldWords.font)
+    private static let baselines = (plain: NSLayoutManager().defaultBaselineOffset(for: FieldWords.plain),
+                                    arc: NSLayoutManager().defaultBaselineOffset(for: FieldWords.arcFont))
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var browser: Browser

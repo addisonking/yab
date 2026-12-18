@@ -102,6 +102,18 @@ enum Session {
             || pinned && (url == MailPage.url || url.absoluteString == MailPage.url.absoluteString + "/")
     }
 
+    /// The address a tab is written at, nil for one never written. A pin
+    /// or a kept tab on a page no row can hold (an error page, a data:
+    /// page, none at all after its page went) is written at its home, the
+    /// address it was pinned or kept at: leaving it out of the row, as
+    /// every other tab with no such page is, deleted it at the next
+    /// relaunch, and with sync on, on every device.
+    @MainActor static func address(of tab: Tab) -> URL? {
+        if let url = tab.pending ?? tab.address, writes(url, pinned: tab.pin != nil) { return url }
+        guard tab.pin != nil || tab.kept, let home = tab.home, writes(home, pinned: true) else { return nil }
+        return home
+    }
+
     /// The first space's is the session there always was; another space's
     /// is a file of its own beside it (Spaces.swift).
     private static func file(_ space: UUID?, window: UUID? = nil) -> URL {

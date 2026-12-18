@@ -64,8 +64,17 @@ extension Bench {
         // Asked on a sign-in page: leaving it for the site is the answer.
         Agents.signInPage[tab.id] = tab.address.flatMap { SignIns.loginPage($0) ? $0 : nil }
         Agents.taken.remove(tab.id)
+        let optional = request["optional"] as? Bool == true
         agents.handoff(tab, reason: request["reason"] as? String ?? "Needs you", detail: request["detail"] as? String,
-                       optional: request["optional"] as? Bool == true)
+                       optional: optional)
+        // With no window of Yab's on screen (woken hidden for agents, or its
+        // last window closed), the line at the tab's foot is on no screen
+        // and the task waits on it: Yab comes forward on that tab, as a
+        // click on its notice brings it. What it can do without, and work
+        // out of sight, which asks nobody, stay put.
+        if !optional, !agents.sealed(session), !BrowserWindows.shared.anyOnScreen {
+            AgentNotices.shared.open(tab.id.uuidString)
+        }
         answer(["ok": true])
     }
 

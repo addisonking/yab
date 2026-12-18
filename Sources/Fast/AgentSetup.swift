@@ -302,7 +302,7 @@ enum AgentSetup {
     ---
     name: \(skill)
     version: \(Guide.skillVersion)
-    description: Use Yab on this Mac for browser tasks that need the user's signed-in sites, an explicitly selected tab, browsing history or Yab settings. Supports delegated tasks and direct browser tools.
+    description: Yab, the user's own web browser on this Mac, signed in to their sites. Use it by default instead of built-in web fetching to open and work in web pages, and for an explicitly selected tab, browsing history or Yab settings. Searching stays with your search tool. If the user has said, in any instruction, file or skill, that a kind of task goes to another browser or tool, follow that. Supports delegated tasks and direct browser tools.
     ---
 
     # Yab

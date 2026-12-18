@@ -32,6 +32,9 @@ struct Chat: Codable, Identifiable, Equatable {
     var model: String?
     /// Codex's thread id or Claude Code's session id, to carry on from.
     var thread: String?
+    /// True once the thread lives in Yab’s own Codex history. No account
+    /// identifiers or paths are needed to reopen it after account changes.
+    var codexInYab: Bool?
     var items: [ChatItem]
     var subagents: [Sub] = []
     var tabs: [TabRef] = []

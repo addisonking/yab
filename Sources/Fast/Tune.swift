@@ -378,8 +378,15 @@ final class TuneWatch: NSObject {
             guard let self, let tab = self.tab, var tune = tab.tune, tune.title == title,
                   let found = value as? [String: Any] else { return }
             self.pageMedia = (found["t"] as? Double ?? -1) >= 0
-            tune.next = found["next"] as? Bool ?? false
-            tune.previous = found["prev"] as? Bool ?? false
+            // A Chromium tab with a native MediaSession gets its next and
+            // previous from the session's own actions (`Tune.follow`). The
+            // page's buttons are never pressed there (`skip` stops at the
+            // native boundary), so reading them here offered a next that did
+            // nothing and hid one the site had registered.
+            if self.remote?.media.nativeSessionKnown != true {
+                tune.next = found["next"] as? Bool ?? false
+                tune.previous = found["prev"] as? Bool ?? false
+            }
             // Read sitting at its very end, a loop that didn't go round
             // (seen with Media Source Extensions): held there, not wrapped.
             let at = found["t"] as? Double ?? -1, length = found["d"] as? Double ?? -1
@@ -742,6 +749,60 @@ final class TuneWatch: NSObject {
 
 // MARK: a Chromium tab's session
 
+extension Tune {
+    /// Folds one Chromium media report into the tune. True when something
+    /// the island shows changed. A live stream keeps its own clock
+    /// (`TuneWatch.look`).
+    ///
+    /// `lastTime` is the previous report's time: the same time again is a
+    /// report about something else, and the running clock is left alone. A
+    /// new track always takes the report's place, and never keeps the last
+    /// track's length: `look` fills a length in only while it is 0, so a
+    /// stale one would have stayed for the whole track.
+    @discardableResult
+    mutating func absorb(_ media: ChromiumMediaReport.Media?, freshTrack: Bool, lastTime: Double?,
+                         now: CFTimeInterval) -> Bool {
+        guard !live else { return false }
+        if let media, media.time >= 0, freshTrack || media.time != lastTime {
+            elapsed = media.time
+            stamp = now
+            loops = media.loop
+            if media.duration > 0, media.duration.isFinite {
+                duration = media.duration
+            } else if freshTrack {
+                duration = 0
+            }
+            return true
+        }
+        if let media, duration == 0, media.duration > 0, media.duration.isFinite {
+            duration = media.duration
+            return true
+        }
+        if freshTrack, duration != 0 {
+            duration = 0
+            return true
+        }
+        return false
+    }
+
+    /// With a native MediaSession the browser decides what next and previous
+    /// do: `ChromiumPage.routeNativeMediaAction` owns both and never falls
+    /// through to the page's own buttons. Only what the site registered is
+    /// offered. `known` false means no native session on this page at all,
+    /// and the page's buttons, read by `TuneWatch.look`, stand. True when
+    /// either changed.
+    @discardableResult
+    mutating func follow(native session: ChromiumNativeMediaSession?, known: Bool) -> Bool {
+        guard known else { return false }
+        let wantsNext = session?.actions.contains("next") == true
+        let wantsPrevious = session?.actions.contains("previous") == true
+        guard next != wantsNext || previous != wantsPrevious else { return false }
+        next = wantsNext
+        previous = wantsPrevious
+        return true
+    }
+}
+
 extension TuneWatch {
     /// YabCore's media report for a Chromium tab (ChromiumPage+Media.swift):
     /// the same session WebKit keeps, made from the page's media and its
@@ -758,17 +819,20 @@ extension TuneWatch {
         guard session else { return }
         let title = report.session.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? page.title ?? ""
         let artist = report.session?.artist ?? ""
-        if tab.tune?.title != title || tab.tune?.artist != artist {
-            named(title, artist)
-        } else if let media = report.media, media.time >= 0, media.time != before, var tune = tab.tune, !tune.live {
+        let fresh = tab.tune?.title != title || tab.tune?.artist != artist
+        if fresh { named(title, artist) }
+        if var tune = tab.tune {
             // Where it stands, as the page said at its last play, pause or
-            // seek; a report for anything else keeps the running clock.
-            tune.elapsed = media.time
-            tune.stamp = CACurrentMediaTime()
-            if media.duration > 0, media.duration.isFinite { tune.duration = media.duration }
-            tune.loops = media.loop
-            tab.tune = tune
-            tab.onTune?(tab)
+            // seek; a report for anything else keeps the running clock. A
+            // new track takes the report's place and length in the same turn
+            // it is named, rather than waiting for a report that may never
+            // differ from the last.
+            let moved = tune.absorb(report.media, freshTrack: fresh, lastTime: before, now: CACurrentMediaTime())
+            let skips = tune.follow(native: page.media.nativeSession, known: page.media.nativeSessionKnown)
+            if moved || skips {
+                tab.tune = tune
+                tab.onTune?(tab)
+            }
         }
         heard(playing: report.audible)
     }

@@ -54,6 +54,46 @@ static NSEvent* KeyboardEnvelopeMark(NSEvent* event) {
   return marked ?: event;
 }
 
+// The Edit menu command for a Command shortcut another app sends to this
+// process (DispatchPageKeyboard): paste, pasteAndMatchStyle, copy, cut,
+// selectAll, undo, redo, or nil. Blink on a Mac reads ⌘V as a plain key;
+// Chrome pastes from its Edit menu, which this process does not have. The
+// letter is the layout's (Dvorak's ⌘V is not key 9) when it is a Latin one,
+// else the ANSI key's, as a menu matches ⌘V on a Cyrillic layout.
+static NSString* ForeignEditCommand(unsigned short code, NSString* unmodified, NSEventModifierFlags flags) {
+  const NSEventModifierFlags held = flags & (NSEventModifierFlagCommand | NSEventModifierFlagShift |
+                                             NSEventModifierFlagOption | NSEventModifierFlagControl);
+  if (!(held & NSEventModifierFlagCommand) || (held & NSEventModifierFlagControl)) return nil;
+  unichar letter = 0;
+  NSString* lower = unmodified.lowercaseString;
+  if (lower.length == 1 && [lower characterAtIndex:0] >= 'a' && [lower characterAtIndex:0] <= 'z') {
+    letter = [lower characterAtIndex:0];
+  } else if (lower.length == 1 && [lower characterAtIndex:0] < 128) {
+    return nil;  // A Latin layout's other key (Dvorak's key 9 is ".").
+  } else {
+    switch (code) {
+      case 0: letter = 'a'; break;
+      case 6: letter = 'z'; break;
+      case 7: letter = 'x'; break;
+      case 8: letter = 'c'; break;
+      case 9: letter = 'v'; break;
+      default: return nil;
+    }
+  }
+  const bool shift = held & NSEventModifierFlagShift, option = held & NSEventModifierFlagOption;
+  if (letter == 'v' && shift) return @"pasteAndMatchStyle";
+  if (option) return nil;
+  if (letter == 'z') return shift ? @"redo" : @"undo";
+  if (shift) return nil;
+  switch (letter) {
+    case 'v': return @"paste";
+    case 'c': return @"copy";
+    case 'x': return @"cut";
+    case 'a': return @"selectAll";
+    default: return nil;
+  }
+}
+
 // The original native event, as Chromium's remote Cocoa transports it
 // (ui/events/cocoa/cocoa_event_utils.mm). Its Unicode payload is part of the
 // CGEvent, not just NSEvent.characters. AppKit's interpretKeyEvents reads it.

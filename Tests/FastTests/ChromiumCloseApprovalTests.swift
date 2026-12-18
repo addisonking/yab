@@ -31,6 +31,26 @@ struct ChromiumCloseApprovalTests {
         }
     }
 
+    @Test func absenceRequiresTheExactEndpointAndOwnerAndIsNeverACommitToken() {
+        let absent: [String: JSONValue] = ["version": .number(1), "phase": .string("absent"),
+                                            "tab": .string("tab-7"), "owner": .string("batch")]
+        func confirms(_ value: JSONValue) -> Bool {
+            ChromiumCloseApproval.confirmsAbsence(value, remote: "tab-7", owner: "batch")
+        }
+        #expect(confirms(.object(absent)))
+        #expect(ChromiumCloseApproval(.object(absent), owner: "batch") == nil)
+        #expect(!confirms(.object(receipt)))
+        #expect(!confirms(.string("Unknown or unready tab")))
+        let invalid: [(String, JSONValue)] = [
+            ("version", .number(2)), ("phase", .string("closing")), ("phase", .string("unready")),
+            ("tab", .string("tab-8")), ("owner", .string("other")), ("allow", .bool(false)),
+            ("withdrawn", .bool(true)), ("token", .string("foreign"))]
+        for (key, value) in invalid {
+            var input = absent; input[key] = value
+            #expect(!confirms(.object(input)), "Rejected \(key)")
+        }
+    }
+
     @Test func dispatchAcceptanceIsNeverAClosedDocumentReceipt() {
         #expect(ChromiumCloseOutcome(.object(["committed": .bool(true), "count": .number(1)]), requested: ["a"]) == nil)
         let closed: JSONValue = .object(["complete": .bool(true), "closed": .array([.string("a")]),

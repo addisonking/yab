@@ -200,6 +200,7 @@ static NSDictionary* NativeHookCapabilities() {
            @"nativeOriginalCallerVersion": @(original_caller::Ready() ? 1 : 0),
            @"nativeRemoteRead": @NO,
            @"nativeAudible": @(YABCORE_NATIVE_AUDIBLE),
+           @"nativeActionState": @(YABCORE_NATIVE_ACTION_STATE),
            @"nativeMediaSession": @(YABCORE_NATIVE_MEDIA_SESSION),
            @"nativeCaptureActivity": @(YABCORE_NATIVE_CAPTURE_ACTIVITY),
            @"nativeDisplaySource": @(YABCORE_NATIVE_DISPLAY_SOURCE),

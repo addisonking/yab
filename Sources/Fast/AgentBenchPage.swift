@@ -491,6 +491,10 @@ extension Bench {
         if Headless.hidden { Headless.show(.request) }
         agents.touch(session, "show · \(tab.address?.host ?? tab.title)")
         Folders.shared.show(tab, in: browser)
+        // On screen, as a click on a task's notice brings it: Yab in front,
+        // a window on that tab. Woken hidden for agents, or with its last
+        // window closed, the tab was selected in a window nobody saw.
+        AgentNotices.shared.open(tab.id.uuidString)
         answer(describe(tab))
     }
 

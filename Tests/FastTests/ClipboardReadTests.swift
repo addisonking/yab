@@ -4,11 +4,44 @@ import Testing
 
 @MainActor
 struct ClipboardReadTests {
+    private static let remoteType = NSPasteboard.PasteboardType("com.apple.is-remote-clipboard")
+
+    private final class PromisedText: NSObject, NSPasteboardItemDataProvider {
+        var requested = false
+
+        func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+            requested = true
+            item.setString("remote copy", forType: type)
+        }
+    }
+
     private func board() -> NSPasteboard {
         let board = NSPasteboard(name: .init("clipboard-read-\(UUID())"))
         board.clearContents()
         board.setString("first copy", forType: .string)
         return board
+    }
+
+    @Test func remoteMarkerIsNotConcealed() {
+        let types = [NSPasteboard.PasteboardType.string.rawValue, Self.remoteType.rawValue]
+        #expect(Clips.remote(types))
+        #expect(!Clips.remote([NSPasteboard.PasteboardType.string.rawValue]))
+        #expect(!Clips.concealed(types))
+    }
+
+    @Test func remoteClipboardIsSkippedWithoutRequestingFlavorData() throws {
+        let board = board()
+        defer { board.releaseGlobally() }
+        let provider = PromisedText()
+        let item = NSPasteboardItem()
+        try #require(item.setDataProvider(provider, forTypes: [.string]))
+        try #require(item.setData(Data(), forType: Self.remoteType))
+        board.clearContents()
+        try #require(board.writeObjects([item]))
+        try #require(board.types?.contains(Self.remoteType) == true)
+
+        #expect(Clips.read(board) == nil)
+        #expect(!provider.requested)
     }
 
     @Test func anUnchangedExternalCopyIsAccepted() {

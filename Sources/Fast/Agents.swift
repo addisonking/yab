@@ -158,7 +158,8 @@ final class Agents: ObservableObject {
         /// sent until it lets them go; Claude Code says one back the moment
         /// it goes, so those heard back are counted too.
         var sends: Int { echoed + max(0, saying.count - queue.count) }
-        /// Of `saying`, those heard back since this session was made.
+        /// Of `saying`, those already placed in the transcript, including
+        /// a send that failed before the provider could echo it.
         var echoed = 0
         /// Words steered into the turn going on, not yet heard back: they
         /// stand in that turn, not in one of their own.
@@ -171,6 +172,16 @@ final class Agents: ObservableObject {
         /// to send the same again (ChatFailure). Not kept past the app.
         var attaching: [[ChatAttachment]] = []
         var sent: [String: [ChatAttachment]] = [:]
+
+        /// A failed turn can still have a queue. Its retry, like a live
+        /// steer, is heard before that queue, with its own attachments.
+        func stageFollowUp(_ words: String, labels: [String], attachments: [ChatAttachment], queued: Bool = false) {
+            let waiting = queued ? 0 : queue.count
+            saying.insert(words, at: max(0, saying.count - waiting))
+            carrying.insert(labels, at: max(0, carrying.count - waiting))
+            attaching.insert(attachments, at: max(0, attaching.count - waiting))
+        }
+
         /// Emails this chat was given ("account|thread"), so the column
         /// offers only one it hasn't had (ChatAttach.current).
         var mailGiven: Set<String> = []
@@ -303,6 +314,7 @@ final class Agents: ObservableObject {
         var permission: Permission?
         var permissionMode: String?
         var carried: AgentCarry.Result?
+        var codexInYab = false
         /// The tab its open question is on, for an answer from the terminal.
         var asking: UUID?
         /// Yab's own work out of sight (Get to Know, the morning look): its
@@ -684,6 +696,19 @@ final class Agents: ObservableObject {
         return root
     }
 
+    /// Replace the provider's wrapped prompt with the person's own words.
+    /// The attachment labels stay in the chat. The attachments themselves
+    /// stay in this session for Try Again.
+    private func takeWords(_ session: Session, into item: inout ChatItem) {
+        // A steer may have arrived before even the opening message echoed.
+        let pending = session.saying.count - session.queue.count
+        if !session.saying.isEmpty { session.echoed += 1 }
+        item.text = session.saying.isEmpty ? Agents.unsaid(item.text) : session.saying.removeFirst()
+        if !session.carrying.isEmpty { item.detail = session.carrying.removeFirst().joined(separator: "\n") }
+        if !session.attaching.isEmpty { session.sent[item.id] = session.attaching.removeFirst() }
+        if session.steering > 0, pending <= session.steering { item.name = "steer"; session.steering -= 1 }
+    }
+
     /// A message put down in its chat, in your words when it has them.
     private func asked(_ session: Session, _ text: String) {
         // Said again after running out of room: it stands in the chat once.
@@ -691,16 +716,27 @@ final class Agents: ObservableObject {
             session.resent -= 1
             return
         }
-        if !session.saying.isEmpty { session.echoed += 1 }
-        let words = session.saying.isEmpty ? Agents.unsaid(text) : session.saying.removeFirst()
-        var item = ChatItem(id: UUID().uuidString, kind: .asked, text: words, state: .done)
-        if !session.carrying.isEmpty { item.detail = session.carrying.removeFirst().joined(separator: "\n") }
-        if !session.attaching.isEmpty { session.sent[item.id] = session.attaching.removeFirst() }
-        if session.steering > 0 { item.name = "steer"; session.steering -= 1 }
+        var item = ChatItem(id: UUID().uuidString, kind: .asked, text: text, state: .done)
+        takeWords(session, into: &item)
         session.items.put(item, at: Date())
         if let line = session.handoverLine {
             session.handoverLine = nil
             session.items.put(ChatItem(id: UUID().uuidString, kind: .message, name: Agents.handedOver, text: line, state: .done), at: Date())
+        }
+    }
+
+    /// Codex can fail during initialization, before its first user item.
+    /// Keep only submitted words from the visible chat, never the launch
+    /// prompt, the title, or a message still waiting in the queue.
+    private func keepFailedSend(_ session: Session) {
+        guard session.agent == .codex, !session.unattended, !session.remembering, !session.memoryOnly,
+              !session.fromPhone, session.remoteTask == nil, session.parent == nil, session.assistant == nil,
+              session.backgroundPermit == nil, !session.knowing, !session.script,
+              Self.source(of: session) == nil else { return }
+        while session.saying.count > session.queue.count {
+            var item = ChatItem(id: UUID().uuidString, kind: .asked, state: .done)
+            takeWords(session, into: &item)
+            session.items.put(item, at: Date())
         }
     }
 
@@ -713,8 +749,13 @@ final class Agents: ObservableObject {
         let tabs = session.sealed ? [] : (liveBrowsingWindow(of: session.id)?.tabs ?? []).filter { $0.agent.map(everyone.contains) ?? false }
         let first = session.items.first { $0.kind == .asked }?.text ?? session.asked.first ?? session.prompt
         let old = Chats.shared.chat(session.id)
+        // A failed Codex send can now be retried after a relaunch. Keep its
+        // browser-only or text-only boundary without recording a Mac grant.
+        let restrictedFailure = session.agent == .codex && session.state == .failed && !session.full
         return Chat(id: session.id, title: session.title ?? old?.title ?? Chat.title(from: first), began: session.origin, cli: session.cli,
-                    model: session.model, thread: session.thread, items: session.items,
+                    model: session.model, thread: session.thread,
+                    codexInYab: session.agent == .codex && session.thread != nil && session.codexInYab ? true : nil,
+                    items: session.items,
                     subagents: subs.map { Chat.Sub(id: $0.id, name: $0.name, state: $0.state.rawValue) },
                     tabs: tabs.map { Chat.TabRef(id: $0.id.uuidString, url: $0.address?.absoluteString ?? "", title: $0.title,
                                                  by: $0.agent == session.id ? nil : $0.agent) },
@@ -726,7 +767,7 @@ final class Agents: ObservableObject {
                     providerBackground: Agents.archivesProvider(session) ? true : nil,
                     mail: session.mail || old?.mail == true ? true : nil, remoteTask: session.remoteTask,
                     source: Agents.source(of: session) ?? old?.source, routine: session.routine ?? old?.routine,
-                    project: session.project, textOnly: session.cli == "gemini" ? session.textOnly : nil,
+                    project: session.project, textOnly: session.cli == "gemini" || restrictedFailure ? session.textOnly : nil,
                     effort: session.cli == "gemini" ? session.effort : nil,
                     afterStop: session.afterStop || session.state == .stopped ? true : nil)
             // A name, pin or read chosen on another device outlives the
@@ -783,6 +824,7 @@ final class Agents: ObservableObject {
                               prompt: chat.items.first { $0.kind == .asked }?.text ?? chat.title, state: ended, remoteTask: chat.remoteTask)
         if session.remoteTask != nil { session.movable = false }
         session.thread = chat.thread
+        session.codexInYab = chat.codexInYab == true
         session.providerBackground = chat.providerBackground == true
         session.mail = chat.mail == true
         session.model = chat.model
@@ -793,6 +835,9 @@ final class Agents: ObservableObject {
             session.full = false
             session.textOnly = chat.textOnly ?? (chat.began == .field)
             session.effort = chat.effort
+        } else if chat.cli == "codex", chat.state == "failed", let textOnly = chat.textOnly {
+            session.full = false
+            session.textOnly = textOnly
         }
         session.title = chat.title
         session.result = chat.answer
@@ -1318,6 +1363,19 @@ final class Agents: ObservableObject {
         if cli == "claude" { WarmClaude.revoke() }
     }
 
+    private static func usesYabHistory(_ environment: [String: String]) -> Bool {
+        guard let home = environment["CODEX_HOME"] else { return false }
+        return AgentCarry.sameStore("codex", URL(fileURLWithPath: home), Store.file("codex"))
+    }
+
+    /// Forks must read the parent’s store until they have a thread of their own.
+    private func requiredCodexStore(_ session: Session) -> URL? {
+        guard session.agent == .codex else { return nil }
+        let source = session.thread == nil && session.profile == "fork_self" ? self.session(session.parent) : session
+        guard let source, source.codexInYab, source.thread != nil else { return nil }
+        return Store.file("codex")
+    }
+
     private func launch(_ session: Session) async {
         guard dispatchAllowed(session) else { return }
         if let retiring = session.archiveTask {
@@ -1330,6 +1388,8 @@ final class Agents: ObservableObject {
         guard dispatchAllowed(session) else { return }
         // Its plan out of room or signed out: another takes it before it
         // starts, Gemini among them.
+        let required = requiredCodexStore(session)
+        if required != nil { session.movable = false }
         if session.movable, session.cli != "cursor", session.agent != .gemini { await choose(session, shell) }
         guard session.state == .starting, dispatchAllowed(session) else { return }
         if session.agent == .gemini {
@@ -1352,8 +1412,16 @@ final class Agents: ObservableObject {
         // Its copy, and the first account with room in your order (Settings ›
         // AI › Models), in that account's environment: the resolution
         // readiness projects (AgentLaunch.resolve).
-        guard let launch = AgentLaunch.resolve(session.cli, in: shell, skipping: session.spent) else {
+        let skipping = PlanAccounts.shared.excludingOtherCodexStores(session.spent, keeping: required)
+        guard let launch = AgentLaunch.resolve(session.cli, in: shell, skipping: skipping) else {
             session.result = "\(session.planName) isn't set up on this Mac. Connect it in Settings › AI."
+            finish(session, .failed)
+            return
+        }
+        // A nil pick normally tries the CLI’s default account. That would
+        // open an unrelated (or empty) history for a managed thread.
+        if required != nil, launch.account == nil {
+            session.result = "ChatGPT didn't start."
             finish(session, .failed)
             return
         }
@@ -1371,18 +1439,23 @@ final class Agents: ObservableObject {
             // The CLI says so itself: the account is out until it is signed
             // in again, and the lists stop offering it.
             let plans = PlanAccounts.shared
-            plans.lostSignIn(session.account, cli: session.cli)
-            // Another account of the plan, or another plan, takes it.
-            if plans.hasRoom(session.cli, skipping: session.spent) || (session.movable && standIn(session) != nil) {
+            if !plans.lostSignIn(session.account, cli: session.cli, environment: env),
+               let id = session.account, plans.account(id)?.home != nil {
+                // A newer login replaced this one during the status check.
                 Task { await self.launch(session) }
                 return
             }
-            // Work nobody is at (a routine, the morning look, a plugin's
-            // wake, a task another agent started) asks nobody: no sign-in
-            // page coming up by itself, the run just can't start. Each one
-            // opening its own page left a tab per routine (2026-12-02).
-            if session.routine != nil || session.providerBackground || session.parent != nil || (session.sealed && (session.quiet || session.knowing)) {
-                session.result = "\(session.planName) isn't signed in. Sign in again in Settings › AI › Models."
+            // Another account of the plan, or another plan, takes it.
+            if plans.hasRoom(session.cli, skipping: skipping) || (session.movable && standIn(session) != nil) {
+                Task { await self.launch(session) }
+                return
+            }
+            // Decide before starting or joining a login. No task from the
+            // phone should wait for someone to sign in on the Mac.
+            guard Self.mayPromptForSignIn(session) else {
+                session.result = session.remoteTask != nil || session.fromPhone
+                    ? "\(session.planName) isn't signed in on your Mac. Open Yab on your Mac, sign in in Settings › AI, then send this again."
+                    : "\(session.planName) isn't signed in. Sign in again in Settings › AI › Models."
                 finish(session, .failed)
                 return
             }
@@ -1397,13 +1470,6 @@ final class Agents: ObservableObject {
             }
             guard session.state != .stopped else { return }
             session.account = signedIn.id
-            // A task from the iPhone has nobody at the Mac to finish a sign-in
-            // (Yab may be headless): it ends at once and the phone says why.
-            if session.remoteTask != nil {
-                session.result = "\(session.planName) isn't signed in on your Mac. Open Yab on your Mac, sign in in Settings › AI, then send this again."
-                finish(session, .failed)
-                return
-            }
             env = AgentLaunch.on(signedIn, cli: session.cli, binary: binary, in: shell).env
             session.state = .starting
             note(session, "Signed in")
@@ -1413,6 +1479,34 @@ final class Agents: ObservableObject {
         session.env = env
         guard dispatchAllowed(session) else { return }
         if session.agent == .claude { await AgentSetup.moveRetiredClaude(shell, permit: session.providerPermit) }
+        if session.agent == .codex, !Store.testing {
+            let managed = Self.usesYabHistory(env)
+            guard required == nil || managed else {
+                session.result = "ChatGPT didn't start."
+                finish(session, .failed)
+                return
+            }
+            session.codexInYab = managed
+        }
+        if session.agent == .codex, !Store.testing, session.codexInYab, required == nil,
+           let thread = session.thread ?? (session.profile == "fork_self" ? self.session(session.parent)?.thread : nil),
+           UUID(uuidString: thread) != nil {
+            // Only a pre-existing Yab conversation needs its old rollout.
+            // Leave the usual CLI and legacy account homes untouched.
+            let store = Store.file("codex")
+            let old = AgentSetup.home.appendingPathComponent(".codex")
+            let homes = Store.file("plans")
+            let imported = await Task.detached(priority: .userInitiated) {
+                AgentCarry.importLegacyCodex(thread: thread, from: old, to: store, plans: homes)
+            }.value
+            guard session.state == .starting, dispatchAllowed(session) else { return }
+            if imported == .missing {
+                session.codexInYab = false
+                session.result = "ChatGPT didn't start."
+                finish(session, .failed)
+                return
+            }
+        }
         if session.agent == .codex, !session.full { await Agents.learn(codex: binary, env: env, permit: session.providerPermit) }
         guard dispatchAllowed(session) else { return }
         if session.agent == .cursor {
@@ -1739,8 +1833,9 @@ final class Agents: ObservableObject {
     /// again (PlanAccounts.lost), and the turn may start over elsewhere.
     private func lostSignIn(_ session: Session, _ error: String) {
         guard PlanAccounts.signedOutWords(error) else { return }
-        PlanAccounts.shared.lostSignIn(session.account, cli: session.cli)
-        session.signInLost = true
+        if PlanAccounts.shared.lostSignIn(session.account, cli: session.cli, environment: session.env) {
+            session.signInLost = true
+        }
     }
 
     /// Every account of its plan out of room partway through a chat: the
@@ -2178,7 +2273,8 @@ final class Agents: ObservableObject {
                     server.images = Store.file("chats/images")
                     session.server = server
                     queued = true
-                    server.open(thread: session.thread, fork: from, instructions: brief, cwd: process.currentDirectoryURL?.path ?? room.path)
+                    server.open(thread: session.thread, fork: from, instructions: brief,
+                                cwd: process.currentDirectoryURL?.path ?? room.path, requireHistory: session.codexInYab)
                 } else if session.agent == .cursor {
                     let writer = input.fileHandleForWriting
                     let server = CursorServer { try? writer.write(contentsOf: $0) }
@@ -3245,6 +3341,7 @@ final class Agents: ObservableObject {
         let was = session.overtime ? State.running : session.state
         if session.state != .stopped || state == .stopped || session.overtime { session.state = state }
         if session.state == .failed, was.live {
+            keepFailedSend(session)
             FeedbackDiagnostics.shared.providerFailure(cli: session.cli, status: ChatProblem(session.result, agent: "").status)
         }
         session.overtime = false
@@ -3661,8 +3758,8 @@ final class Agents: ObservableObject {
             // happened in yet goes to another plan, as one out of room does.
             if event["is_error"] as? Bool == true, session.redirect == nil, !session.remembering,
                event["api_error_status"] as? Int == 401 || PlanAccounts.signedOutWords((event["result"] as? String) ?? ""),
-               let process = session.process, process.isRunning {
-                PlanAccounts.shared.lostSignIn(session.account, cli: session.cli)
+               let process = session.process, process.isRunning,
+               PlanAccounts.shared.lostSignIn(session.account, cli: session.cli, environment: session.env) {
                 if startsOver(session) {
                     session.takingOver = true
                     session.unread = 0
@@ -3768,11 +3865,10 @@ final class Agents: ObservableObject {
                     continue
                 }
                 // What it was told, said back: in your words.
-                if item.kind == .asked, !session.saying.isEmpty { session.echoed += 1 }
-                if item.kind == .asked { item.text = session.saying.isEmpty ? Agents.unsaid(item.text) : session.saying.removeFirst() }
-                if item.kind == .asked, !session.carrying.isEmpty { item.detail = session.carrying.removeFirst().joined(separator: "\n") }
-                if item.kind == .asked, !session.attaching.isEmpty { session.sent[item.id] = session.attaching.removeFirst() }
-                if item.kind == .asked, session.steering > 0 { item.name = "steer"; session.steering -= 1 }
+                if item.kind == .asked {
+                    guard session.state != .failed else { continue }
+                    takeWords(session, into: &item)
+                }
                 session.items.put(Agents.kept(item), at: Date())
                 if item.kind == .asked, !session.notices.isEmpty {
                     let held = session.notices
@@ -3795,10 +3891,15 @@ final class Agents: ObservableObject {
                 }
             case .completed(var item):
                 guard !session.remembering, !session.unshown.contains(item.id) else { continue }
-                if item.kind == .asked, let before = session.items.last(where: { $0.id == item.id }) {
-                    item.text = before.text
-                    item.name = before.name
-                    item.detail = before.detail
+                if item.kind == .asked {
+                    guard session.state != .failed else { continue }
+                    if let before = session.items.last(where: { $0.id == item.id }) {
+                        item.text = before.text
+                        item.name = before.name
+                        item.detail = before.detail
+                    } else if session.saying.count > session.queue.count {
+                        takeWords(session, into: &item)
+                    }
                 }
                 // What it printed as it ran, when the end didn't say it again.
                 if item.kind == .command, item.text.isEmpty, let before = session.items.last(where: { $0.id == item.id }) {
@@ -4011,7 +4112,9 @@ final class Agents: ObservableObject {
         let from = session.account
         PlanAccounts.shared.ranOut(from)
         if let from { session.spent.insert(from) }
-        guard let next = PlanAccounts.shared.pick(session.cli, skipping: session.spent) else { return false }
+        let required = requiredCodexStore(session)
+        let skipping = PlanAccounts.shared.excludingOtherCodexStores(session.spent, keeping: required)
+        guard let next = PlanAccounts.shared.pick(session.cli, skipping: skipping) else { return false }
         // The next account's environment as a task starting on it gets it
         // (AgentLaunch): back to the usual account from another, your token
         // and key come again from where the task began.
@@ -4023,6 +4126,11 @@ final class Agents: ObservableObject {
         }
         // The conversation, where the next account's CLI looks for it.
         session.carried = Agents.carry(session, from: from, to: next)
+        if session.agent == .codex, !Store.testing {
+            let managed = Self.usesYabHistory(env)
+            guard required == nil || managed, !managed || session.carried != .missing else { return false }
+            session.codexInYab = managed
+        }
         session.account = next.id
         session.env = env
         session.limitHit = false
@@ -4038,6 +4146,14 @@ final class Agents: ObservableObject {
         guard let thread = session.thread else { return nil }
         let plans = PlanAccounts.shared
         if Store.testing, session.agent == .codex { return .shared }
+        if session.agent == .codex {
+            let store = Store.file("codex")
+            let old = AgentSetup.home.appendingPathComponent(".codex")
+            // The active process may predate a renewal of the same slot.
+            let source = session.env["CODEX_HOME"].map { URL(fileURLWithPath: $0) } ?? old
+            return AgentCarry.carryCodex(thread: thread, from: source, to: AgentCarry.home(next, cli: "codex"),
+                                         store: store, usual: old, plans: Store.file("plans"))
+        }
         let folder = workingFolder(cli: session.cli, id: session.id, full: session.full, folder: session.folder, project: Projects.shared.project(session.project)).path
         let baseEnv = Shell.cachedTerminal?.env ?? Shell.cached?.env ?? [:]
         let fromAccount = plans.account(from)
@@ -4065,6 +4181,18 @@ final class Agents: ObservableObject {
     }
 
     // MARK: - signing in
+
+    /// Only a person running a task here can answer a provider login.
+    /// Page suggestions and watch repairs are quiet without being sealed.
+    /// Connect and Add Account have their own explicit sign-in path.
+    static func mayPromptForSignIn(_ session: Session, hidden: Bool? = nil, nobody: Bool? = nil) -> Bool {
+        guard !(nobody ?? Headless.nobody), !session.unattended, !session.script,
+              !session.providerBackground, session.backgroundPermit == nil,
+              session.parent == nil, session.assistant == nil, session.routine == nil,
+              !session.knowing, !session.remembering, !session.memoryOnly,
+              session.remoteTask == nil, !session.fromPhone else { return false }
+        return session.person == "tty" || (session.person == "app" && !(hidden ?? Headless.hidden))
+    }
 
     private func signedIn(_ session: Session, binary: String, env: [String: String]) async -> Bool {
         guard dispatchAllowed(session), let permit = session.providerPermit else { return false }
@@ -4163,7 +4291,7 @@ final class Agents: ObservableObject {
         let plans = PlanAccounts.shared
         let previous = plans.account(session.account) ?? PlanAccount(id: session.cli, cli: session.cli)
         await plans.remember(previous, binary: binary, base: base, permit: permit)
-        guard permit.valid, session.state != .stopped else { return nil }
+        guard permit.valid, session.state == .signingIn, Self.mayPromptForSignIn(session) else { return nil }
         var candidate = plans.prepareSignIn(session.cli, replacing: previous.id)
         let env = plans.env(candidate, base: base)
         let end = await signIn(id: session.id, cli: session.cli, binary: binary, env: env, in: browser,

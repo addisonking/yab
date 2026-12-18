@@ -44,7 +44,9 @@ enum Guide {
     Settings > Appearance has Theme (System, Light, Dark), Window, Look (color, transparency, grain and
     Glass, the bead at the transparency slider's end that makes the window frame Liquid Glass tinted with
     the space's color on macOS 26; Match Arc or Chrome under it), App icon, Sidebar (Left, Right, or Off for tabs across the top), Tab icons, Density (Comfortable, Arc's sizes, or Compact), Address bar (Hidden, Site or Full URL)
-    and Bookmarks bar. Settings > Websites has Page size (three Aa)
+    and Bookmarks bar. Settings > Appearance > Field changes the command bar for ⌘T and ⌘L in all windows.
+    Use settings.set.field-size with full, compact or arc. Arc is a wider version of Compact with taller rows.
+    Settings > Websites has Page size (three Aa)
     and Fonts, whose Customize… sheet holds Font size, the families and Minimum font size, Dark pages,
     and a row to Reading Mode's page.
     There is no separate font-size preference for Yab's interface.
@@ -137,7 +139,7 @@ enum Guide {
 
     /// Goes up when what the skill file says changes, so an older one on
     /// disk can be told to set up again.
-    static let skillVersion = 3
+    static let skillVersion = 4
 
     static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"

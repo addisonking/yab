@@ -6,9 +6,16 @@ import MediaPlayer
 struct ChromiumPlaybackOwnership<Key: Hashable> {
     private(set) var owner: Key?
     private var playback: [Key: Bool] = [:]
-    mutating func receive(_ key: Key, playing: Bool, metadataAllowed: Bool, sessionChanged: Bool = false) -> Bool {
-        let started = playing && (playback[key] != true || sessionChanged)
-        playback[key] = playing
+    private var allowed: [Key: Bool] = [:]
+    /// What plays now, the one that started last first: who inherits the
+    /// session when its owner is gone.
+    private var playing: [Key] = []
+    mutating func receive(_ key: Key, playing isPlaying: Bool, metadataAllowed: Bool, sessionChanged: Bool = false) -> Bool {
+        let started = isPlaying && (playback[key] != true || sessionChanged)
+        playback[key] = isPlaying
+        allowed[key] = metadataAllowed
+        if started { playing.removeAll { $0 == key }; playing.insert(key, at: 0) }
+        else if !isPlaying { playing.removeAll { $0 == key } }
         guard metadataAllowed else {
             if owner == key { owner = nil }
             return false
@@ -17,10 +24,22 @@ struct ChromiumPlaybackOwnership<Key: Hashable> {
         return owner == key
     }
     mutating func cede() { owner = nil }
-    mutating func end(_ key: Key) {
+    /// `key` is gone. When it owned the session, the one that still plays
+    /// and may show its metadata, the one that started last, is returned to
+    /// take it over: without that, another tab's sound went on with a blank
+    /// Now Playing, since a metadata refresh never reclaims it. Nil when
+    /// `key` did not own it, or when WebKit has it (`cede`).
+    @discardableResult
+    mutating func end(_ key: Key) -> Key? {
         playback.removeValue(forKey: key)
-        if owner == key { owner = nil }
+        allowed.removeValue(forKey: key)
+        playing.removeAll { $0 == key }
+        guard owner == key else { return nil }
+        owner = nil
+        return playing.first { allowed[$0] == true }
     }
+    /// The inheritor `end` named takes the session.
+    mutating func take(_ key: Key) { owner = key }
 }
 
 /// MediaPlayer may invoke handlers off the main actor. Only immutable
@@ -39,6 +58,49 @@ private final class ChromiumNowPlayingAdmission: @unchecked Sendable {
     }
 }
 
+/// Cached report for a page with the timestamp when its playback position was
+/// recorded, so handing Now Playing back to a page that kept playing does not
+/// rewind Control Center to an earlier play, pause, or seek position.
+struct ChromiumCachedMediaReport {
+    var report: ChromiumMediaReport
+    var recordedAt: CFTimeInterval
+
+    init(_ report: ChromiumMediaReport, at now: CFTimeInterval) {
+        self.report = report
+        self.recordedAt = now
+    }
+
+    mutating func update(_ incoming: ChromiumMediaReport, at now: CFTimeInterval) {
+        let sameTrack = incoming.session?.title == report.session?.title
+            && incoming.session?.artist == report.session?.artist
+            && incoming.session?.album == report.session?.album
+            && incoming.media?.duration == report.media?.duration
+        let sameStaleTime = report.playing && incoming.playing
+            && sameTrack
+            && incoming.media?.time == report.media?.time
+            && (incoming.media?.time ?? -1) >= 0
+        report = incoming
+        if !sameStaleTime {
+            recordedAt = now
+        }
+    }
+
+    func advanced(at now: CFTimeInterval) -> ChromiumMediaReport {
+        var copy = report
+        guard copy.playing, var media = copy.media, media.time >= 0 else { return copy }
+        let elapsed = max(0, now - recordedAt)
+        guard elapsed > 0 else { return copy }
+        let position = media.time + elapsed
+        if media.duration > 0, media.duration.isFinite {
+            media.time = min(media.duration, position)
+        } else {
+            media.time = position
+        }
+        copy.media = media
+        return copy
+    }
+}
+
 /// The application owns Chromium's system session. Its concealed helper
 /// windows do not become the user's Now Playing application on macOS.
 @MainActor
@@ -53,10 +115,25 @@ final class ChromiumNowPlaying {
     private var nativeToken: String?
     private var nativeTokens: [ObjectIdentifier: String] = [:]
     private var ownership = ChromiumPlaybackOwnership<ObjectIdentifier>()
+    /// Each page's last report, so another page still playing can take the
+    /// session over when its owner ends (`ended`). Weak: a page that went
+    /// away without ending is dropped there.
+    private struct Latest {
+        weak var page: ChromiumPage?
+        var cached: ChromiumCachedMediaReport
+    }
+    private var latest: [ObjectIdentifier: Latest] = [:]
 
     func receive(_ report: ChromiumMediaReport, page: ChromiumPage) {
         guard !Store.unitTests else { return }
+        let now = CACurrentMediaTime()
         let key = ObjectIdentifier(page)
+        var cached = latest[key]?.cached ?? ChromiumCachedMediaReport(report, at: now)
+        if latest[key] != nil {
+            cached.update(report, at: now)
+        }
+        latest[key] = Latest(page: page, cached: cached)
+        let report = cached.advanced(at: now)
         var sessionChanged = false
         if let token = page.media.nativeSession?.token {
             sessionChanged = nativeTokens[key] != token
@@ -106,10 +183,25 @@ final class ChromiumNowPlaying {
     }
 
     func ended(_ page: ChromiumPage) {
-        nativeTokens.removeValue(forKey: ObjectIdentifier(page))
-        ownership.end(ObjectIdentifier(page))
+        let key = ObjectIdentifier(page)
+        nativeTokens.removeValue(forKey: key)
+        latest.removeValue(forKey: key)
+        // A page that went away without ending is dropped too, so it is
+        // never named heir.
+        for dead in latest.filter({ $0.value.page == nil }).keys {
+            nativeTokens.removeValue(forKey: dead)
+            latest.removeValue(forKey: dead)
+            ownership.end(dead)
+        }
+        let heir = ownership.end(key)
         guard owner === page else { return }
         clearOwner()
+        // Another page still playing takes macOS's Now Playing over now, as
+        // if it had just started, rather than leaving it blank until that
+        // page happens to report again.
+        guard let heir, let next = latest[heir], let nextPage = next.page else { return }
+        ownership.take(heir)
+        receive(next.cached.advanced(at: CACurrentMediaTime()), page: nextPage)
     }
 
     /// WebKit owns its native system session. Invalidate CEF commands and

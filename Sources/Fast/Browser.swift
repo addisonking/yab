@@ -2029,7 +2029,10 @@ final class Browser: NSObject, ObservableObject, Relaying {
             tabs = row
             return pin(square)
         }
-        if tab.agent != nil { folderBook.keep(tab) }
+        // An agent's tab, or one left an agent's after its task stopped on
+        // it (Agents.stop(on:)), is yours once you pin it: a tab still the
+        // agent's is never written, and the pin was gone at the next launch.
+        if tab.agent != nil || tab.bench { folderBook.keep(tab) }
         if tab.pin == nil {
             // A pin is a square of its own: out of any pair first.
             if !pairs.isEmpty { pairs.removeAll { $0.contains(tab.id) } }
@@ -3694,7 +3697,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
     /// in it, so it is written at once when the address comes.
     private var rowShape: [String] {
         tabs.compactMap { tab in
-            guard !tab.shy, !tab.bench, let url = tab.pending ?? tab.address, Session.writes(url, pinned: tab.pin != nil) else { return nil }
+            guard !tab.shy, !tab.bench, Session.address(of: tab) != nil else { return nil }
             return "\(tab.id.uuidString)\(tab.kept ? "+" : "")\(tab.pin ?? "")"
         }
     }
@@ -3780,7 +3783,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
         // A sleeping tab holds its address in `pending`; asking for
         // it there too means a pin can never be written out of
         // existence by whatever its web view happens to be showing.
-        guard let url = tab.pending ?? tab.address, Session.writes(url, pinned: tab.pin != nil) else { return nil }
+        guard let url = Session.address(of: tab) else { return nil }
         // The one on screen is being looked at now.
         let seen = onScreen(tab.id) ? Date() : tab.touched
         let nest = tab.kept || tab.nest?.today == true ? tab.nest : nil
@@ -4228,6 +4231,13 @@ final class Browser: NSObject, ObservableObject, Relaying {
         let tab = blankTab()
         prepare(tab)
         return tab
+    }
+
+    /// `replaceBlank`, for the peek in front too: it has no place in the
+    /// row for the swap, so it is kept as a tab first, as its Keep does.
+    func cross(_ tab: Tab, to url: URL) {
+        guard peeking === tab, !isLive(tab) else { return replaceBlank(tab, with: url) }
+        keepPeek { [weak self] in self?.replaceBlank(tab, with: url) }
     }
 
     /// A tab sent to an extension's page: a blank one given the extension's
@@ -6870,7 +6880,7 @@ final class Browser: NSObject, ObservableObject, Relaying {
         tab.onMediaSave = { [weak self] tab, media in self?.saveMedia(media, from: tab) }
         tab.onStoreAdd = { [weak self] tab in self?.addFromStore(tab) }
         tab.onPictureCopied = { [weak self] _ in self?.announce("Text copied", mark: "text.viewfinder", feedback: .success) }
-        tab.onCross = { [weak self] tab, url in self?.replaceBlank(tab, with: url) }
+        tab.onCross = { [weak self] tab, url in self?.cross(tab, to: url) }
         tab.onSearch = { [weak self] tab, text in
             guard let self, let url = self.searchEngine.url(for: text) else { return }
             self.open(url, foreground: true, from: tab)
@@ -10578,7 +10588,7 @@ extension Browser: PageEvents {
         }
         // A sign-in or CLI proxy redirecting to a loopback callback (localhost,
         // 127.0.0.1, [::1], *.localhost) when nothing is listening: show the
-        // callback URL in the address bar as Chrome does so it can be copied,
+        // callback URL in the address bar as a Chromium browser does so it can be copied,
         // rather than staying on the old page.
         if let failed = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
            ["http", "https"].contains(failed.scheme?.lowercased() ?? ""),

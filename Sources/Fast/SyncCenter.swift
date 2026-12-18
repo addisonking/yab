@@ -645,6 +645,7 @@ final class SyncCenter: ObservableObject {
         // (refused) gives up its id, so it can join again (R7).
         let previousClient = client
         let previousState = state
+        let previousAccount = seal?.account
         let previousDevice = previousClient?.device.id ?? Store.settings.string(forKey: "sync.device")
         let finish = { [self] in
             previousClient?.stop()
@@ -667,6 +668,11 @@ final class SyncCenter: ObservableObject {
             walletSeen = []
             walletEpoch += 1
             walletChanges = -1
+            // Joining this account again, what the two agreed on counts
+            // again, and removals made there meanwhile come out here.
+            if let previousAccount, let mirror, !everywhere {
+                SyncAddons.noteLeft(account: previousAccount, extensions: Array(mirror.ledger.extensions.keys))
+            }
             mirror?.forget()
             mirror = nil
             leaving = false
@@ -756,7 +762,11 @@ final class SyncCenter: ObservableObject {
         self.seal = seal
         self.journal = journal
         if Store.settings.bool(forKey: SyncCategory.replayKey) { journal.cursor = 0 }
-        let ledger = (try? Data(contentsOf: Self.ledgerFile)).flatMap { try? JSONDecoder().decode(SyncAddons.Ledger.self, from: $0) } ?? SyncAddons.Ledger()
+        var ledger = (try? Data(contentsOf: Self.ledgerFile)).flatMap { try? JSONDecoder().decode(SyncAddons.Ledger.self, from: $0) } ?? SyncAddons.Ledger()
+        // Joining: nothing is agreed on but what this Mac had in this very
+        // account when it left it, so joining never takes an extension
+        // away because the account removed it once (register 3498).
+        if merging, ledger.extensions.isEmpty { ledger.extensions = SyncAddons.rejoining(account: seal.account) }
         mirror = SyncMirror(extensions: Extensions.shared, plugins: Boosts.shared, ledger: ledger) { ledger in
             if let ledger, let data = try? JSONEncoder().encode(ledger) { try? data.write(to: Self.ledgerFile, options: .atomic) }
             else if ledger == nil { try? FileManager.default.removeItem(at: Self.ledgerFile) }
@@ -1325,8 +1335,8 @@ final class SyncCenter: ObservableObject {
                     flushWallet()
                 }
                 if !merging, collections.contains(SyncAddons.ext) {
-                    let changed = joiningAddons.removeValue(forKey: SyncAddons.ext) ?? []
-                    try takeExtensions(journal, changed: changed.compactMap { journal.record(.init(collection: SyncAddons.ext, id: $0)) })
+                    joiningAddons[SyncAddons.ext] = nil
+                    try takeExtensions(journal)
                 }
                 if !merging, collections.contains(SyncAddons.plugin) {
                     let changed = joiningAddons.removeValue(forKey: SyncAddons.plugin) ?? []
@@ -1605,9 +1615,9 @@ final class SyncCenter: ObservableObject {
 
     /// Extensions: one read of the mirror, from a flush or from records that
     /// came in; what waits to be put in, to SyncInstalls.
-    private func takeExtensions(_ journal: Journal, changed: [SyncKit.Record] = []) throws {
+    private func takeExtensions(_ journal: Journal) throws {
         guard let mirror else { return }
-        let missing = try mirror.extensions(journal, changed: Set(changed.map(\.id)))
+        let missing = try mirror.extensions(journal)
         SyncInstalls.shared.want(SyncAddons.ext, missing)
     }
 
@@ -1700,7 +1710,7 @@ final class SyncCenter: ObservableObject {
             for key in installed {
                 let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
                 guard parts.count == 2 else { continue }
-                if parts[0] == SyncAddons.ext { Extensions.shared.remove(parts[1]) }
+                if parts[0] == SyncAddons.ext { Extensions.shared.remove(parts[1], byHand: false) }
                 if parts[0] == SyncAddons.plugin { Boosts.shared.removeSynced(parts[1]) }
             }
         }
@@ -1953,7 +1963,7 @@ final class SyncCenter: ObservableObject {
             }
         } else if SyncAddons.on {
             do {
-                if let changed = by[SyncAddons.ext] { try takeExtensions(journal, changed: changed) }
+                if by[SyncAddons.ext] != nil { try takeExtensions(journal) }
                 if by[SyncAddons.plugin] != nil || by[SyncAddons.part] != nil {
                     try takePlugins(journal, changed: by[SyncAddons.plugin] ?? [], parts: by[SyncAddons.part] ?? [])
                 }
@@ -2106,7 +2116,7 @@ extension Browser {
                     tab.arrive(at: entry.depth, now: true)
                 }
             } else {
-                tab = Tab(id: Tab.returning(id), configuration: Web.configuration(store: Spaces.store(for: space)), engine: entry.engineKind)
+                tab = Tab(id: Tab.returning(id), configuration: Web.configuration(store: Spaces.store(for: space)), engine: entry.restoredEngine)
                 prepare(tab)
                 tab.restore(url: url, title: entry.title)
                 tab.arrive(at: entry.depth)

@@ -1521,9 +1521,17 @@ final class StageView: NSView {
         if lent {
             // Another tab's page still here would show under this tab's
             // name (#937). WebKit's placeholder, the docked inspector and
-            // the page stepping off stay.
-            for view in subviews where view !== wanted && view !== leaving && (view is WKWebView && !Self.isInspector(view) || view is ChromiumPage) {
+            // the page stepping off stay. Another Chromium tab's placeholder,
+            // its page in full screen too, goes: a click on it would give
+            // back the other tab's screen.
+            let stand = (wanted as? ChromiumPage)?.media.placeholder
+            for view in subviews where view !== wanted && view !== leaving && (view is WKWebView && !Self.isInspector(view) || view is ChromiumPage || view is ChromiumFullscreenPlaceholder && view !== stand) {
                 view.removeFromSuperview()
+            }
+            // A Chromium page leaves its placeholder here (#1214): kept at
+            // the stage's size, and back after another tab was shown.
+            if let stand, window != nil {
+                stand.place(in: self, frame: bounds)
             }
             stopFollowing()
             return

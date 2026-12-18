@@ -960,6 +960,10 @@ final class PageHolder: NSView {
             if band.frame != room { band.frame = room }
         }
         if pull.frame != page { pull.frame = page }
+        // A lent Chromium page's placeholder (#1214) covers the page's room.
+        if let stand = (tab.builtPage as? ChromiumPage)?.media.placeholder, stand.superview === self, stand.frame != page {
+            stand.frame = page
+        }
         // Once handed to a stage, only that stage may size the same page.
         guard let web = tab.builtPage, web.superview === self, web.frame != page else { return }
         web.frame = page

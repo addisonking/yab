@@ -61,6 +61,48 @@ enum SyncAddons {
         on && FileManager.default.fileExists(atPath: Store.file("sync.sqlite").path)
     }
 
+    // MARK: Removals by the person
+
+    /// Extensions the person took out of the shared list (Extensions.remove)
+    /// since the mirror last read it, while sync is on here: only these go
+    /// to the account as removals. Kept in settings, so one made right
+    /// before Yab quit, or while the switch is off, still goes.
+    static let byHandKey = "sync.addons.removedByHand"
+
+    static var removedByHand: Set<String> {
+        get { Set(Store.settings.stringArray(forKey: byHandKey) ?? []) }
+        set {
+            if newValue.isEmpty { Store.settings.removeObject(forKey: byHandKey) }
+            else { Store.settings.set(newValue.sorted(), forKey: byHandKey) }
+        }
+    }
+
+    /// The person removed it: noted while this Mac is in an account.
+    static func noteRemovedByHand(_ id: String) {
+        guard FileManager.default.fileExists(atPath: Store.file("sync.sqlite").path) else { return }
+        removedByHand.insert(id)
+    }
+
+    /// The extensions this Mac and the account had agreed on when sync was
+    /// turned off here, with the account's address: joining that account
+    /// again, removals made there meanwhile come out here, as they would
+    /// have while on. Joining any other account (a move, a new one) takes
+    /// nothing away.
+    static let leftKey = "sync.addons.left"
+
+    static func noteLeft(account: String, extensions: [String]) {
+        Store.settings.set(["account": account, "extensions": extensions.sorted()], forKey: leftKey)
+    }
+
+    /// What to agree on again, joining `account`: the extensions noted when
+    /// this Mac left it, once.
+    static func rejoining(account: String) -> [String: Agreed] {
+        defer { Store.settings.removeObject(forKey: leftKey) }
+        guard let left = Store.settings.dictionary(forKey: leftKey), left["account"] as? String == account,
+              let ids = left["extensions"] as? [String] else { return [:] }
+        return Dictionary(ids.map { ($0, Agreed()) }, uniquingKeysWith: { a, _ in a })
+    }
+
     /// What a flush reads: these collections only while they are on here.
     static func due(_ collections: Set<String>, on: Bool = on) -> Set<String> {
         on ? collections : collections.subtracting(Self.collections)
@@ -140,8 +182,12 @@ enum SyncAddons {
         var now: Collection = [:]
         /// Those it may remove for missing from `now`: what it had.
         var removable: Set<String> = []
-        /// To take out here: removed in the account after this Mac had them.
+        /// To take out here: removed in the account after this Mac and the
+        /// account agreed on them.
         var remove: [String] = []
+        /// Gone from the list here with no removal by the person: not sent
+        /// as removals, and put back from the account (`missing`).
+        var lost: [String] = []
         /// To set here: on, off and pinned as the account says.
         var states: [String: State] = [:]
         /// To put in here.
@@ -152,19 +198,27 @@ enum SyncAddons {
 
     /// The extensions here against the account. A list that couldn't be
     /// read says nothing, removes nothing and takes nothing: read as empty,
-    /// it would take every extension off every Mac. One removed here since
-    /// the last read goes as a removal and isn't put back in; one the
-    /// account removed after this Mac had it (or just now, `changed`) comes
-    /// out here. What it was allowed only grows, and its version is the
-    /// newer of the two, so two Macs a version apart don't write theirs over
-    /// each other's. One here that waits to be allowed more stands as the
+    /// it would take every extension off every Mac.
+    ///
+    /// Only a person removes an extension (register 3498): one this Mac had
+    /// at its last read goes to the account as a removal only when the
+    /// person took it out here since (`byHand`, Extensions.remove), and
+    /// isn't put back in. One gone from the list any other way is no
+    /// removal: it is left as the account has it and put back from there.
+    /// One the account removed comes out here only when this Mac and the
+    /// account had agreed on it (the ledger): joining, a Mac takes away
+    /// nothing it has; one the account removed long ago goes up again.
+    ///
+    /// What it was allowed only grows, and its version is the newer of the
+    /// two, so two Macs a version apart don't write theirs over each
+    /// other's. One here that waits to be allowed more stands as the
     /// account has it: off here for that is not the person turning it off.
     static func passExtensions(_ installed: [Installed], loaded: Bool, ledger: [String: Agreed], records: [String: Record],
-                               changed: Set<String> = []) -> ExtensionPass {
+                               byHand: Set<String> = []) -> ExtensionPass {
         guard loaded else { return ExtensionPass(ledger: ledger) }
         var pass = ExtensionPass()
         let store = installed.filter { $0.fromStore && Crx.id(in: $0.id) == $0.id }
-        pass.remove = store.filter { (ledger[$0.id] != nil || changed.contains($0.id)) && records[$0.id].map(removed) == true }.map(\.id).sorted()
+        pass.remove = store.filter { ledger[$0.id] != nil && records[$0.id].map(removed) == true }.map(\.id).sorted()
         for item in store where !pass.remove.contains(item.id) {
             let record = records[item.id].flatMap { usable($0) ? $0 : nil }
             if item.wants != nil {
@@ -192,10 +246,12 @@ enum SyncAddons {
             pass.ledger[item.id] = Agreed(enabled: enabled, pinned: pinned)
         }
         let here = Set(installed.map(\.id))
-        pass.removable = Set(ledger.keys)
+        let gone = Set(ledger.keys).subtracting(here)
+        pass.removable = gone.intersection(byHand)
+        pass.lost = gone.subtracting(byHand).sorted()
         pass.missing = records.values.filter { record in
             usable(record) && record.collection == ext && Crx.id(in: record.id) == record.id
-                && !here.contains(record.id) && ledger[record.id] == nil
+                && !here.contains(record.id) && !byHand.contains(record.id)
         }.map(\.id).sorted()
         return pass
     }
